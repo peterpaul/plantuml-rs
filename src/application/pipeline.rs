@@ -70,23 +70,40 @@ impl Pipeline<Expanded> {
         let mut diagrams = Vec::new();
         let mut count = 0usize;
         for block in self.state.blocks {
-            let structural = block.lines.iter().find(|l| {
-                l.text.trim().starts_with("class ") || l.text.trim().starts_with("interface ")
-            });
-            let d = if let Some(line) = structural {
-                let mixed = block.lines.iter().any(|l| {
-                    l.text.trim().starts_with("participant ") || l.text.trim().starts_with("actor ")
-                });
-                if mixed {
-                    return Err(Diagnostic::new(
+            let mut structural = None;
+            let mut sequence = None;
+            let mut in_class = false;
+            for line in &block.lines {
+                let text = line.text.trim();
+                if in_class {
+                    if text == "}" {
+                        in_class = false;
+                    }
+                    continue;
+                }
+                if text.starts_with("class ") || text.starts_with("interface ") {
+                    structural.get_or_insert(line);
+                    in_class = text.ends_with('{');
+                } else if text.starts_with("participant ") || text.starts_with("actor ") {
+                    sequence.get_or_insert(line);
+                }
+            }
+            let d = if structural.is_some() {
+                if let Some(line) = sequence {
+                    return Err(line.error(
                         DiagnosticCode::AmbiguousFamily,
                         "mixed sequence and class declarations",
-                    )
-                    .at(line.span.clone()));
+                    ));
                 }
-                crate::frontend::classes::parse(block)?
+                crate::frontend::classes::parse(
+                    block,
+                    self.options.limits.elements.saturating_sub(count),
+                )?
             } else {
-                crate::frontend::sequence::parse(block)?
+                crate::frontend::sequence::parse(
+                    block,
+                    self.options.limits.elements.saturating_sub(count),
+                )?
             };
             count = count.saturating_add(match &d.model {
                 crate::Diagram::Sequence(s) => s.participants.len() + s.events.len(),

@@ -157,3 +157,26 @@ fn duplicate_destinations_and_late_io_failure_report_error() {
     );
     std::fs::remove_dir_all(d).unwrap();
 }
+#[test]
+fn output_cannot_overwrite_nested_include() {
+    let d = temp();
+    let root = d.join("root.puml");
+    let a = d.join("a.puml");
+    let b = d.join("b.puml");
+    std::fs::write(&root, "@startuml\n!include a.puml\n@enduml").unwrap();
+    std::fs::write(&a, "!include b.puml").unwrap();
+    std::fs::write(&b, "A -> B: keep me").unwrap();
+    let r = run(
+        &[
+            root.as_os_str(),
+            "--include-root".as_ref(),
+            d.as_os_str(),
+            "-o".as_ref(),
+            b.as_os_str(),
+        ],
+        "",
+    );
+    assert_eq!(r.status.code(), Some(1));
+    assert_eq!(std::fs::read_to_string(&b).unwrap(), "A -> B: keep me");
+    std::fs::remove_dir_all(d).unwrap();
+}

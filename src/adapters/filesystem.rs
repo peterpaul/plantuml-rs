@@ -1,6 +1,8 @@
 //! Opt-in filesystem adapters. No implicit include roots or environment lookup.
 use crate::{Diagnostic, DiagnosticCode, IncludeResolver, SourceDocument};
 use std::{
+    cell::RefCell,
+    collections::BTreeSet,
     fs,
     io::{Read, Write},
     path::{Path, PathBuf},
@@ -34,6 +36,7 @@ pub fn read_utf8(
 }
 pub struct FileResolver {
     roots: Vec<PathBuf>,
+    resolved: RefCell<BTreeSet<PathBuf>>,
     limit: usize,
 }
 impl FileResolver {
@@ -45,7 +48,14 @@ impl FileResolver {
                 .collect::<Result<_, _>>()
                 .map_err(io)?,
             limit,
+            resolved: RefCell::new(BTreeSet::new()),
         })
+    }
+}
+impl FileResolver {
+    /// Canonical files read during expansion, for source/output collision protection.
+    pub fn resolved_paths(&self) -> Vec<PathBuf> {
+        self.resolved.borrow().iter().cloned().collect()
     }
 }
 impl IncludeResolver for FileResolver {
@@ -66,6 +76,7 @@ impl IncludeResolver for FileResolver {
             if let Ok(path) = fs::canonicalize(candidate)
                 && self.roots.iter().any(|root| path.starts_with(root))
             {
+                self.resolved.borrow_mut().insert(path.clone());
                 return read_source(&path, self.limit);
             }
         }

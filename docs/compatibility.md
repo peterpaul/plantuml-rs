@@ -11,7 +11,7 @@ No upstream binary was run. No official conformance percentage, differential ref
 ## Implemented syntax
 
 - Multiple `@startuml` / `@enduml` blocks, optional diagram-name metadata, blank lines, apostrophe line comments, `/' ... '/` comments, and one single-line `title` per block.
-- Explicit local `!include` through an input resolver. Errors retain include provenance. CLI resolution stays within supplied roots; cycles, include depth, cumulative bytes, model size, scene size, and dimensions are limited. The advanced library API lets callers supply virtual includes.
+- Explicit local `!include` through an input resolver. Errors retain include provenance. Resolved include files are protected from output collisions. CLI resolution stays within supplied roots; cycles, include depth, cumulative bytes, model size, scene size, and dimensions are limited. The advanced library API lets callers supply virtual includes.
 - Sequences: `participant`, `actor`, quoted display names and aliases, implicit participants, `->`, `-->`, `<-`, `<--`, message labels, self-messages, `activate`, `deactivate`, single-line `note over A: text`, and nested `alt`/`else`/`loop`/`end`.
 - Classes: `class`, `interface`, quoted labels/aliases, multiline member bodies, association `-->`, dependency `..>`, inheritance `<|--`, realization `<|..`, relationship labels, cycles, and disconnected nodes. Class/interface declarations identify this family; message-only sources select sequence mode.
 - SVG with selectable plain text, XML escaping, deterministic ordering and bytes, finite checked bounds, and structured errors. Invalid XML control characters fail generation.

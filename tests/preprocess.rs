@@ -74,3 +74,34 @@ fn malformed_blocks_and_include_budget_fail() {
         DiagnosticCode::ResourceLimit
     );
 }
+#[test]
+fn escaped_quotes_and_line_comments_do_not_open_block_comments() {
+    for input in [
+        "@startuml\nparticipant \"A \\\" /' name\" as A\nA -> B: x\n@enduml",
+        "@startuml\n' ignore /'\nA -> B: x\n@enduml",
+    ] {
+        let p = expand(input, &DenyIncludes).unwrap();
+        assert!(
+            p.blocks()[0]
+                .lines
+                .iter()
+                .any(|line| line.text.trim() == "A -> B: x")
+        );
+    }
+}
+#[test]
+fn block_extraction_errors_keep_nested_include_context() {
+    let resolver = MemoryResolver::new([("a", "!include b"), ("b", "@startjson")]);
+    let err = expand("@startuml\n!include a\n@enduml", &resolver).unwrap_err();
+    assert_eq!(err.span.unwrap().source, "b");
+    assert_eq!(err.context.len(), 2);
+}
+
+#[test]
+fn unterminated_included_block_points_to_its_opening() {
+    let resolver = MemoryResolver::new([("a", "!include b"), ("b", "@startuml\nA -> B: x")]);
+    let err = expand("!include a", &resolver).unwrap_err();
+    let span = err.span.unwrap();
+    assert_eq!((span.source.as_str(), span.line, span.column), ("b", 1, 1));
+    assert_eq!(err.context.len(), 2);
+}

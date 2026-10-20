@@ -1,6 +1,6 @@
 # Native Rust PlantUML renderer
 
-Status: initial design approved on 2026-10-20; updated to incorporate the user's CLI, embedding, and typestate guidance. No renderer has been implemented.
+Status: initial design approved on 2026-10-20; updated to incorporate the user's CLI, embedding, and typestate guidance. The first sequence/class rendering milestone is implemented; the all-diagram target remains incomplete.
 
 ## Intent and constraints
 

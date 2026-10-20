@@ -57,10 +57,14 @@ fn visit(
         let content = raw.trim_end_matches(['\r', '\n']);
         let span = doc.span(offset, offset + content.len());
         offset += raw.len();
+        if !in_comment && content.trim_start().starts_with('\'') {
+            continue;
+        }
         let mut clean = String::new();
         let mut rest = content;
         // Comments cannot begin inside quoted strings. Preserve spacing and byte positions.
         let mut quoted = false;
+        let mut escaped = false;
         while !rest.is_empty() {
             if in_comment {
                 if let Some(end) = rest.find("'/") {
@@ -77,7 +81,11 @@ fn visit(
                 rest = &rest[2..];
             } else {
                 let ch = rest.chars().next().expect("nonempty");
-                if ch == '"' {
+                if escaped {
+                    escaped = false;
+                } else if quoted && ch == '\\' {
+                    escaped = true;
+                } else if ch == '"' {
                     quoted = !quoted;
                 }
                 clean.push(ch);

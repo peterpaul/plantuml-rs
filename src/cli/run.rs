@@ -54,6 +54,8 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             pending.push((stem.clone(), artifact));
         }
     }
+    let mut protected_paths = paths.clone();
+    protected_paths.extend(resolver.resolved_paths());
     if args.output_dir.is_none() && pending.len() != 1 {
         return Err(Diagnostic::new(
             DiagnosticCode::Syntax,
@@ -76,7 +78,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             destinations.push(destination);
         }
         for destination in &destinations {
-            if filesystem::aliases_input(destination, &paths) {
+            if filesystem::aliases_input(destination, &protected_paths) {
                 return Err(Diagnostic::new(
                     DiagnosticCode::Io,
                     "output aliases an input file",
@@ -88,7 +90,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             filesystem::atomic_write(destination, &artifact.bytes)?;
         }
     } else if let Some(path) = &args.output {
-        if filesystem::aliases_input(path, &paths) {
+        if filesystem::aliases_input(path, &protected_paths) {
             return Err(Diagnostic::new(
                 DiagnosticCode::Io,
                 "output aliases an input file",

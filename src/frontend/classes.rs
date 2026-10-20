@@ -4,14 +4,15 @@ use crate::{
     RelationKind,
 };
 use std::collections::BTreeMap;
-pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
+pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
+    let mut budget = syntax::ModelBudget::new(remaining);
     let mut nodes: Vec<ClassNode> = Vec::new();
     let mut aliases: BTreeMap<String, usize> = BTreeMap::new();
     let mut declared: Vec<bool> = Vec::new();
     let mut relations = Vec::new();
     let mut title = None;
     let mut body: Option<usize> = None;
-    let mut body_span = None;
+    let mut body_origin = None;
     for line in block.lines {
         let text = line.text.trim();
         let result = (|| -> Result<(), Diagnostic> {
@@ -19,6 +20,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                 if text == "}" {
                     body = None;
                 } else {
+                    budget.charge()?;
                     nodes[id].members.push(text.into());
                 }
                 return Ok(());
@@ -52,6 +54,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                     } else {
                         let id = nodes.len();
                         aliases.insert(alias.clone(), id);
+                        budget.charge()?;
                         nodes.push(ClassNode {
                             alias,
                             label,
@@ -63,7 +66,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                     };
                     if has_body {
                         body = Some(id);
-                        body_span = Some(line.span.clone());
+                        body_origin = Some(line.clone());
                     }
                     return Ok(());
                 }
@@ -90,6 +93,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                 }
                 let id = nodes.len();
                 aliases.insert(name.clone(), id);
+                budget.charge()?;
                 nodes.push(ClassNode {
                     alias: name.clone(),
                     label: name.clone(),
@@ -107,6 +111,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                 "..>" => (a, b, RelationKind::Dependency),
                 _ => (a, b, RelationKind::Association),
             };
+            budget.charge()?;
             relations.push(ClassRelation {
                 from,
                 to,
@@ -122,10 +127,9 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
         }
     }
     if body.is_some() {
-        return Err(
-            Diagnostic::new(DiagnosticCode::Syntax, "unclosed class body")
-                .at(body_span.expect("body has span")),
-        );
+        return Err(body_origin
+            .expect("body has source")
+            .error(DiagnosticCode::Syntax, "unclosed class body"));
     }
     Ok(CompiledDiagram {
         name: block.name,

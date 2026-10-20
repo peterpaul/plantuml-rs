@@ -14,7 +14,7 @@ cargo run --release --features cli -- input.puml --output-dir diagrams
 cargo run --release --features cli -- input.puml --include-root ./includes --diagnostics json
 ```
 
-Multiple diagrams require `--output-dir`. Output names are `<input-stem>-<index>.svg`; source-provided diagram names cannot redirect output paths. Input files are protected against ordinary path, symlink, and hard-link collisions. Output files are replaced atomically, but a filesystem failure partway through a batch does not roll back earlier completed files. Run `--help` for arguments. Includes require explicit roots.
+Multiple diagrams require `--output-dir`. Output names are `<input-stem>-<index>.svg`; source-provided diagram names cannot redirect output paths. Input files, including resolved includes, are protected against ordinary path, symlink, and hard-link collisions. Output files are replaced atomically, but a filesystem failure partway through a batch does not roll back earlier completed files. Run `--help` for arguments. Includes require explicit roots.
 
 ## Embed
 

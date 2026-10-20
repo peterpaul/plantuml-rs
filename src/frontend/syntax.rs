@@ -131,3 +131,22 @@ pub(crate) fn relation<'a>(input: &'a str, arrows: &[&str]) -> Option<(&'a str, 
     }
     None
 }
+
+/// A cumulative model budget, charged before each element is inserted.
+pub(crate) struct ModelBudget {
+    remaining: usize,
+}
+impl ModelBudget {
+    pub(crate) fn new(remaining: usize) -> Self {
+        Self { remaining }
+    }
+    pub(crate) fn charge(&mut self) -> Result<(), Diagnostic> {
+        self.remaining = self.remaining.checked_sub(1).ok_or_else(|| {
+            Diagnostic::new(
+                DiagnosticCode::ResourceLimit,
+                "model element limit exceeded",
+            )
+        })?;
+        Ok(())
+    }
+}

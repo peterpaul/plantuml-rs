@@ -4,7 +4,8 @@ use crate::{
     SequenceEventKind as Event,
 };
 use std::collections::BTreeMap;
-pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
+pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
+    let mut budget = syntax::ModelBudget::new(remaining);
     let mut participants = Vec::new();
     let mut aliases = BTreeMap::new();
     let mut events = Vec::new();
@@ -30,6 +31,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                     }
                     let id = participants.len();
                     aliases.insert(alias.clone(), id);
+                    budget.charge()?;
                     participants.push(Participant {
                         alias,
                         label,
@@ -52,6 +54,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                 }
                 let id = participants.len();
                 aliases.insert(name.clone(), id);
+                budget.charge()?;
                 participants.push(Participant {
                     alias: name.clone(),
                     label: name.clone(),
@@ -104,6 +107,7 @@ pub(crate) fn parse(block: Block) -> Result<CompiledDiagram, Diagnostic> {
                     label: label.into(),
                 }
             };
+            budget.charge()?;
             events.push(SequenceEvent {
                 kind,
                 span: line.span.clone(),
@@ -179,10 +183,10 @@ pub(crate) fn validate(s: &Sequence) -> Result<(), Diagnostic> {
         }
     }
     if let Some((_, event)) = fragments.last() {
-        return Err(
-            Diagnostic::new(DiagnosticCode::Syntax, "unclosed interaction fragment")
-                .at(event.span.clone()),
-        );
+        let mut error = Diagnostic::new(DiagnosticCode::Syntax, "unclosed interaction fragment")
+            .at(event.span.clone());
+        error.context = event.context.clone();
+        return Err(error);
     }
     Ok(())
 }

@@ -74,3 +74,52 @@ fn packages_cardinalities_and_duplicate_classes_are_rejected() {
         assert!(parse(text).is_err(), "{text}");
     }
 }
+#[test]
+fn member_text_does_not_change_family() {
+    let p = parse("class A {\nparticipant B\nclass C\n}").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.nodes[0].members, vec!["participant B", "class C"]);
+}
+#[test]
+fn class_and_ambiguity_errors_keep_include_context() {
+    use plantuml_rs::adapters::memory::MemoryResolver;
+    for content in ["class A {", "class A\nparticipant B"] {
+        let resolver = MemoryResolver::new([("a", "!include b"), ("b", content)]);
+        let err = Pipeline::new(
+            vec![SourceDocument::new(
+                "root",
+                "@startuml\n!include a\n@enduml",
+            )],
+            Options::default(),
+        )
+        .unwrap()
+        .preprocess(&resolver)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+        assert_eq!(err.context.len(), 2, "{err}");
+        let span = err.span.unwrap();
+        assert_eq!(span.source, "b");
+        assert_eq!(span.line, if content.ends_with('{') { 1 } else { 2 });
+    }
+}
+#[test]
+fn member_budget_stops_before_later_invalid_class_line() {
+    let mut options = Options::default();
+    options.limits.elements = 2;
+    let err = Pipeline::new(
+        vec![SourceDocument::new(
+            "root",
+            "@startuml\nclass A {\nfirst\nsecond\n}\nunknown later\n@enduml",
+        )],
+        options,
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}

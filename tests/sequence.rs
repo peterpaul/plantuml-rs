@@ -108,3 +108,46 @@ fn benchmark_inputs_preserve_every_message() {
         assert_eq!(s.events.len(), n);
     }
 }
+#[test]
+fn unclosed_fragment_keeps_include_context() {
+    let resolver = MemoryResolver::new([("a", "!include b"), ("b", "alt x\nA -> B: x")]);
+    let err = Pipeline::new(
+        vec![SourceDocument::new(
+            "root",
+            "@startuml\n!include a\n@enduml",
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&resolver)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap_err();
+    assert_eq!(err.context.len(), 2);
+    let span = err.span.unwrap();
+    assert_eq!((span.source.as_str(), span.line), ("b", 1));
+}
+#[test]
+fn model_budget_stops_before_later_invalid_sequence_line() {
+    let mut options = Options::default();
+    options.limits.elements = 3;
+    let p=Pipeline::new(vec![SourceDocument::new("root","@startuml\nparticipant A\nparticipant B\nA -> B: first\nA -> B: over budget\nunknown later\n@enduml")],options).unwrap().preprocess(&DenyIncludes).unwrap();
+    assert_eq!(p.parse().unwrap_err().code, DiagnosticCode::ResourceLimit);
+}
+
+#[test]
+fn model_budget_is_cumulative_across_blocks() {
+    let mut options = Options::default();
+    options.limits.elements = 5;
+    let source =
+        "@startuml\nA -> B: first\n@enduml\n@startuml\nC -> D: second\nunknown later\n@enduml";
+    let err = Pipeline::new(vec![SourceDocument::new("root", source)], options)
+        .unwrap()
+        .preprocess(&DenyIncludes)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}

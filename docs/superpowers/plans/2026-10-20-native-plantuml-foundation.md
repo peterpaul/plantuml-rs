@@ -1,6 +1,6 @@
 # Native PlantUML Foundation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Proposed execution: inline using executing-plans; no subagents unless the user selects delegation.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking. Proposed execution: inline using executing-plans; no subagents unless the user selects delegation.
 
 **Goal:** Deliver an embeddable native Rust pipeline with typestate, replaceable input/output adapters, tested sequence and class diagram subsets, and honest compatibility/performance reports.
 
@@ -82,11 +82,11 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Define the source, diagnostic, options, reader and include ports above, and `Pipeline<Loaded>::new`. Reserve later state names in design documentation only until their payloads exist.
 
-- [ ] Add failing tests `loaded_rejects_source_over_budget` and `unicode_span_uses_correct_line_column`; assert configured byte limit yields `ResourceLimit`, and span over `β` maps to its character column after a multibyte prefix.
-- [ ] Run `cargo test --no-default-features --test pipeline`; confirm failures concern absent implementation.
-- [ ] Create package/library, owned source storage, checked spans, finite configurable limits, and loaded-state constructor. Keep CLI optional and no binary target until Task 7. Set `unsafe_code = "forbid"` for project code.
-- [ ] Run targeted tests and `cargo test --no-default-features`; require success. Confirm the no-default dependency graph contains no CLI parser.
-- [ ] If a dedicated project Git repository exists or is initialized during implementation, commit only this task's files. Never commit through the parent workspace.
+- [x] Add failing tests `loaded_rejects_source_over_budget` and `unicode_span_uses_correct_line_column`; assert configured byte limit yields `ResourceLimit`, and span over `β` maps to its character column after a multibyte prefix.
+- [x] Run `cargo test --no-default-features --test pipeline`; confirm failures concern absent implementation.
+- [x] Create package/library, owned source storage, checked spans, finite configurable limits, and loaded-state constructor. Keep CLI optional and no binary target until Task 7. Set `unsafe_code = "forbid"` for project code.
+- [x] Run targeted tests and `cargo test --no-default-features`; require success. Confirm the no-default dependency graph contains no CLI parser.
+- [x] If a dedicated project Git repository exists or is initialized during implementation, commit only this task's files. Never commit through the parent workspace.
 
 ### Task 2: Source blocks and include preprocessing
 
@@ -94,11 +94,11 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Implement `preprocess` and a memory-map include resolver. Store block source maps, original identities, and diagram order in `Expanded`.
 
-- [ ] Add tests `nested_include_diagnostic_retains_origins`, `include_cycle_is_bounded`, `multiple_blocks_preserve_order`, `comments_do_not_split_blocks`, and `unimplemented_directive_is_not_ignored`. Assert cycle error, exact source identity/line, two extracted blocks, and `UnsupportedFeature` for `!procedure`.
-- [ ] Run `cargo test --no-default-features --test preprocess`; confirm intended failures.
-- [ ] Implement delimiter/comment scanning and bounded include expansion. Count cumulative included bytes, not only root input. Canonical identities detect include cycles; maximum depth still protects custom resolvers that return changing identities. Reject mismatched or unterminated blocks.
-- [ ] Re-run preprocessing and pipeline tests; require success and stable diagnostics.
-- [ ] Commit the verified task files.
+- [x] Add tests `nested_include_diagnostic_retains_origins`, `include_cycle_is_bounded`, `multiple_blocks_preserve_order`, `comments_do_not_split_blocks`, and `unimplemented_directive_is_not_ignored`. Assert cycle error, exact source identity/line, two extracted blocks, and `UnsupportedFeature` for `!procedure`.
+- [x] Run `cargo test --no-default-features --test preprocess`; confirm intended failures.
+- [x] Implement delimiter/comment scanning and bounded include expansion. Count cumulative included bytes, not only root input. Canonical identities detect include cycles; maximum depth still protects custom resolvers that return changing identities. Reject mismatched or unterminated blocks.
+- [x] Re-run preprocessing and pipeline tests; require success and stable diagnostics.
+- [x] Commit the verified task files.
 
 ### Task 3: Sequence parsing and semantic validation
 
@@ -106,11 +106,11 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** `Diagram` is a family enum. Sequence models retain participant IDs, ordered events, fragment nesting, text, source spans, and activation state. `Parsed` may contain unresolved aliases; only `Validated` models enter layout.
 
-- [ ] Add tests for exact grammar listed above: aliases, reversed/dashed/self arrows, implicit participants, activations, and nested fragments. Assert endpoint IDs, order, labels, fragment membership, and activation intervals rather than implementation-private token shapes.
-- [ ] Add `unknown_line_is_error`, `mixed_family_is_ambiguous`, `unclosed_fragment_has_span`, `duplicate_alias_is_error`, `unmatched_deactivation_is_error`, and `unsupported_style_is_error`. Assert diagnostic codes and responsible source line.
-- [ ] Run `cargo test --no-default-features --test sequence`; confirm intended failures.
-- [ ] Implement token-aware parsing, family dispatch, alias resolution, nesting checks, and element budgets. Add class dispatch in Task 5; until then report structural input as unsupported.
-- [ ] Re-run sequence/preprocessing tests; require success. Commit verified task files.
+- [x] Add tests for exact grammar listed above: aliases, reversed/dashed/self arrows, implicit participants, activations, and nested fragments. Assert endpoint IDs, order, labels, fragment membership, and activation intervals rather than implementation-private token shapes.
+- [x] Add `unknown_line_is_error`, `mixed_family_is_ambiguous`, `unclosed_fragment_has_span`, `duplicate_alias_is_error`, `unmatched_deactivation_is_error`, and `unsupported_style_is_error`. Assert diagnostic codes and responsible source line.
+- [x] Run `cargo test --no-default-features --test sequence`; confirm intended failures.
+- [x] Implement token-aware parsing, family dispatch, alias resolution, nesting checks, and element budgets. Add class dispatch in Task 5; until then report structural input as unsupported.
+- [x] Re-run sequence/preprocessing tests; require success. Commit verified task files.
 
 ### Task 4: Scene, measured text, and sequence layout
 
@@ -118,10 +118,10 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Define read-only `Scene`, finite bounds, typed primitives, `TextStyle`, `TextMetrics`, and `TextMeasurer`. Default measurer uses licensed bundled font bytes and an audited pure Rust dependency.
 
-- [ ] Add `long_message_expands_participant_spacing`, `self_message_has_loop_and_arrowhead`, `nested_fragments_enclose_events`, `activation_follows_lifeline`, `all_primitives_fit_bounds`, and `nonfinite_custom_metrics_are_rejected`. Assert finite geometry, positive bounds, correct endpoint direction and containment, and `InvalidMetrics` for NaN/negative metrics.
-- [ ] Run `cargo test --no-default-features --test layout`; confirm intended failures.
-- [ ] Implement measurement-aware participant spacing and event heights, self-loop routing, fragment bounds, notes, and activation rectangles. Check primitive and dimension budgets as geometry grows. Read-only scene access must suffice for external output generators.
-- [ ] Re-run layout/sequence tests; require success. Record font identity/license and dependency features. Commit verified task files and licensed asset.
+- [x] Add `long_message_expands_participant_spacing`, `self_message_has_loop_and_arrowhead`, `nested_fragments_enclose_events`, `activation_follows_lifeline`, `all_primitives_fit_bounds`, and `nonfinite_custom_metrics_are_rejected`. Assert finite geometry, positive bounds, correct endpoint direction and containment, and `InvalidMetrics` for NaN/negative metrics.
+- [x] Run `cargo test --no-default-features --test layout`; confirm intended failures.
+- [x] Implement measurement-aware participant spacing and event heights, self-loop routing, fragment bounds, notes, and activation rectangles. Check primitive and dimension budgets as geometry grows. Read-only scene access must suffice for external output generators.
+- [x] Re-run layout/sequence tests; require success. Record font identity/license and dependency features. Commit verified task files and licensed asset.
 
 ### Task 5: Structural vertical slice with class notation
 
@@ -129,10 +129,10 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Class models contain nodes with members, relationship kinds, labels and endpoint IDs. Structural parser/layout are distinct from sequence implementation and share only primitives, measurement, and graph helpers.
 
-- [ ] Add class fixtures for aliases, multiline members, interface notation, each supported relationship, cycles, disconnected components, and long edge labels. Assert preserved members, relationship directions/kinds, non-overlapping node bounds, visible labels, and deterministic scenes.
-- [ ] Add tests rejecting packages/cardinalities rather than dropping them; quoted `}` inside a member must not close its body. Run `cargo test --no-default-features --test classes` and confirm intended failures.
-- [ ] Implement structural parsing, validation, strongly connected components, ranked placement, bounded crossing-reduction sweeps, and routes intersecting shape outlines. Place labels explicitly. Render inheritance/realization heads with their correct notation.
-- [ ] Re-run class, layout, sequence, and dispatch tests; require success. Commit verified task files.
+- [x] Add class fixtures for aliases, multiline members, interface notation, each supported relationship, cycles, disconnected components, and long edge labels. Assert preserved members, relationship directions/kinds, non-overlapping node bounds, visible labels, and deterministic scenes.
+- [x] Add tests rejecting packages/cardinalities rather than dropping them; quoted `}` inside a member must not close its body. Run `cargo test --no-default-features --test classes` and confirm intended failures.
+- [x] Implement structural parsing, validation, strongly connected components, ranked placement, bounded crossing-reduction sweeps, and routes intersecting shape outlines. Place labels explicitly. Render inheritance/realization heads with their correct notation.
+- [x] Re-run class, layout, sequence, and dispatch tests; require success. Commit verified task files.
 
 ### Task 6: SVG output, orchestration, and adapter proof
 
@@ -140,11 +140,11 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Implement `Generator`, `generate`, `Compiler::compile`, `render_svg`, and `write_artifact` as specified. Each artifact corresponds to exactly one diagram in source order. Any failed block causes the compile call to return an error without a success vector.
 
-- [ ] Add tests that parse emitted SVG as XML; check correct namespaces, escaped `&<>"`, preserved Unicode labels, lifelines, edges and viewBox. Assert repeated input emits identical SVG bytes.
-- [ ] Add `custom_generator_receives_scene`, `memory_include_works_without_filesystem`, `failing_writer_propagates_error`, and `convenience_matches_staged_api`; assert custom artifacts are returned and write errors stay errors.
-- [ ] Add rustdoc `compile_fail` examples for calling `generate` on `Loaded` and `layout` on `Parsed`, plus a compiling complete staged example. Run `cargo test --no-default-features --test embedding --test svg` and confirm intended failures before implementing these endpoints.
-- [ ] Implement generation/orchestration and a separate external-consumer fixture using `default-features = false`. Run doctests and that consumer's `cargo check`; verify no CLI parser appears in its dependency graph.
-- [ ] Render representative sequence and class SVGs through a native Rust development rasterizer, inspect resulting PNGs, and fix clipping/routing defects. The rasterizer is development-only and must satisfy the native Rust constraint. Commit verified task files and examples.
+- [x] Add tests that parse emitted SVG as XML; check correct namespaces, escaped `&<>"`, preserved Unicode labels, lifelines, edges and viewBox. Assert repeated input emits identical SVG bytes.
+- [x] Add `custom_generator_receives_scene`, `memory_include_works_without_filesystem`, `failing_writer_propagates_error`, and `convenience_matches_staged_api`; assert custom artifacts are returned and write errors stay errors.
+- [x] Add rustdoc `compile_fail` examples for calling `generate` on `Loaded` and `layout` on `Parsed`, plus a compiling complete staged example. Run `cargo test --no-default-features --test embedding --test svg` and confirm intended failures before implementing these endpoints.
+- [x] Implement generation/orchestration and a separate external-consumer fixture using `default-features = false`. Run doctests and that consumer's `cargo check`; verify no CLI parser appears in its dependency graph.
+- [x] Render representative sequence and class SVGs through a native Rust development rasterizer, inspect resulting PNGs, and fix clipping/routing defects. The rasterizer is development-only and must satisfy the native Rust constraint. Commit verified task files and examples.
 
 ### Task 7: CLI adapter and usage-rs evaluation
 
@@ -152,11 +152,11 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Binary `plantuml-rs` requires `cli` feature. Arguments: zero or more input paths (`-` means stdin), `-o/--output PATH` for exactly one diagram, `--output-dir DIR` for multiple artifacts, `--diagnostics text|json`, `--include-root DIR` repeatable, and help/version. No input paths means stdin. Ordinary render failures exit 1, argument failures exit 2, help/version exit 0. Diagnostics go to stderr; stdout is SVG only for one diagram without an output destination. Multiple diagrams require an output directory.
 
-- [ ] Add process tests for stdin/file parity, spaces and non-UTF-8 OS paths where supported, unknown flags, help/version, include-root restrictions, JSON diagnostics, multiple diagrams, destination collisions, and late write failures. Assert failed compilation creates no success files and refuses any destination aliasing an input. Batch generation is transactional before writing; report I/O failure explicitly without claiming all files were saved.
-- [ ] Run `cargo test --features cli --test cli`; confirm intended failures.
-- [ ] Evaluate current `usage-rs` API/default features against these cases, including `OsString`/`PathBuf`. If adequate, add as optional dependency with minimal required features and a locked resolved version. Record any concrete blocker before substituting a parser. Keep parser-specific types inside CLI modules.
-- [ ] Implement filesystem/stdin readers, explicit include roots, memory compilation, and output delivery. Ignore source-suggested directory components for output naming. Use deterministic names `<input-stem>-<index>.svg`, reject duplicate destinations, check existing destinations against input canonical paths, and atomically replace completed output files. Do not promise batch rollback after an I/O failure.
-- [ ] Run CLI tests, no-default library tests, and external consumer check. Inspect feature dependency trees; parser dependencies must be absent when CLI disabled. Commit verified task files.
+- [x] Add process tests for stdin/file parity, spaces and non-UTF-8 OS paths where supported, unknown flags, help/version, include-root restrictions, JSON diagnostics, multiple diagrams, destination collisions, and late write failures. Assert failed compilation creates no success files and refuses any destination aliasing an input. Batch generation is transactional before writing; report I/O failure explicitly without claiming all files were saved.
+- [x] Run `cargo test --features cli --test cli`; confirm intended failures.
+- [x] Evaluate current `usage-rs` API/default features against these cases, including `OsString`/`PathBuf`. If adequate, add as optional dependency with minimal required features and a locked resolved version. Record any concrete blocker before substituting a parser. Keep parser-specific types inside CLI modules.
+- [x] Implement filesystem/stdin readers, explicit include roots, memory compilation, and output delivery. Ignore source-suggested directory components for output naming. Use deterministic names `<input-stem>-<index>.svg`, reject duplicate destinations, check existing destinations against input canonical paths, and atomically replace completed output files. Do not promise batch rollback after an I/O failure.
+- [x] Run CLI tests, no-default library tests, and external consumer check. Inspect feature dependency trees; parser dependencies must be absent when CLI disabled. Commit verified task files.
 
 ### Task 8: Benchmarks, compatibility evidence, and milestone review
 
@@ -164,15 +164,19 @@ Private state payloads contain only the models for their stage plus source prove
 
 **Interfaces:** Use only public staged/convenience APIs for full-render comparisons. Stage timing cases may reconstruct previous stages outside the measured section and must document setup. Benchmark tool prints machine-readable sample data and a concise report; do not commit invented measurements.
 
-- [ ] Add benchmark fixture checks asserting 10/100/1,000 sequence messages and cyclic/disconnected structural nodes survive into semantic models. Ensure measured output is consumed with `std::hint::black_box`.
-- [ ] Implement release warm-render/stage benchmark with 30 measured rounds after warmup and median/p95 reporting; record repeated parse cost for representative CLI argument sets separately. Add 30 cold CLI invocations over the same stored inputs, timing process spawn through completion and checking every exit status. Record OS/CPU/compiler/profile, font, source/output sizes, and raw samples.
-- [ ] Run `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`, `cargo test --no-default-features`, and external consumer check. Require successful results; classify unsupported valid inputs as coverage gaps, not passing conformance.
-- [ ] Run release benchmarks. Profile only measured bottlenecks; rerun affected measurements after changes. No upstream performance comparison unless controlled reference results exist.
-- [ ] Populate every spec inventory row in `docs/compatibility.md`, showing supported constructs, fixture paths, missing features, native closure work, feasibility and test limits. Pin upstream source revision from the v1.2026.9 tag before claiming the inventory baseline is complete. Clearly label this milestone incomplete relative to all-diagram coverage.
-- [ ] Document staged and convenience APIs, adapter extension, typestate guarantees, CLI usage, benchmark limits, and remaining roadmap. Check documentation examples compile. Commit verified task files.
+- [x] Add benchmark fixture checks asserting 10/100/1,000 sequence messages and cyclic/disconnected structural nodes survive into semantic models. Ensure measured output is consumed with `std::hint::black_box`.
+- [x] Implement release warm-render/stage benchmark with 30 measured rounds after warmup and median/p95 reporting; record repeated parse cost for representative CLI argument sets separately. Add 30 cold CLI invocations over the same stored inputs, timing process spawn through completion and checking every exit status. Record OS/CPU/compiler/profile, font, source/output sizes, and raw samples.
+- [x] Run `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features`, `cargo test --no-default-features`, and external consumer check. Require successful results; classify unsupported valid inputs as coverage gaps, not passing conformance.
+- [x] Run release benchmarks. Profile only measured bottlenecks; rerun affected measurements after changes. No upstream performance comparison unless controlled reference results exist.
+- [x] Populate every spec inventory row in `docs/compatibility.md`, showing supported constructs, fixture paths, missing features, native closure work, feasibility and test limits. Pin upstream source revision from the v1.2026.9 tag before claiming the inventory baseline is complete. Clearly label this milestone incomplete relative to all-diagram coverage.
+- [x] Document staged and convenience APIs, adapter extension, typestate guarantees, CLI usage, benchmark limits, and remaining roadmap. Check documentation examples compile. Commit verified task files.
 
 ## Self-review and handoff
 
 This plan implements the shared architecture and first sequence/class slices. Full preprocessor interpretation, compound containers, other diagram families, styles/rich text, alternate exports, and comprehensive upstream parity remain explicit continuation work. No claim that these are covered by generic scene generation is permitted.
 
 Before implementation, the user reviews this plan and chooses inline or delegated execution. Recommended: inline, because the early tasks establish shared state payloads and ports and the repository has no existing implementation to divide safely. Do not create product code while this review remains pending.
+
+## Execution outcome
+
+First milestone implemented and verified on 2026-10-20. Final independent review identified five important findings, all fixed with failing-then-passing regression tests. One minor improvement to the class determinism test is deferred; that test currently checks layout separation and label presence, while sequence SVG determinism has a separate assertion. The full PlantUML target remains unfinished. See `docs/compatibility.md` and `docs/implementation-notes.md`.
