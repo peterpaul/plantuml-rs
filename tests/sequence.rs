@@ -95,3 +95,16 @@ fn quoted_colons_and_unicode_identifiers_work() {
     assert_eq!(s.participants[0].label, "A: ü");
     assert_eq!(s.participants.len(), 2);
 }
+#[test]
+fn benchmark_inputs_preserve_every_message() {
+    for n in [10, 100, 1000] {
+        let input = (0..n)
+            .map(|i| format!("A -> B: message {i}\n"))
+            .collect::<String>();
+        let p = parse(&input).unwrap();
+        let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+            panic!("wrong family")
+        };
+        assert_eq!(s.events.len(), n);
+    }
+}

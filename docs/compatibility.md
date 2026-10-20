@@ -1,0 +1,78 @@
+# PlantUML compatibility and closure analysis
+
+## Status and reference
+
+This project is incomplete relative to the request to render all PlantUML diagrams. It currently implements real sequence and class/interface subsets. It does not render unsupported families as generic graphs, screenshots, or panels of source code. No Java, external layout process, browser, or remote rendering fallback is used.
+
+Reference target: PlantUML **v1.2026.9**, commit [`18d0aae311a4f1eb3723bb4b0ad939185e22f166`](https://github.com/plantuml/plantuml/commit/18d0aae311a4f1eb3723bb4b0ad939185e22f166), released October 17, 2026. The release page, home page, sitemap, and preprocessing documentation were inspected October 20, 2026. The exact commit was resolved through the release page. Fetching the tagged dispatcher source failed through the available network paths, so the documented taxonomy below is not an exhaustive audit of every upstream factory or special command.
+
+No upstream binary was run. No official conformance percentage, differential reference-image suite, or visual parity is claimed. Current tests use original, hand-checked examples and semantic assertions. The example SVGs were rasterized with native Rust resvg and visually inspected.
+
+## Implemented syntax
+
+- Multiple `@startuml` / `@enduml` blocks, optional diagram-name metadata, blank lines, apostrophe line comments, `/' ... '/` comments, and one single-line `title` per block.
+- Explicit local `!include` through an input resolver. Errors retain include provenance. CLI resolution stays within supplied roots; cycles, include depth, cumulative bytes, model size, scene size, and dimensions are limited. The advanced library API lets callers supply virtual includes.
+- Sequences: `participant`, `actor`, quoted display names and aliases, implicit participants, `->`, `-->`, `<-`, `<--`, message labels, self-messages, `activate`, `deactivate`, single-line `note over A: text`, and nested `alt`/`else`/`loop`/`end`.
+- Classes: `class`, `interface`, quoted labels/aliases, multiline member bodies, association `-->`, dependency `..>`, inheritance `<|--`, realization `<|..`, relationship labels, cycles, and disconnected nodes. Class/interface declarations identify this family; message-only sources select sequence mode.
+- SVG with selectable plain text, XML escaping, deterministic ordering and bytes, finite checked bounds, and structured errors. Invalid XML control characters fail generation.
+
+Fixtures: `tests/sequence.rs`, `tests/classes.rs`, `tests/preprocess.rs`, `tests/layout.rs`, `tests/svg.rs`, and `examples/diagrams/`. Architecture contracts are exercised in `tests/embedding.rs`, doctests, and `tests/consumer/`. CLI behavior is covered by `tests/cli.rs`.
+
+## Deviations in implemented families
+
+| Deviation | Where / closure work | Feasibility and proof needed |
+| --- | --- | --- |
+| Sequence grammar is a small subset: no autonumber, return shortcuts, creation/destruction, participant groups, delays, parallel messages, multiline notes, or decorated arrows | `frontend/sequence.rs`, sequence model and layout; add event types, grammar, constraints | Substantial; upstream corpus and interaction fixtures, especially nesting and concurrency |
+| `actor` uses a participant box rather than a stick figure | `layout/sequence.rs`; replace header glyph and account for its geometry | Straightforward; shape and bounds fixture |
+| Nested activations share a lane; activation boxes may cover arrow endpoints; fragment labels/lines can compete for space | `layout/sequence.rs`; offset nested activations and route endpoints against active shapes; constraint-based fragment headers | Substantial for broad parity; visual snapshots and geometry intersection tests |
+| Class packages, nesting, cardinalities, ports, generic notation, most arrows and member formatting are absent | `frontend/classes.rs`, model and graph layout; compound graph and label semantics | Substantial; negative cases become positive incrementally with semantic fixtures |
+| Graph routes and labels can overlap in complex graphs; component ordering and geometry differ from upstream | `layout/graph.rs`; obstacle-aware routing, label-placement constraints, cluster layout, improved crossing minimization | Substantial; dense/cyclic/compound graph corpus and visual comparison |
+| Font measurement lacks shaping/kerning/fallback; missing font glyphs may display differently or not at all | `layout/text.rs`, text port and SVG adapter; Rust shaping, fallback font selection and consistent SVG font resources | Substantial for multilingual parity; script-specific references under pinned fonts |
+| Plain text labels preserve formatting markup literally; escaped `\n` is not expanded into a line break | Frontend text handling and shared rich-text model; parse Creole, escapes and inline runs | Straightforward for escapes, substantial for full rich text; markup/escaping combination fixtures |
+| Repeated `!include` expands again; upstream duplicate suppression, selectors, `!include_once`, `!include_many`, and `!includesub` are not implemented | `frontend/preprocess.rs`; include modes, selection and dependency tracking | Substantial; versioned reference cases and correct expansion provenance |
+| No functions, expressions, variables, conditionals, loops, themes, sprites or bundled standard library | Separate preprocessor interpreter, style/resources model and licensed library assets | Substantial; interpreter limits and broad upstream macro/library suite, including C4 |
+| Diagnostics and CLI differ from upstream, including explicit limits, required diagram delimiters, restricted roots and output naming | Application options and outer adapters | Straightforward where desired; maintain explicit policy options and CLI compatibility tests |
+
+These are identified gaps, not a complete list of every accepted or rejected upstream construct. Invalid or unsupported statements normally produce a diagnostic; arbitrary member text and plain label text are intentionally retained, without interpreting rich markup.
+
+## Missing families and shared capabilities
+
+All entries below are unimplemented unless explicitly listed above. Support for one family does not imply support for similar-looking syntax in another.
+
+| Family / capability | Required native work | Feasibility |
+| --- | --- | --- |
+| Object, component, deployment, use case | Dedicated syntax and models; specialized node shapes and compound graph constraints | Substantial; existing graph infrastructure can be reused |
+| State | Hierarchical state model, transitions, regions, pseudostates, history/junction behavior | Substantial; graph reuse does not replace state semantics |
+| Activity, current and legacy | Separate grammars, control-flow graph, branch/merge/loop/fork/join and swimlane constraints | Substantial; two language versions need distinct fixtures |
+| Timing | Signal/state events, time-axis constraints, durations and waveform geometry | Substantial; separate time model/layout |
+| Gantt and chronology | Date arithmetic, calendars, resources, dependencies and axes | Substantial; calendar boundary and scheduling tests |
+| Mind map and WBS | Tree grammars, orientation, tree layout, multiline/styled nodes | Straightforward basic subset; substantial full styling/constraint coverage |
+| JSON, YAML, files | Data parsers, tree/table semantics and family-specific layouts | Straightforward basic trees; substantial anchors, scalar syntax and presentation parity |
+| ArchiMate | Element taxonomy, shape set, relationship notation and macro/library compatibility | Substantial; some structural layout reuse |
+| Information Engineering and Chen ER | Entity/attribute semantics, specialized endpoint/cardinality and relationship shapes | Substantial; distinct grammars and model fixtures |
+| nwdiag | Network/address/group semantics and shared-bus topology layout | Substantial; dedicated topology engine |
+| Salt | Widget grammar, grid sizing, spans and UI primitives | Substantial; native constraint/grid layout |
+| Regex and EBNF | Full parsing, alternation/repetition and railroad diagrams | Substantial; grammar semantics and railroad geometry |
+| Ditaa | ASCII connectivity, shape recognition, text regions and vectorization | Substantial; independent geometry engine |
+| Embedded DOT | DOT grammar, attributes, subgraphs, ports and Graphviz-class layout | Very substantial; native Rust implementation possible, exact Graphviz parity difficult |
+| SDL | SDL symbols and activity-like control flow with notation-specific rules | Substantial; a separate frontend and shapes |
+| Charts | Chart grammar, scales, datasets, legends and chart-specific drawing | Substantial; inspect upstream variants before claiming taxonomy complete |
+| Styles, themes, stereotypes | Shared cascade, `skinparam`, modern styles, theme resources and precedence | Substantial; cross-family presentation tests |
+| Creole, icons, sprites, math, images, links, subdiagrams | Rich text/resources, native math layout, nested rendering and safe URL/image adapters | Very substantial as a group; independent engines/resources needed |
+| Special diagram generators / auxiliary commands | Audit pinned upstream dispatcher and implement each intentionally | Inventory incomplete; no universal completion estimate is justified |
+| PNG, PDF, EPS, LaTeX, text, XMI and metadata/source encodings | Native output adapters and, for some exports, semantic model adapters | Feasible individually; equivalent metadata and text layouts need dedicated fixtures |
+| Server, editor/build-tool integrations | Optional outer adapters on the library | Straightforward after core contracts settle; excluded from initial milestone |
+
+## Is closing the gap possible?
+
+A native Rust implementation of documented PlantUML semantics is technically plausible. Nothing about ordinary diagrams inherently requires Java. The cost is many language frontends, a preprocessing interpreter, several layout engines, resources and a large compatibility corpus. This milestone supplies reusable architecture, not a shortcut around that work.
+
+Exact visual parity is a different target. It may require reproducing Graphviz/Smetana/Puma/Teoz behavior, font metrics, line breaking and undocumented historical quirks. Full DOT and math typesetting are substantial independent projects. Matching every upstream version and every platform font cannot be guaranteed by a fixed release.
+
+Remote resources conflict with deterministic offline operation unless the caller supplies a resolver or packages the resources. Executing Java snippets or relying on foreign rendering engines would conflict with the native constraint; such behavior needs a Rust substitute or an explicit permanent incompatibility. Licensing and provenance of copied standard-library assets would also need review before packaging them.
+
+Recommended continuation order: expand structural containers and relationships; build the interpreter and standard-library/resource layer; implement tree/data families; activity/state; timing/scheduling; grammar/network/wireframe; specialized engines and alternate exports. Each family needs positive, negative, semantic and visual fixtures before its status changes. Preserve diagnostics instead of claiming coverage through permissive parsing.
+
+## Verification limits
+
+No upstream Java runtime was used in tests or benchmarks. The test suite verifies the documented subset, API separation, errors, XML, ordinary bounds and deterministic serialization. It does not prove all PlantUML compatibility, complete collision-free routing, hostile concurrent filesystem safety, a tested minimum Rust toolchain, full script shaping, or universal resource bounds against every possible custom adapter. Custom adapters execute caller-supplied Rust and are trusted code.

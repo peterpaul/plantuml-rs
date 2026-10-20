@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="452.87" height="643.12" viewBox="0 0 452.87 643.12" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
+<text x="28.00" y="40.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order service</text>
+<rect x="55.00" y="67.64" width="89.36" height="40.00" fill="#eff6ff" data-role="actor"/>
+<text x="67.00" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Web client</text>
+<polyline fill="none" points="99.68,119.64 99.68,619.12 " stroke-dasharray="6 4"/>
+<rect x="208.87" y="67.64" width="70.00" height="40.00" fill="#eff6ff" data-role="participant"/>
+<text x="220.87" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">API</text>
+<polyline fill="none" points="243.87,119.64 243.87,619.12 " stroke-dasharray="6 4"/>
+<rect x="328.87" y="67.64" width="70.00" height="40.00" fill="#eff6ff" data-role="participant"/>
+<text x="340.87" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<polyline fill="none" points="363.87,119.64 363.87,619.12 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="99.68,183.28 243.87,183.28 "/>
+<polygon fill="#334155" points="243.87,183.28 234.87,187.78 234.87,178.78 "/>
+<text x="111.68" y="156.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">POST /orders</text>
+<text x="35.00" y="230.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">alt [valid request]</text>
+<polyline fill="none" points="243.87,302.56 363.87,302.56 "/>
+<polygon fill="#334155" points="363.87,302.56 354.87,307.06 354.87,298.06 "/>
+<text x="255.87" y="275.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Save order</text>
+<polyline fill="none" points="363.87,374.20 243.87,374.20 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="243.87,374.20 252.87,369.70 252.87,378.70 "/>
+<text x="255.87" y="347.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order ID</text>
+<rect x="358.87" y="310.56" width="10.00" height="79.64" fill="#dbeafe" data-role="activation"/>
+<polyline fill="none" points="243.87,445.84 99.68,445.84 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="99.68,445.84 108.68,441.34 108.68,450.34 "/>
+<text x="111.68" y="418.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">201 Created</text>
+<polyline fill="none" points="25.00,453.84 428.87,453.84 " stroke-dasharray="6 4"/>
+<text x="35.00" y="470.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">[invalid]</text>
+<polyline fill="none" points="243.87,541.12 99.68,541.12 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="99.68,541.12 108.68,536.62 108.68,545.62 "/>
+<text x="111.68" y="514.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">400 Bad Request</text>
+<rect x="25.00" y="215.28" width="403.87" height="357.84" fill="none" data-role="fragment"/>
+<rect x="238.87" y="191.28" width="10.00" height="389.84" fill="#dbeafe" data-role="activation"/>
+</g>
+</svg>

@@ -29,3 +29,8 @@ codegen-units = 1
 name = "plantuml-rs"
 path = "src/bin/plantuml-rs.rs"
 required-features = ["cli"]
+
+[[bench]]
+name = "render"
+harness = false
+required-features = ["cli"]
