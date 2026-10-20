@@ -11,6 +11,7 @@ pub enum Diagram {
     Sequence(Sequence),
     Class(ClassDiagram),
     MindMap(MindMap),
+    Activity(Activity),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -104,6 +105,34 @@ impl Diagram {
                     + c.nodes.iter().map(|n| n.members.len()).sum::<usize>()
             }
             Self::MindMap(t) => t.nodes.len(),
+            Self::Activity(a) => a.nodes.len() + a.edges.len(),
         }
     }
+}
+#[derive(Debug)]
+pub struct Activity {
+    pub nodes: Vec<ActivityNode>,
+    pub edges: Vec<ActivityEdge>,
+    pub(crate) open_exits: Vec<usize>,
+}
+#[derive(Debug)]
+pub struct ActivityNode {
+    pub kind: ActivityNodeKind,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
+#[derive(Debug)]
+pub enum ActivityNodeKind {
+    Start,
+    Action(String),
+    Decision(String),
+    Merge,
+    Stop,
+}
+#[derive(Debug)]
+pub struct ActivityEdge {
+    pub from: usize,
+    pub to: usize,
+    pub label: String,
+    pub back_edge: bool,
 }

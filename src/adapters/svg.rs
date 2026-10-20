@@ -37,6 +37,14 @@ impl Generator for SvgGenerator {
                 } => {
                     writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,xml(fill)?,xml(role)?).expect("String write");
                 }
+                Primitive::RoundedRect {
+                    bounds: b,
+                    fill,
+                    role,
+                    radius,
+                } => {
+                    writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{}\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,radius,xml(fill)?,xml(role)?).expect("String write");
+                }
                 Primitive::Ellipse { bounds: b, fill } => {
                     writeln!(out,"<ellipse cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{}\"/>",b.x+b.width/2.0,b.y+b.height/2.0,b.width/2.0,b.height/2.0,xml(fill)?).expect("String write");
                 }

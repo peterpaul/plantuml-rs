@@ -142,6 +142,12 @@ impl Pipeline<Validated> {
                     &text,
                     &self.options.limits,
                 )?,
+                crate::Diagram::Activity(a) => crate::layout::activity::layout(
+                    &a,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                )?,
                 crate::Diagram::MindMap(t) => crate::layout::tree::layout(
                     &t,
                     d.title.as_deref(),

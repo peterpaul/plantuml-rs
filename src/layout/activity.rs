@@ -1,0 +1,209 @@
+use super::{head, text};
+use crate::domain::scene::pt;
+use crate::{
+    Activity, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits, Primitive,
+    Scene, TextMeasurer,
+};
+use std::collections::VecDeque;
+fn label(kind: &Kind) -> &str {
+    match kind {
+        Kind::Action(s) | Kind::Decision(s) => s,
+        _ => "",
+    }
+}
+pub(crate) fn layout(
+    a: &Activity,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    limits: &Limits,
+) -> Result<Scene, Diagnostic> {
+    let n = a.nodes.len();
+    let mut adj = vec![Vec::new(); n];
+    let mut indegree = vec![0usize; n];
+    for e in &a.edges {
+        if !e.back_edge {
+            adj[e.from].push(e.to);
+            indegree[e.to] += 1;
+        }
+    }
+    let mut queue: VecDeque<_> = (0..n).filter(|i| indegree[*i] == 0).collect();
+    let mut ranks = vec![0usize; n];
+    let mut visited = 0;
+    while let Some(id) = queue.pop_front() {
+        visited += 1;
+        for &next in &adj[id] {
+            ranks[next] = ranks[next].max(ranks[id] + 1);
+            indegree[next] -= 1;
+            if indegree[next] == 0 {
+                queue.push_back(next);
+            }
+        }
+    }
+    if visited != n {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "forward activity edges must be acyclic",
+        ));
+    }
+    let mut sizes = Vec::new();
+    for node in &a.nodes {
+        let (w, h) = text::dimensions(m, label(&node.kind))?;
+        sizes.push(match node.kind {
+            Kind::Start => (14.0, 14.0),
+            Kind::Stop => (24.0, 24.0),
+            Kind::Merge => (16.0, 16.0),
+            Kind::Decision(_) => ((w + 64.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
+            Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
+        });
+    }
+    let mut rows = vec![Vec::new(); ranks.iter().max().copied().unwrap_or(0) + 1];
+    for (id, rank) in ranks.iter().enumerate() {
+        rows[*rank].push(id);
+    }
+    let mut edge_label_width: f64 = 0.0;
+    let mut edge_label_height: f64 = 0.0;
+    for e in &a.edges {
+        let (w, h) = text::dimensions(m, &e.label)?;
+        edge_label_width = edge_label_width.max(w);
+        edge_label_height = edge_label_height.max(h);
+    }
+    let gap = (edge_label_width * 2.0 + 40.0).max(80.0);
+    let vertical_gap = (edge_label_height * 2.0 + 30.0).max(65.0);
+    let widths: Vec<f64> = rows
+        .iter()
+        .map(|row| {
+            row.iter().map(|id| sizes[*id].0).sum::<f64>()
+                + gap * row.len().saturating_sub(1) as f64
+        })
+        .collect();
+    let total = widths.iter().copied().fold(0.0, f64::max);
+    let mut scene = Scene::new(limits, m.presentation);
+    let mut y = 30.0;
+    if let Some(title) = title {
+        text::draw(&mut scene, m, title, 30.0, y)?;
+        y += text::dimensions(m, title)?.1 + 20.0;
+    }
+    let mut boxes = vec![Bounds::default(); n];
+    for (row_index, row) in rows.iter().enumerate() {
+        let mut x = 35.0 + (total - widths[row_index]) / 2.0;
+        let h = row.iter().map(|id| sizes[*id].1).fold(0.0, f64::max);
+        for &id in row {
+            boxes[id] = Bounds {
+                x,
+                y: y + (h - sizes[id].1) / 2.0,
+                width: sizes[id].0,
+                height: sizes[id].1,
+            };
+            x += sizes[id].0 + gap;
+        }
+        y += h + vertical_gap;
+    }
+    let mut back_lane = 0usize;
+    for e in &a.edges {
+        let from = boxes[e.from];
+        let to = boxes[e.to];
+        let points = if e.back_edge {
+            let x = 35.0 + total + 35.0 + back_lane as f64 * 25.0;
+            back_lane += 1;
+            vec![
+                pt(from.x + from.width, from.y + from.height / 2.0),
+                pt(x, from.y + from.height / 2.0),
+                pt(x, to.y + to.height / 2.0),
+                pt(to.x + to.width, to.y + to.height / 2.0),
+            ]
+        } else {
+            let start = pt(from.x + from.width / 2.0, from.y + from.height);
+            let end = pt(to.x + to.width / 2.0, to.y);
+            let mid = (start.y + end.y) / 2.0;
+            vec![start, pt(start.x, mid), pt(end.x, mid), end]
+        };
+        scene.line(points.clone(), false)?;
+        head(
+            &mut scene,
+            points[points.len() - 2],
+            points[points.len() - 1],
+            false,
+        )?;
+        if !e.label.is_empty() {
+            let (w, h) = text::dimensions(m, &e.label)?;
+            let xx = if e.back_edge {
+                points[1].x + 8.0
+            } else if (points[2].x - points[1].x).abs() > 1.0 {
+                (points[1].x + points[2].x - w) / 2.0
+            } else {
+                points[1].x + 10.0
+            };
+            text::draw(
+                &mut scene,
+                m,
+                &e.label,
+                xx.max(5.0),
+                (points[1].y - h - 5.0).max(5.0),
+            )?;
+        }
+    }
+    for (id, node) in a.nodes.iter().enumerate() {
+        let b = boxes[id];
+        match &node.kind {
+            Kind::Start => scene.push(Primitive::Ellipse {
+                bounds: b,
+                fill: m.presentation.line_color.clone(),
+            })?,
+            Kind::Stop => {
+                scene.push(Primitive::Ellipse {
+                    bounds: b,
+                    fill: m.presentation.background_color.clone(),
+                })?;
+                scene.push(Primitive::Ellipse {
+                    bounds: Bounds {
+                        x: b.x + 5.0,
+                        y: b.y + 5.0,
+                        width: b.width - 10.0,
+                        height: b.height - 10.0,
+                    },
+                    fill: m.presentation.line_color.clone(),
+                })?;
+            }
+            Kind::Action(label) => {
+                scene.push(Primitive::RoundedRect {
+                    bounds: b,
+                    fill: m.presentation.node_fill.clone(),
+                    role: "activity".into(),
+                    radius: 10.0,
+                })?;
+                text::draw(&mut scene, m, label, b.x + 16.0, b.y + 12.0)?;
+            }
+            Kind::Decision(label) => {
+                scene.push(Primitive::Polygon {
+                    points: vec![
+                        pt(b.x + b.width / 2.0, b.y),
+                        pt(b.x + b.width, b.y + b.height / 2.0),
+                        pt(b.x + b.width / 2.0, b.y + b.height),
+                        pt(b.x, b.y + b.height / 2.0),
+                    ],
+                    fill: m.presentation.node_fill.clone(),
+                })?;
+                let (w, h) = text::dimensions(m, label)?;
+                text::draw(
+                    &mut scene,
+                    m,
+                    label,
+                    b.x + (b.width - w) / 2.0,
+                    b.y + (b.height - h) / 2.0,
+                )?;
+            }
+            Kind::Merge => {
+                scene.push(Primitive::Polygon {
+                    points: vec![
+                        pt(b.x + b.width / 2.0, b.y),
+                        pt(b.x + b.width, b.y + b.height / 2.0),
+                        pt(b.x + b.width / 2.0, b.y + b.height),
+                        pt(b.x, b.y + b.height / 2.0),
+                    ],
+                    fill: m.presentation.node_fill.clone(),
+                })?;
+            }
+        }
+    }
+    Ok(scene)
+}

@@ -133,6 +133,18 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                 e.label = decode(&e.label);
             }
         }
+        Diagram::Activity(a) => {
+            for n in &mut a.nodes {
+                if let crate::ActivityNodeKind::Action(label)
+                | crate::ActivityNodeKind::Decision(label) = &mut n.kind
+                {
+                    *label = decode(label);
+                }
+            }
+            for e in &mut a.edges {
+                e.label = decode(&e.label);
+            }
+        }
         Diagram::MindMap(t) => {
             for n in &mut t.nodes {
                 n.label = decode(&n.label);

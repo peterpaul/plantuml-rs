@@ -39,6 +39,12 @@ pub enum Primitive {
         fill: String,
         role: String,
     },
+    RoundedRect {
+        bounds: Bounds,
+        fill: String,
+        role: String,
+        radius: f64,
+    },
     Ellipse {
         bounds: Bounds,
         fill: String,
@@ -61,7 +67,9 @@ pub enum Primitive {
 impl Primitive {
     pub fn bounds(&self) -> Bounds {
         match self {
-            Self::Rect { bounds, .. } | Self::Ellipse { bounds, .. } => *bounds,
+            Self::Rect { bounds, .. }
+            | Self::Ellipse { bounds, .. }
+            | Self::RoundedRect { bounds, .. } => *bounds,
             Self::Polyline { points, .. } | Self::Polygon { points, .. } => {
                 let x = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
                 let y = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
