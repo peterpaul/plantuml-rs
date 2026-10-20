@@ -1,0 +1,11 @@
+@startuml
+title Orders and items
+class Order {
++id: String
++submit()
+}
+class Item {}
+class Product {}
+Order "1" *-- "many" Item: contains
+Item "many" --> "1" Product: describes
+@enduml

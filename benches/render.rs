@@ -20,6 +20,17 @@ fn graph(n: usize) -> String {
     s.push_str("@enduml\n");
     s
 }
+fn mindmap(n: usize, deep: bool) -> String {
+    let mut source = String::from("@startmindmap\n* root\n");
+    for i in 1..n {
+        source.push_str(&format!(
+            "{} node {i}\n",
+            "*".repeat(if deep { i + 1 } else { 2 })
+        ));
+    }
+    source.push_str("@endmindmap\n");
+    source
+}
 fn timed<P, T>(
     case: &str,
     stage: &str,
@@ -52,6 +63,8 @@ fn main() {
         ("sequence-100", sequence(100)),
         ("sequence-1000", sequence(1000)),
         ("cycle-100", graph(100)),
+        ("mindmap-wide-1000", mindmap(1000, false)),
+        ("mindmap-deep-1000", mindmap(1000, true)),
     ] {
         let options = Options::default();
         let loaded = || {

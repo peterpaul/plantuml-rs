@@ -78,3 +78,30 @@ fn multi_diagram_generation_is_all_or_error() {
         .is_err()
     );
 }
+#[test]
+fn all_four_families_use_the_same_custom_generator_and_virtual_reader() {
+    let mut reader = plantuml_rs::adapters::memory::MemoryReader(vec![SourceDocument::new(
+        "virtual",
+        "@startmindmap\n* root\n** branch\n@endmindmap\n@startuml\nstart\n:work;\nstop\n@enduml\n@startuml\nclass A\n@enduml\n@startuml\nA -> B: message\n@enduml",
+    )]);
+    let results = Compiler::new(Options::default())
+        .compile(
+            reader.read().unwrap(),
+            &DenyIncludes,
+            &BundledFont,
+            &SceneCount,
+        )
+        .unwrap();
+    assert_eq!(results.len(), 4);
+    for (i, a) in results.iter().enumerate() {
+        assert_eq!(a.diagram_index, i);
+        assert_eq!(a.media_type, "text/plain");
+        assert!(
+            std::str::from_utf8(&a.bytes)
+                .unwrap()
+                .parse::<usize>()
+                .unwrap()
+                > 0
+        );
+    }
+}

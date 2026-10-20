@@ -52,7 +52,7 @@ pub(crate) fn layout(
             Kind::Start => (14.0, 14.0),
             Kind::Stop => (24.0, 24.0),
             Kind::Merge => (16.0, 16.0),
-            Kind::Decision(_) => ((w + 64.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
+            Kind::Decision(_) => ((w * 2.0 + 48.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
             Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
         });
     }
@@ -84,7 +84,10 @@ pub(crate) fn layout(
         y += text::dimensions(m, title)?.1 + 20.0;
     }
     let mut boxes = vec![Bounds::default(); n];
+    let mut row_tops = vec![0.0; rows.len()];
+    let mut row_bottoms = vec![0.0; rows.len()];
     for (row_index, row) in rows.iter().enumerate() {
+        row_tops[row_index] = y;
         let mut x = 35.0 + (total - widths[row_index]) / 2.0;
         let h = row.iter().map(|id| sizes[*id].1).fold(0.0, f64::max);
         for &id in row {
@@ -96,6 +99,7 @@ pub(crate) fn layout(
             };
             x += sizes[id].0 + gap;
         }
+        row_bottoms[row_index] = y + h;
         y += h + vertical_gap;
     }
     let mut back_lane = 0usize;
@@ -105,11 +109,15 @@ pub(crate) fn layout(
         let points = if e.back_edge {
             let x = 35.0 + total + 35.0 + back_lane as f64 * 25.0;
             back_lane += 1;
+            let below = row_bottoms[ranks[e.from]] + vertical_gap / 3.0;
+            let above = row_tops[ranks[e.to]] - vertical_gap / 3.0;
             vec![
-                pt(from.x + from.width, from.y + from.height / 2.0),
-                pt(x, from.y + from.height / 2.0),
-                pt(x, to.y + to.height / 2.0),
-                pt(to.x + to.width, to.y + to.height / 2.0),
+                pt(from.x + from.width / 2.0, from.y + from.height),
+                pt(from.x + from.width / 2.0, below),
+                pt(x, below),
+                pt(x, above),
+                pt(to.x + to.width / 2.0, above),
+                pt(to.x + to.width / 2.0, to.y),
             ]
         } else {
             let start = pt(from.x + from.width / 2.0, from.y + from.height);
@@ -127,7 +135,7 @@ pub(crate) fn layout(
         if !e.label.is_empty() {
             let (w, h) = text::dimensions(m, &e.label)?;
             let xx = if e.back_edge {
-                points[1].x + 8.0
+                points[2].x + 8.0
             } else if (points[2].x - points[1].x).abs() > 1.0 {
                 (points[1].x + points[2].x - w) / 2.0
             } else {

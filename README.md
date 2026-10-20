@@ -2,11 +2,13 @@
 
 An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. The renderer uses no JVM, Graphviz process, browser, or network renderer. Optional development benchmarks can invoke the official Java implementation.
 
-**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence and class/interface subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
+**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map and activity subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
 
 ## CLI
 
 ```sh
+cargo run --release --features cli -- examples/diagrams/mindmap.puml -o mindmap.svg
+cargo run --release --features cli -- examples/diagrams/activity.puml -o activity.svg
 cargo run --release --features cli -- examples/diagrams/sequence.puml -o sequence.svg
 cargo run --release --features cli -- examples/diagrams/classes.puml -o classes.svg
 printf '@startuml\nAlice -> Bob: hello\n@enduml\n' | cargo run --release --features cli
@@ -52,6 +54,8 @@ let artifacts = Pipeline::new(
 Transitions consume their previous state. Invalid stage ordering does not compile. Read-only models and scenes support inspection and custom output adapters. `SourceReader` adapters return owned documents; `write_artifact` delivers artifacts to any `std::io::Write` sink. The core does not read arguments or environment variables, print, or exit.
 
 The application defines ports, domain types carry diagram meaning, and outer adapters implement I/O and SVG. Only the optional CLI accesses files and process streams. No dependency injection framework or async runtime is required.
+
+See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities.
 
 ## Verify and measure
 

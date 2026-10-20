@@ -30,9 +30,11 @@ pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> 
     let mut literal = super::presentation::LiteralScope::default();
     for line in lines {
         let text = line.text.trim();
-        if current.is_some() && !matches!(text, "@enduml" | "@endmindmap") && literal.consume(text)
+        if let Some(block) = &mut current
+            && !matches!(text, "@enduml" | "@endmindmap")
+            && literal.consume(text)
         {
-            current.as_mut().expect("active block").lines.push(line);
+            block.lines.push(line);
             continue;
         }
         let directive = text.split_whitespace().next().unwrap_or("");

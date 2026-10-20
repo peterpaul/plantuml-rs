@@ -1,0 +1,14 @@
+@startuml
+title Order processing
+start
+:Read request;
+if (Valid request?) then (yes)
+  :Save order;
+else (no)
+  :Report validation error;
+endif
+while (More requests?) is (yes)
+  :Read next request;
+endwhile (no)
+stop
+@enduml

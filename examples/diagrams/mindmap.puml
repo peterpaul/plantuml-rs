@@ -1,0 +1,12 @@
+@startmindmap
+title Renderer roadmap
+skinparam defaultFontSize 16
+* Native Rust
+** Shared core
+*** Typestate pipeline
+*** Replaceable adapters
+** Diagram families
+*** Sequence and classes
+*** Mind maps
+*** Activity workflows
+@endmindmap

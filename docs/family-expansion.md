@@ -1,0 +1,69 @@
+# Ordered diagram expansion
+
+Implemented the user's requested order: mind maps, shared presentation, deeper sequence/class notation, then activity diagrams. These remain explicit subsets of PlantUML. The project still does not implement every diagram family or full visual parity.
+
+## Mind maps
+
+Use `@startmindmap` / `@endmindmap`, one `* root` and `**` / `***` descendants. Children retain source order. Labels must be nonempty; skipped depths and multiple roots fail with source diagnostics. Layout is rightward, measured, iterative and based on subtree extents. No recursive tree walk is used. Left/right splitting, Markdown markers, unboxed/styled node syntax and WBS remain unsupported.
+
+[Source example](../examples/diagrams/mindmap.puml) · [SVG](../examples/diagrams/mindmap.svg).
+
+## Shared presentation
+
+`Options::presentation` carries common `font_size`, `text_color`, `node_fill`, `line_color`, and `background_color`. Every family measures and emits the same effective font style. Font size must be finite and between 4 and 256; colors accept #RGB, #RRGGBB and a small basic name set. Arbitrary CSS values and arbitrary fonts are rejected. Bundled font measurement still lacks shaping, kerning and fallback.
+
+A compatibility subset recognizes single-line `skinparam defaultFontSize`, `skinparam defaultFontColor` and `skinparam backgroundColor`, independently per diagram. Other skinparams remain diagnostics. Upstream deprecates skinparam in favor of modern style; full cascade/theme support is not implemented here. Commands inside class members, multiline notes and action bodies remain literal content.
+
+Label `\n` expands once into a newline, while `\\` preserves a literal backslash. Quoted labels retain their existing string-escape handling. Rich Creole is still plain text; no formatting parity is implied.
+
+## Sequence and class coverage
+
+Sequences add `autonumber`, optional start/increment, multiline `note over A` / `end note`, stick-figure actors, offset nested activations and arrow endpoints against the active lane. Numbering stays separate from original message text. Activation intervals paint before messages; consecutive self-messages reserve space for the loop return. Only notes over one participant are supported; participant groups, creation/destruction, return shortcuts, parallel semantics and richer arrow decorations remain missing.
+
+[Source example](../examples/diagrams/sequence-extended.puml) · [SVG](../examples/diagrams/sequence-extended.svg).
+
+Classes add empty `{}` bodies, quoted endpoint cardinalities, reversed inheritance/realization/dependency/association, undirected `--`, composition `*--` / `--*`, and aggregation `o--` / `--o`. Diamond ownership and endpoint cardinalities are preserved in the semantic model. Packages, ports, nested containers, many decorations, member formatting and global obstacle-aware label routing remain missing. Complete repeated SVG output and self-edge bounds now have regression assertions.
+
+[Source example](../examples/diagrams/classes-extended.puml) · [SVG](../examples/diagrams/classes-extended.svg).
+
+## Activity control flow
+
+The current-syntax subset supports:
+
+```plantuml
+@startuml
+start
+if (Ready?) then (yes)
+  :Work;
+else (no)
+  :Wait;
+endif
+while (More?) is (yes)
+  :Read next;
+endwhile (no)
+stop
+@enduml
+```
+
+Actions can span multiple source lines from `:` through terminal `;`. This subset requires explicit start and completed terminal paths. Conditionals support optional else, nested branches and joins; branches that both stop do not produce an unreachable merge. While loops retain explicit back edges and exit labels. Structured nesting is bounded at 128. Unclosed constructs, incomplete paths, unreachable statements, mixed families, forks, repeats, swimlanes and legacy activity syntax fail explicitly.
+
+Activity semantics are not represented as classes. The flat control-flow model is validated for reachability and completion; its dedicated layout ranks forward edges and routes loops through inter-row gaps and exterior lanes. Decisions size around text; actions use rounded rectangles; starts/stops and joins have their own shapes. Complex edge-edge crossings and optimal graph aesthetics remain possible gaps.
+
+[Source example](../examples/diagrams/activity.puml) · [SVG](../examples/diagrams/activity.svg).
+
+## Architecture and evidence
+
+All four families use the same input/include ports, runtime block dispatch within typed stages, measurement port, immutable scene, generator interface and output delivery. No runtime dependency or external rendering process was added. Literal scopes are shared by directive extraction and family selection. The common scene gained a genuine rounded-rectangle primitive for activities; it did not gain family-specific output adapters.
+
+Tests cover mixed documents, custom generators, virtual input readers, source/include provenance, early cumulative model budgets, malformed syntax, font-dependent geometry, XML, deterministic class output, deep/wide trees and control-flow semantics. Native resvg rasterizations of the four examples were visually inspected. Two visual regressions were reproduced and fixed: loop routes crossing stop shapes and long text crossing decision diamonds.
+
+Official Java PlantUML 1.2026.8 (OpenJDK 27) independently accepts all four added examples; SVG XML and selected expected labels pass checks. This is a small syntax/content reference check, not an official conformance percentage or image-equivalence test. [Recorded reference checks](benchmark-data/family-reference-checks.jsonl).
+
+Tree release benchmarks use the existing five-warmup/30-sample harness. The deep input contains more source bytes because each node's depth marker grows; compare layout separately from end-to-end parsing. [Raw benchmark samples](benchmark-data/family-expansion.jsonl). Earlier Java/Rust comparison results remain historical, tied to their recorded source commit; this expansion does not retroactively update those ratios.
+
+| Tree fixture | Source bytes | Layout median | Full render median | Full render p95 |
+| --- | ---: | ---: | ---: | ---: |
+| mindmap-wide-1000 | 11913 | 1.464 ms | 5.460 ms | 5.614 ms |
+| mindmap-deep-1000 | 510414 | 1.336 ms | 8.900 ms | 9.497 ms |
+
+Measured on the existing Intel i7-10750H host using Rust 1.98.1, release/thin LTO, bundled Liberation Sans. Shared machine; no affinity/frequency pinning or hard performance guarantee.

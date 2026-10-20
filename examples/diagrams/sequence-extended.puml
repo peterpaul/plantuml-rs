@@ -1,0 +1,20 @@
+@startuml
+title Nested calls
+actor User
+participant API
+participant Store
+autonumber 10 5
+User -> API: Submit order
+activate API
+note over API
+Validate input
+before saving
+end note
+API -> API: Normalize
+activate API
+API -> Store: Persist
+Store --> API: Saved
+deactivate API
+API --> User: Created
+deactivate API
+@enduml

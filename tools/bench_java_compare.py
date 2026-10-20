@@ -135,7 +135,7 @@ def main():
             cwd=ROOT, env=env, capture_output=True, text=True, check=True, timeout=300)
         for line in native_warm.stdout.splitlines():
             row = json.loads(line)
-            if row.get("stage") == "end-to-end":
+            if row.get("stage") == "end-to-end" and row.get("case") in fixtures():
                 row.update(engine="rust", stage="warm-library", warmups=5,
                            **summarize(row["samples_ns"]))
                 records.append(row)

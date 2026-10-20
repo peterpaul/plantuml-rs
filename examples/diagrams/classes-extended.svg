@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="175.92" height="501.84" viewBox="0 0 175.92 501.84" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
+<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Orders and items</text>
+<polyline fill="none" points="84.00,178.56 84.00,233.56 84.00,233.56 84.00,288.56 "/>
+<polygon fill="#334155" points="84.00,178.56 80.00,185.56 84.00,192.56 88.00,185.56 "/>
+<text x="94.00" y="196.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="94.00" y="276.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many</text>
+<text x="92.00" y="251.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">contains</text>
+<polyline fill="none" points="84.00,328.20 84.00,383.20 84.00,383.20 84.00,438.20 "/>
+<polygon fill="#334155" points="84.00,438.20 79.50,429.20 88.50,429.20 "/>
+<text x="94.00" y="345.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many</text>
+<text x="94.00" y="426.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="92.00" y="400.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">describes</text>
+<rect x="35.00" y="79.64" width="98.00" height="98.92" fill="#eff6ff" data-role="class"/>
+<text x="49.00" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order</text>
+<polyline fill="none" points="35.00,119.28 133.00,119.28 "/>
+<text x="49.00" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+id: String</text>
+<text x="49.00" y="161.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+submit()</text>
+<rect x="35.00" y="288.56" width="98.00" height="39.64" fill="#eff6ff" data-role="class"/>
+<text x="49.00" y="311.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Item</text>
+<rect x="35.00" y="438.20" width="98.00" height="39.64" fill="#eff6ff" data-role="class"/>
+<text x="49.00" y="460.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Product</text>
+</g>
+</svg>

@@ -129,3 +129,65 @@ fn activity_nesting_is_bounded_and_all_shapes_fit() {
         );
     }
 }
+#[test]
+fn loop_back_routes_do_not_cross_terminal_shapes() {
+    let p = parse("start\nwhile (more?) is (yes)\n:read;\nendwhile (no)\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let stop = scene
+        .primitives()
+        .iter()
+        .find_map(|p| {
+            if let Primitive::Ellipse { bounds, .. } = p {
+                (bounds.width == 24.0).then_some(*bounds)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    for p in scene.primitives() {
+        if let Primitive::Polyline { points, .. } = p {
+            for pair in points.windows(2) {
+                let a = pair[0];
+                let b = pair[1];
+                if (a.y - b.y).abs() < 0.01 && a.y > stop.y && a.y < stop.y + stop.height {
+                    assert!(
+                        a.x.max(b.x) <= stop.x || a.x.min(b.x) >= stop.x + stop.width,
+                        "route crosses stop"
+                    );
+                }
+            }
+        }
+    }
+}
+#[test]
+fn long_decision_text_is_inside_its_diamond() {
+    let p=parse("start\nif (A very long condition that must remain inside the decision) then (yes)\n:work;\nendif\nstop").unwrap().layout(&BundledFont).unwrap();
+    let scene = &p.scenes()[0];
+    let diamond = scene
+        .primitives()
+        .iter()
+        .find_map(|p| {
+            if let Primitive::Polygon { points, .. } = p {
+                (points.len() == 4).then_some(p.bounds())
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    let label = scene
+        .primitives()
+        .iter()
+        .find(|p| matches!(p,Primitive::Text{text,..}if text.starts_with("A very long condition")))
+        .unwrap()
+        .bounds();
+    for x in [label.x, label.x + label.width] {
+        for y in [label.y, label.y + label.height] {
+            let dx = (x - (diamond.x + diamond.width / 2.0)).abs() / (diamond.width / 2.0);
+            let dy = (y - (diamond.y + diamond.height / 2.0)).abs() / (diamond.height / 2.0);
+            assert!(dx + dy <= 1.0, "text crosses diamond outline");
+        }
+    }
+}

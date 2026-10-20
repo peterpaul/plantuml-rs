@@ -19,3 +19,7 @@ One minor test improvement remains deferred: strengthen the class-layout determi
 - Output protection covers resolved includes and ordinary path/symlink/hard-link aliases. Hostile concurrent path races and rollback of an entire partially written batch are not guaranteed; callers requiring these properties need stronger delivery adapters.
 
 No merge, push or publication was performed. This is a standalone new local repository without an upstream/base branch to integrate into. Source and documentation remain in place.
+
+## Subsequent ordered expansion
+
+The later [family expansion](family-expansion.md) adds mind maps, shared presentation, deeper sequence/class notation and activity control flow in that order. It also resolves the earlier deferred class-output determinism/self-edge test gap. Historical test counts and benchmark measurements above describe their recorded commits, not the expanded current feature set.
