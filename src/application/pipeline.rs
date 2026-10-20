@@ -70,49 +70,11 @@ impl Pipeline<Expanded> {
         let mut diagrams = Vec::new();
         let mut count = 0usize;
         for block in self.state.blocks {
-            let mut structural = None;
-            let mut sequence = None;
-            let mut in_class = false;
-            for line in &block.lines {
-                let text = line.text.trim();
-                if in_class {
-                    if text == "}" {
-                        in_class = false;
-                    }
-                    continue;
-                }
-                if text.starts_with("class ") || text.starts_with("interface ") {
-                    structural.get_or_insert(line);
-                    in_class = text.ends_with('{');
-                } else if text.starts_with("participant ") || text.starts_with("actor ") {
-                    sequence.get_or_insert(line);
-                }
-            }
-            let d = if structural.is_some() {
-                if let Some(line) = sequence {
-                    return Err(line.error(
-                        DiagnosticCode::AmbiguousFamily,
-                        "mixed sequence and class declarations",
-                    ));
-                }
-                crate::frontend::classes::parse(
-                    block,
-                    self.options.limits.elements.saturating_sub(count),
-                )?
-            } else {
-                crate::frontend::sequence::parse(
-                    block,
-                    self.options.limits.elements.saturating_sub(count),
-                )?
-            };
-            count = count.saturating_add(match &d.model {
-                crate::Diagram::Sequence(s) => s.participants.len() + s.events.len(),
-                crate::Diagram::Class(c) => {
-                    c.nodes.len()
-                        + c.relations.len()
-                        + c.nodes.iter().map(|n| n.members.len()).sum::<usize>()
-                }
-            });
+            let d = crate::frontend::dispatch::parse(
+                block,
+                self.options.limits.elements.saturating_sub(count),
+            )?;
+            count = count.saturating_add(d.model.element_count());
             if count > self.options.limits.elements {
                 return Err(Diagnostic::new(
                     DiagnosticCode::ResourceLimit,
@@ -133,9 +95,7 @@ impl Pipeline<Parsed> {
     }
     pub fn validate(self) -> Result<Pipeline<Validated>, Diagnostic> {
         for d in &self.state.diagrams {
-            if let crate::Diagram::Sequence(s) = &d.model {
-                crate::frontend::sequence::validate(s)?;
-            }
+            crate::frontend::dispatch::validate(&d.model)?;
         }
         Ok(Pipeline {
             state: Validated {
@@ -172,6 +132,12 @@ impl Pipeline<Validated> {
                 )?,
                 crate::Diagram::Class(c) => crate::layout::graph::layout(
                     &c,
+                    d.title.as_deref(),
+                    measurer,
+                    &self.options.limits,
+                )?,
+                crate::Diagram::MindMap(t) => crate::layout::tree::layout(
+                    &t,
                     d.title.as_deref(),
                     measurer,
                     &self.options.limits,

@@ -5,8 +5,14 @@ pub struct SourceLine {
     pub span: SourceSpan,
     pub context: Vec<crate::DiagnosticContext>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlockKind {
+    Uml,
+    MindMap,
+}
 #[derive(Debug)]
 pub struct Block {
+    pub kind: BlockKind,
     pub name: Option<String>,
     pub lines: Vec<SourceLine>,
     pub(crate) origin: SourceLine,
@@ -23,25 +29,37 @@ pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> 
     let mut current: Option<Block> = None;
     for line in lines {
         let text = line.text.trim();
-        if text == "@startuml" || text.starts_with("@startuml ") {
+        let directive = text.split_whitespace().next().unwrap_or("");
+        if matches!(directive, "@startuml" | "@startmindmap") {
             if current.is_some() {
                 return Err(line.error(DiagnosticCode::Syntax, "nested diagram block"));
             }
             current = Some(Block {
-                name: text
-                    .strip_prefix("@startuml")
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(str::to_owned),
+                kind: if directive == "@startuml" {
+                    BlockKind::Uml
+                } else {
+                    BlockKind::MindMap
+                },
+                name: {
+                    let name = text[directive.len()..].trim();
+                    (!name.is_empty()).then(|| name.to_owned())
+                },
                 lines: Vec::new(),
                 origin: line,
             });
-        } else if text == "@enduml" {
-            blocks.push(
-                current
-                    .take()
-                    .ok_or_else(|| line.error(DiagnosticCode::Syntax, "unexpected @enduml"))?,
-            );
+        } else if matches!(text, "@enduml" | "@endmindmap") {
+            let block = current
+                .take()
+                .ok_or_else(|| line.error(DiagnosticCode::Syntax, "unexpected end directive"))?;
+            let expected = if block.kind == BlockKind::Uml {
+                "@enduml"
+            } else {
+                "@endmindmap"
+            };
+            if text != expected {
+                return Err(line.error(DiagnosticCode::Syntax, format!("expected {expected}")));
+            }
+            blocks.push(block);
         } else if text.starts_with('@') {
             return Err(line.error(
                 DiagnosticCode::UnsupportedFeature,
@@ -56,7 +74,7 @@ pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> 
     if let Some(block) = current {
         return Err(block
             .origin
-            .error(DiagnosticCode::Syntax, "unterminated @startuml block"));
+            .error(DiagnosticCode::Syntax, "unterminated diagram block"));
     }
     if blocks.is_empty() {
         return Err(Diagnostic::new(DiagnosticCode::Syntax, "no diagram blocks"));

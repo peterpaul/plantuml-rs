@@ -9,6 +9,7 @@ pub struct CompiledDiagram {
 pub enum Diagram {
     Sequence(Sequence),
     Class(ClassDiagram),
+    MindMap(MindMap),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -73,4 +74,29 @@ pub struct ClassRelation {
     pub to: usize,
     pub kind: RelationKind,
     pub label: String,
+}
+
+#[derive(Debug)]
+pub struct MindMap {
+    pub nodes: Vec<TreeNode>,
+}
+#[derive(Debug)]
+pub struct TreeNode {
+    pub label: String,
+    pub parent: Option<usize>,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
+impl Diagram {
+    pub(crate) fn element_count(&self) -> usize {
+        match self {
+            Self::Sequence(s) => s.participants.len() + s.events.len(),
+            Self::Class(c) => {
+                c.nodes.len()
+                    + c.relations.len()
+                    + c.nodes.iter().map(|n| n.members.len()).sum::<usize>()
+            }
+            Self::MindMap(t) => t.nodes.len(),
+        }
+    }
 }
