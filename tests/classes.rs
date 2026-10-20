@@ -618,3 +618,78 @@ fn feedback_edges_exercise_upward_adjacent_and_skip_routes() {
         }
     }
 }
+/// Distinct x positions of vertical route segments left of every node.
+fn left_lanes(scene: &Scene, nodes: &[Bounds]) -> Vec<i64> {
+    let left = nodes.iter().map(|b| b.x).fold(f64::INFINITY, f64::min);
+    let mut xs: Vec<i64> = common::polylines(scene)
+        .iter()
+        .flat_map(|r| r.windows(2).map(|s| (s[0], s[1])).collect::<Vec<_>>())
+        .filter(|(a, b)| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() > 0.01 && a.x < left)
+        .map(|(a, _)| (a.x * 100.0) as i64)
+        .collect();
+    xs.sort();
+    xs.dedup();
+    xs
+}
+fn chain_with(skips: &[(usize, usize)]) -> String {
+    let mut body: String = (0..10).map(|i| format!("class N{i}\n")).collect();
+    for i in 0..9 {
+        body.push_str(&format!("N{i} --> N{}\n", i + 1));
+    }
+    for (a, b) in skips {
+        body.push_str(&format!("N{a} --> N{b} : skip{a}\n"));
+    }
+    body
+}
+#[test]
+fn disjoint_detours_reuse_one_lane() {
+    let body = chain_with(&[(0, 2), (2, 4), (4, 6), (6, 8)]);
+    let (p, ends) = class_scene(&body, 14.0);
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    for (route, (from, to)) in common::polylines(scene).iter().zip(&ends) {
+        common::assert_route(&nodes, route, *from, *to);
+    }
+    assert_eq!(left_lanes(scene, &nodes).len(), 1);
+    // One reserved lane: nodes start one lane plus margin from the origin, not four lanes.
+    let left = nodes.iter().map(|b| b.x).fold(f64::INFINITY, f64::min);
+    assert!(
+        left < 35.0 + 2.0 * 14.0 + 20.0,
+        "outer width still reserves {left}"
+    );
+    common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+}
+#[test]
+fn touching_or_overlapping_intervals_keep_distinct_lanes() {
+    for (skips, lanes) in [(vec![(0, 3), (2, 5)], 2), (vec![(0, 4), (1, 5), (2, 6)], 3)] {
+        let body = chain_with(&skips);
+        let (p, ends) = class_scene(&body, 14.0);
+        let scene = &p.scenes()[0];
+        let nodes = common::rects_with_role(scene, &["class"]);
+        for (route, (from, to)) in common::polylines(scene).iter().zip(&ends) {
+            common::assert_route(&nodes, route, *from, *to);
+        }
+        assert_eq!(left_lanes(scene, &nodes).len(), lanes, "{skips:?}");
+        common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+    }
+}
+#[test]
+fn parallel_and_opposite_detours_remain_distinct() {
+    let body = chain_with(&[(0, 3), (0, 3), (3, 0), (5, 8), (8, 5)]);
+    let (p, ends) = class_scene(&body, 14.0);
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let routes: Vec<_> = common::polylines(scene)
+        .into_iter()
+        .take(ends.len())
+        .collect();
+    for (route, (from, to)) in routes.iter().zip(&ends) {
+        common::assert_route(&nodes, route, *from, *to);
+    }
+    for (i, a) in routes.iter().enumerate() {
+        for b in &routes[i + 1..] {
+            assert_ne!(a, b);
+        }
+    }
+    common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+}

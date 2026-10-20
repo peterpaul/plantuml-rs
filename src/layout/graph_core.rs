@@ -2,6 +2,7 @@
 //!
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
+use super::graph_lanes::{LaneInterval, assign_lanes};
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, Limits, Point};
 pub(crate) struct GraphEdgeSpec {
@@ -260,9 +261,10 @@ pub(crate) fn layout_geometry(
     }
     gaps[last_gap].y = y;
     // Rank-skipping routes stay local when the target column is clear of intermediate rows;
-    // otherwise they use a dedicated exterior lane. Left lanes shift the placed nodes right.
+    // otherwise they use an exterior lane on the preferred side. Lanes are shared only by
+    // disjoint closed gap intervals. Left lanes shift the placed nodes right.
     let mut lanes: Vec<Option<(bool, usize)>> = vec![None; edges.len()];
-    let (mut left_lanes, mut right_lanes) = (0usize, 0usize);
+    let mut sides_intervals: [Vec<LaneInterval>; 2] = [Vec::new(), Vec::new()];
     for (index, e) in edges.iter().enumerate() {
         if shapes[index] != Shape::Skip {
             continue;
@@ -278,15 +280,22 @@ pub(crate) fn layout_geometry(
         });
         if blocked {
             let left = position[e.from] + position[e.to] <= 1.0;
-            let lane = if left {
-                &mut left_lanes
-            } else {
-                &mut right_lanes
-            };
-            lanes[index] = Some((left, *lane));
-            *lane += 1;
+            let (first, second) = edge_gaps[index];
+            sides_intervals[usize::from(!left)].push(LaneInterval {
+                start_gap: first,
+                end_gap: second.expect("skip routes reserve two gaps"),
+                edge: index,
+            });
         }
     }
+    let mut lane_counts = [0usize; 2];
+    for (side, intervals) in sides_intervals.iter().enumerate() {
+        for (edge, lane) in assign_lanes(intervals) {
+            lanes[edge] = Some((side == 0, lane));
+            lane_counts[side] = lane_counts[side].max(lane + 1);
+        }
+    }
+    let [left_lanes, _] = lane_counts;
     if left_lanes > 0 {
         let shift = LANE * left_lanes as f64 + 20.0;
         for b in &mut bounds {
