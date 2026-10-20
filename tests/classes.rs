@@ -464,3 +464,45 @@ fn oversized_graph_labels_report_resource_limit() {
     .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::ResourceLimit);
 }
+#[test]
+fn endpoint_labels_clear_decorations_and_each_other() {
+    let cases = [
+        "class Parent\nParent \"many many many many\" *-- \"1\" ChildA\nParent \"many many many many\" *-- \"1\" ChildB\nParent \"zero or more items\" o-- \"1..*\" ChildC",
+        "class A\nclass B\nA \"1\" --> \"2\" B\nA \"3\" --> \"4\" B\nB \"5\" *-- \"6\" A",
+        "class A\nA \"x\" --> \"y\" A: self\nA \"p\" --> \"q\" A",
+    ];
+    for body in cases {
+        for font in [4.0, 14.0, 48.0, 256.0] {
+            let (p, _) = class_scene(body, font);
+            let scene = &p.scenes()[0];
+            let decorations: Vec<_> = scene
+                .primitives()
+                .iter()
+                .filter(|p| matches!(p, Primitive::Polygon { .. }))
+                .map(Primitive::bounds)
+                .collect();
+            let names = ["Parent", "ChildA", "ChildB", "ChildC", "A", "B", "self"];
+            let labels: Vec<_> = scene
+                .primitives()
+                .iter()
+                .filter(|p| matches!(p, Primitive::Text { text, .. } if !names.contains(&text.as_str())))
+                .map(Primitive::bounds)
+                .collect();
+            assert!(!labels.is_empty());
+            for (i, l) in labels.iter().enumerate() {
+                for d in &decorations {
+                    assert!(
+                        common::rect_gap_at_least(l, d, 0.0),
+                        "font {font}: endpoint label {l:?} covers decoration {d:?} in {body}"
+                    );
+                }
+                for o in &labels[i + 1..] {
+                    assert!(
+                        common::rect_gap_at_least(l, o, 0.0),
+                        "font {font}: endpoint labels overlap {l:?} {o:?} in {body}"
+                    );
+                }
+            }
+        }
+    }
+}

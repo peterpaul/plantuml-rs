@@ -159,6 +159,9 @@ const LANE: f64 = 14.0;
 const COLUMN_GAP: f64 = 40.0;
 /// Terminal corridor: holds 14-unit diamonds and 9-unit arrowheads before the first track.
 const CORRIDOR: f64 = 24.0;
+/// Endpoint labels start beyond this distance from a row so they never cover
+/// 14-unit diamonds or 9-unit arrowheads in the terminal corridor.
+const DECORATION_DEPTH: f64 = 16.0;
 /// Minimum height of a gap between two rows.
 const MIN_ROW_GAP: f64 = 50.0;
 /// Clearance between labels and the nodes or tracks they follow.
@@ -188,6 +191,9 @@ struct Gap {
     tracks: Vec<Track>,
     top_margin: f64,
     bottom_margin: f64,
+    /// Height of endpoint-label rows stacked below the upper row and above the lower row.
+    top_stack: f64,
+    bottom_stack: f64,
     height: f64,
     y: f64,
 }
@@ -214,6 +220,8 @@ pub(crate) fn layout_geometry(
             tracks: Vec::new(),
             top_margin: CORRIDOR,
             bottom_margin: CORRIDOR,
+            top_stack: 0.0,
+            bottom_stack: 0.0,
             height: 0.0,
             y: 0.0,
         })
@@ -223,7 +231,7 @@ pub(crate) fn layout_geometry(
     let mut edge_gaps = Vec::with_capacity(edges.len());
     let mut self_loops = vec![0usize; n];
     let mut self_index = Vec::with_capacity(edges.len());
-    let mut self_label_width = vec![0.0f64; n];
+    let mut label_offsets: Vec<[f64; 2]> = Vec::with_capacity(edges.len());
     for (index, e) in edges.iter().enumerate() {
         let (a, b) = (row_of[e.from], row_of[e.to]);
         let shape = if e.from == e.to {
@@ -260,35 +268,42 @@ pub(crate) fn layout_geometry(
         if shape == Shape::SelfLoop {
             self_index.push(self_loops[e.from]);
             self_loops[e.from] += 1;
-            if let Some((w, _)) = e.from_label_size {
-                self_label_width[e.from] = self_label_width[e.from].max(w);
-            }
         } else {
             self_index.push(0);
         }
-        for (side, node, size) in [
+        // Endpoint labels are stacked in their own rows of the gap margin, so they cover
+        // neither decorations nor each other.
+        let mut offsets = [0.0; 2];
+        for (slot, (side, node, size)) in [
             (from_side, e.from, e.from_label_size),
             (to_side, e.to, e.to_label_size),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let Some((_, h)) = size else { continue };
-            let needed = h + 2.0 * CLEAR + 2.0;
-            match side {
-                Side::Bottom | Side::Right => {
-                    let gap = &mut gaps[row_of[node] + 1];
-                    gap.top_margin = gap.top_margin.max(needed);
-                }
-                Side::Top => {
-                    let gap = &mut gaps[row_of[node]];
-                    gap.bottom_margin = gap.bottom_margin.max(needed);
-                }
-            }
+            let gap = match side {
+                Side::Bottom | Side::Right => &mut gaps[row_of[node] + 1].top_stack,
+                Side::Top => &mut gaps[row_of[node]].bottom_stack,
+            };
+            offsets[slot] = DECORATION_DEPTH + *gap;
+            *gap += h + CLEAR;
         }
+        label_offsets.push(offsets);
         shapes.push(shape);
         sides.push((from_side, to_side));
         edge_gaps.push((first, second));
     }
     let last_gap = gaps.len() - 1;
     for (g, gap) in gaps.iter_mut().enumerate() {
+        for (margin, stack) in [
+            (&mut gap.top_margin, gap.top_stack),
+            (&mut gap.bottom_margin, gap.bottom_stack),
+        ] {
+            if stack > 0.0 {
+                *margin = margin.max(DECORATION_DEPTH + stack + CLEAR);
+            }
+        }
         let mut offset = gap.top_margin;
         for track in &mut gap.tracks {
             track.offset = offset;
@@ -310,7 +325,7 @@ pub(crate) fn layout_geometry(
         if self_loops[id] == 0 {
             0.0
         } else {
-            16.0 + LANE * self_loops[id] as f64 + self_label_width[id] + CLEAR
+            16.0 + LANE * self_loops[id] as f64 + CLEAR
         }
     };
     let left_start = origin.x;
@@ -496,12 +511,12 @@ pub(crate) fn layout_geometry(
                 height,
             }
         });
-        let end_label = |size: Option<(f64, f64)>, side: Side, node: usize, x: f64| {
+        let end_label = |size: Option<(f64, f64)>, side: Side, node: usize, x: f64, slot: usize| {
             size.map(|(width, height)| {
+                let offset = label_offsets[index][slot];
                 let y = match side {
-                    Side::Top => gaps[row_of[node]].y + gaps[row_of[node]].height - CLEAR - height,
-                    Side::Bottom => gaps[row_of[node] + 1].y + CLEAR,
-                    Side::Right => loop_geometry(index).0 + CLEAR,
+                    Side::Top => gaps[row_of[node]].y + gaps[row_of[node]].height - offset - height,
+                    Side::Bottom | Side::Right => gaps[row_of[node] + 1].y + offset,
                 };
                 let x = if side == Side::Right {
                     bounds[node].x + bounds[node].width + CLEAR
@@ -519,8 +534,8 @@ pub(crate) fn layout_geometry(
         result.push(EdgeGeometry {
             points,
             label,
-            from_label: end_label(e.from_label_size, from_side, e.from, px),
-            to_label: end_label(e.to_label_size, to_side, e.to, qx),
+            from_label: end_label(e.from_label_size, from_side, e.from, px, 0),
+            to_label: end_label(e.to_label_size, to_side, e.to, qx, 1),
         });
     }
     let extents = bounds
@@ -694,6 +709,20 @@ mod tests {
                         "label near node"
                     );
                 }
+            }
+        }
+        let labels: Vec<_> = g
+            .edges
+            .iter()
+            .flat_map(|e| [e.label, e.from_label, e.to_label].into_iter().flatten())
+            .collect();
+        for (i, a) in labels.iter().enumerate() {
+            for b in &labels[i + 1..] {
+                let corner = pt(b.x + b.width, b.y + b.height);
+                assert!(
+                    !interior_hit(a, pt(b.x, b.y), corner, -0.01),
+                    "labels overlap"
+                );
             }
         }
         let tiny = Limits {
