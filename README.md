@@ -1,6 +1,6 @@
 # plantuml-rs
 
-An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. No JVM, Graphviz process, browser, or network renderer is used.
+An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. The renderer uses no JVM, Graphviz process, browser, or network renderer. Optional development benchmarks can invoke the official Java implementation.
 
 **Status: an initial working milestone, not a complete PlantUML replacement.** Sequence and class/interface subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
 
@@ -65,7 +65,7 @@ cargo build --release --features cli
 python3 tools/bench_cli.py target/release/plantuml-rs
 ```
 
-[Benchmark results and limitations](docs/benchmarks.md) include raw samples, cold process timing, stage timing, and a measured scaling fix. No comparison against upstream PlantUML has been run.
+[Benchmark results and limitations](docs/benchmarks.md) include raw samples, cold process timing, stage timing, and a measured scaling fix. An [official Java comparison](docs/java-benchmark-comparison.md) covers the same sequence and cyclic-class fixtures.
 
 [Design](docs/superpowers/specs/2026-10-20-native-plantuml-design.md) and [first milestone plan](docs/superpowers/plans/2026-10-20-native-plantuml-foundation.md) explain the target architecture and remaining scope. [Dependency notes](docs/dependencies.md) cover CLI selection and font licensing.
 

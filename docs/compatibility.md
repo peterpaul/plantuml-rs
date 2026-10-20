@@ -6,7 +6,7 @@ This project is incomplete relative to the request to render all PlantUML diagra
 
 Reference target: PlantUML **v1.2026.9**, commit [`18d0aae311a4f1eb3723bb4b0ad939185e22f166`](https://github.com/plantuml/plantuml/commit/18d0aae311a4f1eb3723bb4b0ad939185e22f166), released October 17, 2026. The release page, home page, sitemap, and preprocessing documentation were inspected October 20, 2026. The exact commit was resolved through the release page. Fetching the tagged dispatcher source failed through the available network paths, so the documented taxonomy below is not an exhaustive audit of every upstream factory or special command.
 
-No upstream binary was run. No official conformance percentage, differential reference-image suite, or visual parity is claimed. Current tests use original, hand-checked examples and semantic assertions. The example SVGs were rasterized with native Rust resvg and visually inspected.
+A benchmark follow-up runs the locally available official Java PlantUML 1.2026.8 implementation; the 1.2026.9 target has not been executed. See the [reference benchmark comparison](java-benchmark-comparison.md). No official conformance percentage, differential reference-image suite, or visual parity is claimed. Current tests use original, hand-checked examples and semantic assertions. The example SVGs were rasterized with native Rust resvg and visually inspected.
 
 ## Implemented syntax
 
@@ -75,4 +75,4 @@ Recommended continuation order: expand structural containers and relationships; 
 
 ## Verification limits
 
-No upstream Java runtime was used in tests or benchmarks. The test suite verifies the documented subset, API separation, errors, XML, ordinary bounds and deterministic serialization. It does not prove all PlantUML compatibility, complete collision-free routing, hostile concurrent filesystem safety, a tested minimum Rust toolchain, full script shaping, or universal resource bounds against every possible custom adapter. Custom adapters execute caller-supplied Rust and are trusted code.
+The optional development comparison uses OpenJDK 27 and a version-recorded PlantUML 1.2026.8 JAR; Java remains absent from the renderer runtime and Rust test dependencies. Those benchmark SVGs are checked for expected labels, not full semantic or visual equivalence. The Rust test suite verifies the documented subset, API separation, errors, XML, ordinary bounds and deterministic serialization. It does not prove all PlantUML compatibility, complete collision-free routing, hostile concurrent filesystem safety, a tested minimum Rust toolchain, full script shaping, or universal resource bounds against every possible custom adapter. Custom adapters execute caller-supplied Rust and are trusted code.

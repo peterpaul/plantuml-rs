@@ -1,6 +1,6 @@
 # Native rendering measurements
 
-Measured on 2026-10-20 using Rust 1.98.1, release optimization, thin LTO and one codegen unit. Host: Linux x86-64, Intel Core i7-10750H (6 cores / 12 threads), shared interactive machine. Font: bundled Liberation Sans Regular. Values are observations, not guarantees. No upstream PlantUML comparison was run.
+Measured on 2026-10-20 using Rust 1.98.1, release optimization, thin LTO and one codegen unit. Host: Linux x86-64, Intel Core i7-10750H (6 cores / 12 threads), shared interactive machine. Font: bundled Liberation Sans Regular. Values are observations, not guarantees. These initial native measurements are retained below. A later [official Java comparison](java-benchmark-comparison.md) reruns native measurements alongside PlantUML 1.2026.8, with matching source fixtures.
 
 ## Warm library rendering
 
@@ -43,4 +43,4 @@ python3 tools/bench_cli.py target/release/plantuml-rs > docs/benchmark-data/cold
 
 The `--offline` option works when dependencies are cached; omit it otherwise. Host compiler-cache setup may need `RUSTC_WRAPPER=` in restricted sandboxes.
 
-Raw files: [warm stages](benchmark-data/native.jsonl), [cold CLI](benchmark-data/cold-cli.jsonl), [before indexing](benchmark-data/before-line-index.jsonl). Memory peaks, compile-time comparisons, official reference images and upstream speedup ratios were not measured.
+Raw files: [warm stages](benchmark-data/native.jsonl), [cold CLI](benchmark-data/cold-cli.jsonl), [before indexing](benchmark-data/before-line-index.jsonl). Memory peaks, compile-time comparisons, and an official visual-parity suite were not measured. Fixture-specific Rust/Java latency ratios and reference output-size checks are in the [Java comparison](java-benchmark-comparison.md).
