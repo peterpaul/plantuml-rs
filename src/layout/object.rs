@@ -1,0 +1,105 @@
+use super::graph_core::{GraphEdgeSpec, layout_geometry};
+use super::{diamond, head, text};
+use crate::domain::scene::pt;
+use crate::{Diagnostic, Limits, ObjectDiagram, ObjectLinkKind as Kind, Scene, TextMeasurer};
+const PAD: f64 = 14.0;
+/// Underlines sit this far below each header baseline.
+const UNDERLINE: f64 = 2.0;
+pub(crate) fn layout(
+    o: &ObjectDiagram,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    limits: &Limits,
+) -> Result<Scene, Diagnostic> {
+    let mut sizes = Vec::with_capacity(o.nodes.len());
+    let mut headers = Vec::with_capacity(o.nodes.len());
+    for node in &o.nodes {
+        let (mut width, h) = text::dimensions(m, &node.label)?;
+        let header = h + 20.0;
+        let mut height = header;
+        if !node.fields.is_empty() {
+            height += 12.0;
+            for f in &node.fields {
+                let (w, h) = text::dimensions(m, &f.text)?;
+                width = width.max(w);
+                height += h;
+            }
+        }
+        sizes.push((width.max(70.0) + 2.0 * PAD, height));
+        headers.push(header);
+    }
+    let mut specs = Vec::with_capacity(o.links.len());
+    for l in &o.links {
+        let size = |t: Option<&str>| t.map(|t| text::dimensions(m, t)).transpose();
+        specs.push(GraphEdgeSpec {
+            from: l.from,
+            to: l.to,
+            label_size: size((!l.label.is_empty()).then_some(l.label.as_str()))?,
+            from_label_size: size(l.from_cardinality.as_deref())?,
+            to_label_size: size(l.to_cardinality.as_deref())?,
+        });
+    }
+    let mut scene = Scene::new(limits, m.presentation);
+    let mut y = 35.0;
+    if let Some(title) = title {
+        text::draw(&mut scene, m, title, 30.0, y)?;
+        y += text::dimensions(m, title)?.1 + 25.0;
+    }
+    let geometry = layout_geometry(&sizes, &specs, pt(35.0, y), limits)?;
+    // Routes are geometrically clear of nodes; drawing them first is presentation only.
+    for (l, route) in o.links.iter().zip(&geometry.edges) {
+        let points = &route.points;
+        let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedAssociation);
+        scene.line(points.clone(), dashed)?;
+        let last = points.len() - 1;
+        match l.kind {
+            Kind::Directed | Kind::Dependency => {
+                head(&mut scene, points[last - 1], points[last], false)?
+            }
+            Kind::Composition | Kind::Aggregation => diamond(
+                &mut scene,
+                points[0],
+                points[1],
+                l.kind == Kind::Composition,
+            )?,
+            Kind::Association | Kind::DashedAssociation => {}
+        }
+        for (text, rect) in [
+            (l.from_cardinality.as_deref(), route.from_label),
+            (l.to_cardinality.as_deref(), route.to_label),
+            (Some(l.label.as_str()), route.label),
+        ] {
+            if let (Some(text), Some(rect)) = (text, rect) {
+                text::draw(&mut scene, m, text, rect.x, rect.y)?;
+            }
+        }
+    }
+    for (id, node) in o.nodes.iter().enumerate() {
+        let b = geometry.nodes[id];
+        scene.node(b, "object")?;
+        // Each measured header line is underlined; fields are not.
+        let mut y = b.y + 10.0;
+        for line in node.label.split('\n') {
+            let metrics = text::measure(m, line)?;
+            text::draw(&mut scene, m, line, b.x + PAD, y)?;
+            let base = y + metrics.ascent + UNDERLINE;
+            if metrics.width > 0.0 {
+                scene.line(
+                    vec![pt(b.x + PAD, base), pt(b.x + PAD + metrics.width, base)],
+                    false,
+                )?;
+            }
+            y += metrics.ascent + metrics.descent + 4.0;
+        }
+        if !node.fields.is_empty() {
+            let mut y = b.y + headers[id];
+            scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
+            y += 6.0;
+            for f in &node.fields {
+                text::draw(&mut scene, m, &f.text, b.x + PAD, y)?;
+                y += text::dimensions(m, &f.text)?.1;
+            }
+        }
+    }
+    Ok(scene)
+}

@@ -1,5 +1,5 @@
 use super::graph_core::{GraphEdgeSpec, layout_geometry};
-use super::{head, text};
+use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::{ClassDiagram, Diagnostic, Limits, RelationKind, Scene, TextMeasurer};
 pub(crate) fn layout(
@@ -55,30 +55,12 @@ pub(crate) fn layout(
         let dashed = matches!(e.kind, RelationKind::Dependency | RelationKind::Realization);
         scene.line(points.clone(), dashed)?;
         match e.kind {
-            RelationKind::Composition | RelationKind::Aggregation => {
-                let tip = points[0];
-                let next = points[1];
-                let dx = next.x - tip.x;
-                let dy = next.y - tip.y;
-                let length = dx.hypot(dy);
-                if length > 0.0 {
-                    let ux = dx / length;
-                    let uy = dy / length;
-                    scene.push(crate::Primitive::Polygon {
-                        points: vec![
-                            tip,
-                            pt(tip.x + ux * 7.0 - uy * 4.0, tip.y + uy * 7.0 + ux * 4.0),
-                            pt(tip.x + ux * 14.0, tip.y + uy * 14.0),
-                            pt(tip.x + ux * 7.0 + uy * 4.0, tip.y + uy * 7.0 - ux * 4.0),
-                        ],
-                        fill: if e.kind == RelationKind::Composition {
-                            m.presentation.line_color.clone()
-                        } else {
-                            m.presentation.background_color.clone()
-                        },
-                    })?;
-                }
-            }
+            RelationKind::Composition | RelationKind::Aggregation => diamond(
+                &mut scene,
+                points[0],
+                points[1],
+                e.kind == RelationKind::Composition,
+            )?,
             RelationKind::Undirected => {}
             _ => head(
                 &mut scene,

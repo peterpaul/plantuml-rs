@@ -10,6 +10,34 @@ pub(crate) fn arrow(
     scene.line(vec![from, to], dashed)?;
     head(scene, from, to, false)
 }
+/// A 14-unit ownership diamond at `tip`, pointing along the route toward `next`.
+pub(crate) fn diamond(
+    scene: &mut Scene,
+    tip: Point,
+    next: Point,
+    filled: bool,
+) -> Result<(), Diagnostic> {
+    let dx = next.x - tip.x;
+    let dy = next.y - tip.y;
+    let length = dx.hypot(dy);
+    if length <= 0.0 {
+        return Ok(());
+    }
+    let ux = dx / length;
+    let uy = dy / length;
+    let at = |along: f64, across: f64| Point {
+        x: tip.x + ux * along - uy * across,
+        y: tip.y + uy * along + ux * across,
+    };
+    scene.push(Primitive::Polygon {
+        points: vec![tip, at(7.0, 4.0), at(14.0, 0.0), at(7.0, -4.0)],
+        fill: if filled {
+            scene.presentation().line_color.clone()
+        } else {
+            scene.presentation().background_color.clone()
+        },
+    })
+}
 pub(crate) fn head(
     scene: &mut Scene,
     from: Point,
@@ -49,5 +77,6 @@ pub(crate) mod graph;
 pub(crate) mod graph_core;
 pub(crate) mod graph_lanes;
 pub(crate) mod graph_rank;
+pub(crate) mod object;
 pub(crate) mod state;
 pub(crate) mod tree;

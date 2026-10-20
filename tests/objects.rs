@@ -1,0 +1,299 @@
+use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
+use plantuml_rs::*;
+mod common;
+fn parse_with(text: &str, options: Options) -> Result<Pipeline<Validated>, Diagnostic> {
+    Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{text}\n@enduml"),
+        )],
+        options,
+    )?
+    .preprocess(&DenyIncludes)?
+    .parse()?
+    .validate()
+}
+fn parse(text: &str) -> Result<Pipeline<Validated>, Diagnostic> {
+    parse_with(text, Options::default())
+}
+fn objects(p: &Pipeline<Validated>) -> &ObjectDiagram {
+    let Diagram::Object(o) = &p.diagrams()[0].model else {
+        panic!("expected object family, got {:?}", p.diagrams()[0].model)
+    };
+    o
+}
+fn fields(node: &ObjectNode) -> Vec<&str> {
+    node.fields.iter().map(|f| f.text.as_str()).collect()
+}
+use ObjectLinkKind::*;
+const EXAMPLE: &str = "object \"customer : Customer\" as Customer {\n  name = \"Ada\"\n  active = true\n}\nobject \"order : Order\" as Order\nOrder : total = 42\nCustomer \"1\" o-- \"many\" Order : places\nOrder --> Order : revises";
+#[test]
+fn object_fields_keep_source_order_and_provenance() {
+    let p = parse(EXAMPLE).unwrap();
+    let o = objects(&p);
+    assert_eq!(o.nodes.len(), 2);
+    assert_eq!(
+        (o.nodes[0].alias.as_str(), o.nodes[0].label.as_str()),
+        ("Customer", "customer : Customer")
+    );
+    assert_eq!(fields(&o.nodes[0]), vec!["name = \"Ada\"", "active = true"]);
+    assert_eq!(fields(&o.nodes[1]), vec!["total = 42"]);
+    assert_eq!(o.nodes[0].fields[1].span.line, 4);
+    let l = &o.links[0];
+    assert_eq!(
+        (l.from, l.to, l.kind, l.label.as_str()),
+        (0, 1, Aggregation, "places")
+    );
+    assert_eq!(
+        (l.from_cardinality.as_deref(), l.to_cardinality.as_deref()),
+        (Some("1"), Some("many"))
+    );
+    assert_eq!(
+        (o.links[1].from, o.links[1].to, o.links[1].kind),
+        (1, 1, Directed)
+    );
+    // Fields before/after declarations, blank lines and empty bodies keep source order.
+    let p = parse("A : early\nobject A {\nbody one\n\nbody two\n}\nA : late\nA :\nobject B {}")
+        .unwrap();
+    let o = objects(&p);
+    assert_eq!(
+        fields(&o.nodes[0]),
+        vec!["early", "body one", "", "body two", "late", ""]
+    );
+    assert!(o.nodes[1].fields.is_empty());
+    let resolver = MemoryResolver::new([("objs", "object A\nA : x\nA --> A")]);
+    let p = Pipeline::new(
+        vec![SourceDocument::new(
+            "root",
+            "@startuml\n!include objs\n@enduml",
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&resolver)
+    .unwrap()
+    .parse()
+    .unwrap();
+    let Diagram::Object(o) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    for (span, context) in [
+        (&o.nodes[0].span, &o.nodes[0].context),
+        (&o.nodes[0].fields[0].span, &o.nodes[0].fields[0].context),
+        (&o.links[0].span, &o.links[0].context),
+    ] {
+        assert_eq!(span.source, "objs");
+        assert_eq!(context.len(), 1);
+    }
+}
+#[test]
+fn object_aliases_budgets_and_duplicates() {
+    let p = parse("A --> B : early\nobject A\nobject B").unwrap();
+    assert_eq!(objects(&p).links[0].from, 0);
+    for (source, code) in [
+        ("object A\nobject A", DiagnosticCode::DuplicateAlias),
+        (
+            "object A\nobject \"x\" as A",
+            DiagnosticCode::DuplicateAlias,
+        ),
+        ("object A\nA --> Missing", DiagnosticCode::UnknownIdentifier),
+        (
+            "object A\nMissing : field",
+            DiagnosticCode::UnknownIdentifier,
+        ),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, code, "{source}");
+        assert_eq!(err.span.unwrap().line, 3, "{source}");
+    }
+    // Budget: nodes + field lines + links, charged when recorded.
+    let source = "object A {\nx\n}\nA : y\nA --> A";
+    for (limit, line) in [(0, 2), (1, 3), (2, 5), (3, 6)] {
+        let mut options = Options::default();
+        options.limits.elements = limit;
+        let err = parse_with(source, options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+        assert_eq!(err.span.unwrap().line, line, "limit {limit}");
+    }
+    let mut options = Options::default();
+    options.limits.elements = 4;
+    parse_with(source, options).unwrap();
+}
+#[test]
+fn every_object_link_form_keeps_direction_and_ownership() {
+    let cases = [
+        ("A -- B", (0, 1, Association)),
+        ("A --> B", (0, 1, Directed)),
+        ("A <-- B", (1, 0, Directed)),
+        ("A .. B", (0, 1, DashedAssociation)),
+        ("A ..> B", (0, 1, Dependency)),
+        ("A <.. B", (1, 0, Dependency)),
+        ("A *-- B", (0, 1, Composition)),
+        ("A --* B", (1, 0, Composition)),
+        ("A o-- B", (0, 1, Aggregation)),
+        ("A --o B", (1, 0, Aggregation)),
+        ("A-->B", (0, 1, Directed)),
+    ];
+    for (link, expected) in cases {
+        let p = parse(&format!("object A\nobject B\n{link}")).unwrap();
+        let l = &objects(&p).links[0];
+        assert_eq!((l.from, l.to, l.kind), expected, "{link}");
+    }
+    let p = parse("object A\nobject B\nA \"1\" --* \"2\" B : owns\\nall").unwrap();
+    let l = &objects(&p).links[0];
+    assert_eq!(
+        (
+            l.from,
+            l.from_cardinality.as_deref(),
+            l.to_cardinality.as_deref()
+        ),
+        (1, Some("2"), Some("1"))
+    );
+    assert_eq!(l.label, "owns\nall");
+    for arrow in ["-->", "--", "..>"] {
+        let p = parse(&format!("object Foo\nobject Bar\nFoo{arrow}Bar")).unwrap();
+        let o = objects(&p);
+        assert_eq!(o.nodes.len(), 2, "{arrow}");
+        assert_ne!(o.links[0].kind, Aggregation);
+    }
+}
+#[test]
+fn object_body_markers_and_directives_stay_literal() {
+    let p = parse("object A {\nusecase Hidden\nactor Hidden\nskinparam defaultFontSize 80\n(Paren) --> [Box]\nx = \"}\" { y }\nstate S\n}").unwrap();
+    assert_eq!(
+        fields(&objects(&p).nodes[0]),
+        vec![
+            "usecase Hidden",
+            "actor Hidden",
+            "skinparam defaultFontSize 80",
+            "(Paren) --> [Box]",
+            "x = \"}\" { y }",
+            "state S",
+        ]
+    );
+    assert_eq!(p.diagrams()[0].presentation.font_size, 14.0);
+    let p = parse("object A\nA : object B {").unwrap();
+    assert_eq!(objects(&p).nodes.len(), 1);
+}
+#[test]
+fn excluded_and_malformed_object_syntax_is_diagnosed() {
+    for source in [
+        "object A { x }",
+        "object A\nobject B\nA <|-- B",
+        "object A\nobject B\nA --|> B",
+        "object A\nmap M {\n}",
+        "object A\ndiamond D",
+        "object A\npackage P {",
+        "object A\nnote left of A : x",
+        "object A #red",
+        "object A <<entity>>",
+        "object A\nobject B\nA -> B",
+        "object A\nobject B\n\"A\" --> B",
+        "object A as \"x\"",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+    for source in ["object A {\nx", "object \"unterminated"] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{source}: {err}");
+    }
+    for (source, line) in [
+        ("object A\nclass B", 3),
+        ("class B\nobject A", 3),
+        ("object A\nstate S", 3),
+        ("object A\nactor X", 3),
+        ("participant P\nobject A", 3),
+        ("[C]\nobject A", 3),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}: {err}");
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+}
+/// Object rectangles, in model order.
+fn nodes(scene: &Scene) -> Vec<Bounds> {
+    common::rects_with_role(scene, &["object"])
+}
+#[test]
+fn object_headers_are_underlined_and_geometry_is_clear() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        let mut options = Options::default();
+        options.presentation.font_size = font;
+        let p = parse_with(
+            &format!("{EXAMPLE}\nobject \"two\\nlines\" as T\nT --> Customer : back\nCustomer --> T : again\nOrder --* T"),
+            options,
+        )
+        .unwrap();
+        let ends: Vec<_> = objects(&p).links.iter().map(|l| (l.from, l.to)).collect();
+        let laid = p.layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let boxes = nodes(scene);
+        assert_eq!(boxes.len(), 3);
+        common::assert_nodes_disjoint(&boxes);
+        let routes = common::polylines(scene);
+        for (route, (from, to)) in routes.iter().zip(&ends) {
+            common::assert_route(&boxes, route, *from, *to);
+        }
+        common::assert_labels_disjoint_and_clear(scene, &boxes, None);
+        // One underline per header line, under that line's measured text; no field underline.
+        let lines: Vec<_> = routes[ends.len()..].to_vec();
+        for (header, node) in [("customer : Customer", 0), ("two", 2), ("lines", 2)] {
+            let t = common::text_bounds(scene, header)[0];
+            let b = boxes[node];
+            assert!(t.x >= b.x && t.x + t.width <= b.x + b.width && t.y >= b.y);
+            assert!(
+                lines.iter().any(|l| l.len() == 2
+                    && (l[0].x - t.x).abs() < 0.01
+                    && (l[1].x - (t.x + t.width)).abs() < 0.01
+                    && l[0].y > t.y
+                    && l[0].y < t.y + t.height + 4.0),
+                "font {font}: {header} not underlined"
+            );
+        }
+        for field in ["name = \"Ada\"", "total = 42"] {
+            let t = common::text_bounds(scene, field)[0];
+            assert!(
+                !lines.iter().any(|l| l.len() == 2
+                    && (l[0].x - t.x).abs() < 0.01
+                    && (l[1].x - (t.x + t.width)).abs() < 0.01),
+                "{field} underlined"
+            );
+        }
+    }
+}
+struct Wide;
+impl TextMeasurer for Wide {
+    fn measure(&self, text: &str, _: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+        Ok(TextMetrics {
+            width: 20.0 * text.chars().count() as f64,
+            ascent: 10.0,
+            descent: 3.0,
+        })
+    }
+}
+#[test]
+fn objects_use_custom_measurement_and_render_deterministically() {
+    let p = parse("object Wide {\na field that is long\n}")
+        .unwrap()
+        .layout(&Wide)
+        .unwrap();
+    let b = nodes(&p.scenes()[0])[0];
+    assert!(b.width >= 20.0 * 19.0 && b.height >= 2.0 * 13.0);
+    let source = format!("@startuml\n{EXAMPLE}\nOrder : note < & \"x\"\n@enduml");
+    let a = render_svg(&source, &Options::default()).unwrap();
+    assert_eq!(
+        a[0].bytes,
+        render_svg(&source, &Options::default()).unwrap()[0].bytes
+    );
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    assert!(
+        doc.descendants()
+            .any(|n| n.text() == Some("note < & \"x\""))
+    );
+}

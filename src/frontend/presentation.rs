@@ -29,7 +29,11 @@ impl LiteralScope {
             }
             return true;
         }
-        if (text.starts_with("class ") || text.starts_with("interface ")) && text.ends_with('{') {
+        if (text.starts_with("class ")
+            || text.starts_with("interface ")
+            || text.starts_with("object "))
+            && text.ends_with('{')
+        {
             self.class_body = true;
         }
         if text.starts_with("note over ")
@@ -160,6 +164,16 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
             }
             for t in &mut s.transitions {
                 t.label = decode(&t.label);
+            }
+        }
+        Diagram::Object(o) => {
+            for n in &mut o.nodes {
+                for f in &mut n.fields {
+                    f.text = decode(&f.text);
+                }
+            }
+            for l in &mut o.links {
+                l.label = decode(&l.label);
             }
         }
         // Bracket labels decode once while parsing; quoted names use string escapes.

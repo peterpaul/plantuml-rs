@@ -1,0 +1,320 @@
+//! Object diagrams: declared objects, literal field lines and structural links.
+use super::{
+    blocks::{Block, SourceLine},
+    syntax::{self, ModelBudget},
+};
+use crate::{
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, ObjectDiagram, ObjectField, ObjectLink,
+    ObjectLinkKind as Kind, ObjectNode,
+};
+use std::collections::BTreeMap;
+const ARROWS: [&str; 10] = [
+    "-->", "<--", "..>", "<..", "*--", "o--", "--*", "--o", "--", "..",
+];
+fn unsupported(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
+}
+/// A field or link recorded before alias resolution.
+enum Pending {
+    Field {
+        alias: String,
+        text: String,
+    },
+    Link {
+        from: String,
+        to: String,
+        kind: Kind,
+        label: String,
+        from_cardinality: Option<String>,
+        to_cardinality: Option<String>,
+    },
+}
+/// `Name` with an optional quoted cardinality before (`cardinality_first`) or after it.
+fn endpoint(input: &str, cardinality_first: bool) -> Result<(String, Option<String>), Diagnostic> {
+    let mut tokens = syntax::tokens(input)?;
+    let card = match tokens.len() {
+        1 => None,
+        2 => {
+            let index = if cardinality_first { 0 } else { 1 };
+            if !tokens[index].quoted {
+                return Err(unsupported(
+                    "expected object alias with optional quoted cardinality",
+                ));
+            }
+            Some(tokens.remove(index).value)
+        }
+        _ => {
+            return Err(unsupported(
+                "expected object alias with optional quoted cardinality",
+            ));
+        }
+    };
+    let name = tokens.remove(0);
+    if name.quoted || !syntax::identifier(&name.value) {
+        return Err(unsupported(
+            "object link endpoints must be declared aliases",
+        ));
+    }
+    Ok((name.value, card))
+}
+struct Builder {
+    nodes: Vec<ObjectNode>,
+    aliases: BTreeMap<String, usize>,
+    pending: Vec<(Pending, SourceLine)>,
+    budget: ModelBudget,
+    /// Object receiving body lines, with the line that opened the body.
+    body: Option<(usize, SourceLine)>,
+}
+impl Builder {
+    fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        let rest = rest.trim();
+        let (rest, opens) = if let Some(r) = rest.strip_suffix("{}") {
+            (r.trim(), false)
+        } else if let Some(r) = rest.strip_suffix('{') {
+            (r.trim(), true)
+        } else {
+            (rest, false)
+        };
+        for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
+            let v = token.value.as_str();
+            if v.contains(['{', '}']) {
+                return Err(unsupported(
+                    "inline object bodies with content are not supported; put fields on separate lines",
+                ));
+            }
+            if v.starts_with("<<") {
+                return Err(unsupported("object stereotypes are not implemented"));
+            }
+            if v.starts_with('#') {
+                return Err(unsupported("per-object colors are not implemented"));
+            }
+        }
+        let (alias, label) = syntax::display_declaration(rest)?;
+        if self.aliases.contains_key(&alias) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate object {alias}"),
+            ));
+        }
+        self.budget.charge()?;
+        let id = self.nodes.len();
+        self.nodes.push(ObjectNode {
+            alias: alias.clone(),
+            label,
+            fields: Vec::new(),
+            span: line.span.clone(),
+            context: line.context.clone(),
+        });
+        self.aliases.insert(alias.clone(), id);
+        if opens {
+            self.body = Some((id, line.clone()));
+        }
+        Ok(())
+    }
+    fn statement(
+        &mut self,
+        raw: &str,
+        line: &SourceLine,
+        title: &mut Option<String>,
+    ) -> Result<(), Diagnostic> {
+        let text = raw.trim();
+        if let Some((id, _)) = &self.body {
+            if text == "}" {
+                self.body = None;
+            } else {
+                self.budget.charge()?;
+                let alias = self.nodes[*id].alias.clone();
+                self.pending.push((
+                    Pending::Field {
+                        alias,
+                        text: text.into(),
+                    },
+                    line.clone(),
+                ));
+            }
+            return Ok(());
+        }
+        if let Some(label) = text.strip_prefix("title ") {
+            if title.is_some() {
+                return Err(Diagnostic::new(DiagnosticCode::Syntax, "duplicate title"));
+            }
+            *title = Some(label.into());
+            return Ok(());
+        }
+        if let Some(rest) = text.strip_prefix("object")
+            && rest.starts_with(char::is_whitespace)
+        {
+            return self.declare(rest, line);
+        }
+        let (head, label) = syntax::split_label(text);
+        if head.contains("<|") || head.contains("|>") {
+            return Err(unsupported(
+                "inheritance and realization are not object links",
+            ));
+        }
+        if let Some((left, arrow, right)) = syntax::relation(head, &ARROWS) {
+            let (a, a_card) = endpoint(left, false)?;
+            let (b, b_card) = endpoint(right, true)?;
+            let (kind, reverse) = match arrow {
+                "--" => (Kind::Association, false),
+                "-->" => (Kind::Directed, false),
+                "<--" => (Kind::Directed, true),
+                ".." => (Kind::DashedAssociation, false),
+                "..>" => (Kind::Dependency, false),
+                "<.." => (Kind::Dependency, true),
+                "*--" => (Kind::Composition, false),
+                "--*" => (Kind::Composition, true),
+                "o--" => (Kind::Aggregation, false),
+                _ => (Kind::Aggregation, true),
+            };
+            let (from, to, from_cardinality, to_cardinality) = if reverse {
+                (b, a, b_card, a_card)
+            } else {
+                (a, b, a_card, b_card)
+            };
+            self.budget.charge()?;
+            self.pending.push((
+                Pending::Link {
+                    from,
+                    to,
+                    kind,
+                    label: label.into(),
+                    from_cardinality,
+                    to_cardinality,
+                },
+                line.clone(),
+            ));
+            return Ok(());
+        }
+        if head.len() < text.len() && syntax::identifier(head.trim()) {
+            self.budget.charge()?;
+            self.pending.push((
+                Pending::Field {
+                    alias: head.trim().into(),
+                    text: label.into(),
+                },
+                line.clone(),
+            ));
+            return Ok(());
+        }
+        Err(unsupported(format!("unsupported object statement: {text}")))
+    }
+}
+pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
+    let mut build = Builder {
+        nodes: Vec::new(),
+        aliases: BTreeMap::new(),
+        pending: Vec::new(),
+        budget: ModelBudget::new(remaining),
+        body: None,
+    };
+    let mut title = None;
+    for line in &block.lines {
+        build
+            .statement(&line.text, line, &mut title)
+            .map_err(|e| line.error(e.code, e.message))?;
+    }
+    if let Some((_, origin)) = build.body {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed object body"));
+    }
+    // Fields and links may precede the declarations they reference.
+    let mut links = Vec::new();
+    for (pending, line) in build.pending {
+        let resolve = |alias: &str| {
+            build.aliases.get(alias).copied().ok_or_else(|| {
+                line.error(
+                    DiagnosticCode::UnknownIdentifier,
+                    format!("unknown object {alias}; declare it with object {alias}"),
+                )
+            })
+        };
+        match pending {
+            Pending::Field { alias, text } => {
+                let id = resolve(&alias)?;
+                build.nodes[id].fields.push(ObjectField {
+                    text,
+                    span: line.span.clone(),
+                    context: line.context.clone(),
+                });
+            }
+            Pending::Link {
+                from,
+                to,
+                kind,
+                label,
+                from_cardinality,
+                to_cardinality,
+            } => {
+                links.push(ObjectLink {
+                    from: resolve(&from)?,
+                    to: resolve(&to)?,
+                    kind,
+                    label,
+                    from_cardinality,
+                    to_cardinality,
+                    span: line.span.clone(),
+                    context: line.context.clone(),
+                });
+            }
+        }
+    }
+    Ok(CompiledDiagram {
+        presentation: crate::Presentation::default(),
+        name: block.name,
+        title,
+        model: Diagram::Object(ObjectDiagram {
+            nodes: build.nodes,
+            links,
+        }),
+    })
+}
+/// Model invariants for public or adapter-built models: every link names existing objects.
+pub(crate) fn validate(diagram: &ObjectDiagram) -> Result<(), Diagnostic> {
+    for link in &diagram.links {
+        if link.from >= diagram.nodes.len() || link.to >= diagram.nodes.len() {
+            let mut error = Diagnostic::new(
+                DiagnosticCode::UnknownIdentifier,
+                "object link endpoint does not name an object",
+            )
+            .at(link.span.clone());
+            error.context = link.context.clone();
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn object_model_indexes_are_validated() {
+        let span = crate::SourceDocument::new("unit", "x").span(0, 1);
+        let link = |from, to| ObjectLink {
+            from,
+            to,
+            kind: Kind::Directed,
+            label: String::new(),
+            from_cardinality: None,
+            to_cardinality: None,
+            span: span.clone(),
+            context: vec![crate::DiagnosticContext {
+                message: "included".into(),
+                span: None,
+            }],
+        };
+        let node = ObjectNode {
+            alias: "A".into(),
+            label: "A".into(),
+            fields: Vec::new(),
+            span: span.clone(),
+            context: Vec::new(),
+        };
+        let diagram = ObjectDiagram {
+            nodes: vec![node],
+            links: vec![link(0, 0), link(0, 4)],
+        };
+        let err = validate(&diagram).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+        assert_eq!(err.context.len(), 1);
+    }
+}

@@ -1,4 +1,5 @@
 pub use super::component::*;
+pub use super::object::*;
 pub use super::state::*;
 use crate::{DiagnosticContext, SourceSpan};
 #[derive(Debug)]
@@ -16,6 +17,7 @@ pub enum Diagram {
     Activity(Activity),
     State(StateDiagram),
     Component(ComponentDiagram),
+    Object(ObjectDiagram),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -122,6 +124,11 @@ impl Diagram {
                         .sum::<usize>()
             }
             Self::Component(c) => c.nodes.len() + c.links.len(),
+            Self::Object(o) => {
+                o.nodes.len()
+                    + o.links.len()
+                    + o.nodes.iter().map(|n| n.fields.len()).sum::<usize>()
+            }
         }
     }
 }

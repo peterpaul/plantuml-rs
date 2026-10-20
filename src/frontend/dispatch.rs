@@ -11,6 +11,7 @@ enum Family {
     Activity,
     State,
     Component,
+    Object,
 }
 impl Family {
     fn name(self) -> &'static str {
@@ -20,6 +21,7 @@ impl Family {
             Self::Activity => "activity",
             Self::State => "state",
             Self::Component => "component",
+            Self::Object => "object",
         }
     }
 }
@@ -61,6 +63,9 @@ fn markers(text: &str) -> (Option<Family>, bool) {
     }
     if declares(text, "state") {
         return (Some(Family::State), false);
+    }
+    if declares(text, "object") {
+        return (Some(Family::Object), false);
     }
     if declares(text, "component") {
         return (Some(Family::Component), false);
@@ -173,6 +178,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         Some(Family::Class) => classes::parse(block, remaining),
         Some(Family::State) => state::parse(block, remaining),
         Some(Family::Component) => component::parse(block, remaining),
+        Some(Family::Object) => super::object::parse(block, remaining),
         Some(Family::Sequence) | None => sequence::parse(block, remaining),
     }
 }
@@ -184,5 +190,6 @@ pub(crate) fn validate(diagram: &Diagram) -> Result<(), Diagnostic> {
         Diagram::Activity(a) => super::activity::validate(a),
         Diagram::State(s) => state::validate(s),
         Diagram::Component(c) => component::validate(c),
+        Diagram::Object(o) => super::object::validate(o),
     }
 }

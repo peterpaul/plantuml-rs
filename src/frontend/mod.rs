@@ -4,6 +4,7 @@ pub(crate) mod classes;
 pub(crate) mod component;
 pub(crate) mod dispatch;
 pub(crate) mod mindmap;
+pub(crate) mod object;
 pub mod preprocess;
 pub(crate) mod presentation;
 pub(crate) mod sequence;

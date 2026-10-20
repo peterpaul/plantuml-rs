@@ -160,6 +160,12 @@ impl Pipeline<Validated> {
                     &text,
                     &self.options.limits,
                 )?,
+                crate::Diagram::Object(o) => crate::layout::object::layout(
+                    &o,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                )?,
                 crate::Diagram::Component(c) => crate::layout::component::layout(
                     &c,
                     d.title.as_deref(),
