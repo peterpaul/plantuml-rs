@@ -216,6 +216,12 @@ pub(crate) fn scoped_relation<'a>(
         })
     })
 }
+/// Component link operators, longest first at each position.
+pub(crate) const COMPONENT_ARROWS: [&str; 6] = ["<--", "<..", "-->", "..>", "--", ".."];
+pub(crate) fn component_relation(input: &str) -> Result<Option<(&str, &str, &str)>, Diagnostic> {
+    scoped_relation(input, &COMPONENT_ARROWS)
+}
+
 /// A cumulative model budget, charged before each element is inserted.
 pub(crate) struct ModelBudget {
     remaining: usize,

@@ -37,8 +37,10 @@ fn declares(text: &str, keyword: &str) -> bool {
         .and_then(|rest| rest.trim_start().chars().next())
         .is_some_and(|c| c.is_alphanumeric() || "_\"[".contains(c))
 }
-/// Structural markers of one statement. Labels, quoted names and bracket labels are not
-/// rescanned, so family-looking text inside them never selects a family.
+/// Structural markers of one statement: its family and whether it is an `interface`
+/// declaration, or for a `[*] --> [Name]` link, whether it also marks a component.
+/// Labels, quoted names and bracket labels are not rescanned, so family-looking text inside
+/// them never selects a family.
 fn markers(text: &str) -> (Option<Family>, bool) {
     if text.starts_with("class ") {
         return (Some(Family::Class), false);
@@ -70,12 +72,17 @@ fn markers(text: &str) -> (Option<Family>, bool) {
         .ok()
         .flatten();
     if let Some((left, _, right)) = ends {
-        if state_endpoint(left) || state_endpoint(right) {
-            return (Some(Family::State), false);
-        }
-        if bracket_expression(left) || bracket_expression(right) {
-            return (Some(Family::Component), false);
-        }
+        let state = state_endpoint(left) || state_endpoint(right);
+        let component = [left, right]
+            .iter()
+            .any(|e| bracket_expression(e) && !state_endpoint(e));
+        return match (state, component) {
+            // Both in one statement conflict at that statement.
+            (true, true) => (Some(Family::State), true),
+            (true, false) => (Some(Family::State), false),
+            (false, true) => (Some(Family::Component), false),
+            (false, false) => (None, false),
+        };
     } else if let Some(inner) = head.strip_prefix('[').and_then(|r| r.split_once(']')) {
         // A bracket declaration `[Name]` or `[Name] as Alias`.
         if !state_endpoint(&head[..inner.0.len() + 2]) {
@@ -97,14 +104,20 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         if literal.consume(text) {
             continue;
         }
-        match markers(text) {
-            (Some(family), _) if !first.iter().any(|(f, _)| *f == family) => {
-                first.push((family, index))
-            }
+        let (family, extra) = markers(text);
+        let mut found = Vec::with_capacity(2);
+        match (family, extra) {
             (None, true) => {
                 interface.get_or_insert(index);
             }
-            _ => {}
+            (Some(Family::State), true) => found.extend([Family::State, Family::Component]),
+            (Some(family), _) => found.push(family),
+            (None, false) => {}
+        }
+        for family in found {
+            if !first.iter().any(|(f, _)| *f == family) {
+                first.push((family, index));
+            }
         }
     }
     // Interfaces are class markers unless a component block rejects them explicitly.

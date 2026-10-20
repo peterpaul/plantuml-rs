@@ -1,0 +1,349 @@
+use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
+use plantuml_rs::*;
+mod common;
+fn parse_with(text: &str, options: Options) -> Result<Pipeline<Validated>, Diagnostic> {
+    Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{text}\n@enduml"),
+        )],
+        options,
+    )?
+    .preprocess(&DenyIncludes)?
+    .parse()?
+    .validate()
+}
+fn parse(text: &str) -> Result<Pipeline<Validated>, Diagnostic> {
+    parse_with(text, Options::default())
+}
+fn components(p: &Pipeline<Validated>) -> &ComponentDiagram {
+    let Diagram::Component(c) = &p.diagrams()[0].model else {
+        panic!("expected component family, got {:?}", p.diagrams()[0].model)
+    };
+    c
+}
+fn nodes(c: &ComponentDiagram) -> Vec<(&str, &str)> {
+    c.nodes
+        .iter()
+        .map(|n| (n.alias.as_str(), n.label.as_str()))
+        .collect()
+}
+fn links(c: &ComponentDiagram) -> Vec<(usize, usize, ComponentLinkKind, &str)> {
+    c.links
+        .iter()
+        .map(|l| (l.from, l.to, l.kind, l.label.as_str()))
+        .collect()
+}
+use ComponentLinkKind::*;
+#[test]
+fn component_declarations_and_links_preserve_identity() {
+    let p = parse(
+        "component Store\ncomponent \"Public API\" as API\n[Worker] as W\ncomponent [Queue]\ncomponent [Cache Layer] as Cache\n[Logger]\nAPI --> W : submit\nW ..> Store : persist\nAPI --> W : retry\nW <.. Cache : warm\nStore <-- API\n[Queue] -- [Logger]\nStore .. [Metrics]\nW --> W : poll",
+    )
+    .unwrap();
+    let c = components(&p);
+    assert_eq!(
+        nodes(c),
+        vec![
+            ("Store", "Store"),
+            ("API", "Public API"),
+            ("W", "Worker"),
+            ("Queue", "Queue"),
+            ("Cache", "Cache Layer"),
+            ("Logger", "Logger"),
+            ("Metrics", "Metrics"),
+        ]
+    );
+    assert_eq!(
+        links(c),
+        vec![
+            (1, 2, Directed, "submit"),
+            (2, 0, Dependency, "persist"),
+            (1, 2, Directed, "retry"),
+            (4, 2, Dependency, "warm"),
+            (1, 0, Directed, ""),
+            (3, 5, Undirected, ""),
+            (0, 6, DashedUndirected, ""),
+            (2, 2, Directed, "poll"),
+        ]
+    );
+    assert_eq!(c.links[3].span.line, 11);
+    assert_eq!(c.nodes[6].span.line, 14);
+}
+#[test]
+fn bracket_components_share_keys_and_upgrade_once() {
+    let p = parse("[API] --> [X]\ncomponent \"Public\" as API").unwrap();
+    assert_eq!(nodes(components(&p)), vec![("API", "Public"), ("X", "X")]);
+    let p = parse("[API] --> [X]\ncomponent API\nAPI --> X").unwrap();
+    let c = components(&p);
+    assert_eq!(c.nodes.len(), 2);
+    assert_eq!(links(c)[1], (0, 1, Directed, ""));
+    let p = parse("component \"API\" as Public\n[API]").unwrap();
+    assert_eq!(
+        nodes(components(&p)),
+        vec![("Public", "API"), ("API", "API")]
+    );
+    let p = parse("API --> W : early\ncomponent API\ncomponent W").unwrap();
+    assert_eq!(links(components(&p)), vec![(0, 1, Directed, "early")]);
+    for dup in [
+        "component A\ncomponent A",
+        "[A]\ncomponent A",
+        "component A\n[A]",
+        "[A] --> [B]\n[A]\ncomponent A",
+        "component \"x\" as A\n[y] as A",
+    ] {
+        let err = parse(dup).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::DuplicateAlias, "{dup}");
+    }
+}
+#[test]
+fn component_labels_do_not_contain_operators() {
+    let p = parse("[A --> B: worker] --> [Storage] : read").unwrap();
+    let c = components(&p);
+    assert_eq!(
+        nodes(c),
+        vec![
+            ("A --> B: worker", "A --> B: worker"),
+            ("Storage", "Storage")
+        ]
+    );
+    assert_eq!(links(c), vec![(0, 1, Directed, "read")]);
+    let p = parse("component \"A --> B: q\" as Q\nQ --> [Storage] : read").unwrap();
+    let c = components(&p);
+    assert_eq!(nodes(c)[0], ("Q", "A --> B: q"));
+    assert_eq!(links(c), vec![(0, 1, Directed, "read")]);
+    let p = parse("[Foo]-->[Bar]\n[Foo]<..[Bar]").unwrap();
+    assert_eq!(
+        links(components(&p)),
+        vec![(0, 1, Directed, ""), (1, 0, Dependency, "")]
+    );
+    let p = parse("component Foo\ncomponent Bar\nFoo-->Bar\nFoo..>Bar\nFoo--Bar").unwrap();
+    let c = components(&p);
+    assert_eq!(c.nodes.len(), 2);
+    assert_eq!(
+        links(c),
+        vec![
+            (0, 1, Directed, ""),
+            (0, 1, Dependency, ""),
+            (0, 1, Undirected, "")
+        ]
+    );
+    let p = parse("[Two\\nLines] --> [Raw\\\\n] : a\\nb \\\\n").unwrap();
+    let c = components(&p);
+    assert_eq!(nodes(c)[0].1, "Two\nLines");
+    assert_eq!(nodes(c)[1].1, "Raw\\n");
+    assert_eq!(c.links[0].label, "a\nb \\n");
+    let p = parse("component \"say [hi]\" as S\n[say \"hi\"] --> S : ok").unwrap();
+    assert_eq!(nodes(components(&p))[1].1, "say \"hi\"");
+}
+#[test]
+fn malformed_component_scopes_are_diagnosed() {
+    for source in [
+        "component X\n[Unclosed --> B",
+        "component \"unterminated",
+        "component X\n[] --> [B]",
+        "component X\n[]",
+        "component X\nX --> \"Y",
+        "component X\n[A] trailing",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{source}: {err}");
+    }
+    for source in [
+        "component X\n[a[b] --> [c]",
+        "component X\n[a\\]b] --> [c]",
+        "component X\nX -> [Y]",
+        "component X\nX -->> [Y]",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+#[test]
+fn unknown_component_aliases_and_excluded_shapes_fail() {
+    let err = parse("component A\nA --> Missing").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+    assert_eq!(err.span.unwrap().line, 3);
+    for (source, line) in [
+        ("component A\ninterface I", 3),
+        ("interface I\ncomponent A", 2),
+        ("component A\nA --( I", 3),
+        ("component A\nport p", 3),
+        ("package P {\n[A]\n}", 2),
+        ("component A <<service>>", 2),
+        ("component A {", 2),
+        ("component A #red", 2),
+        ("[A]\nnode N", 3),
+        ("[A] --> [B]\nnote left of [A] : x", 3),
+        ("[A]\n() \"I\" as I", 3),
+        ("[A]\n[A] -up-> [B]", 3),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+    for (source, line) in [
+        ("state S\ncomponent C", 3),
+        ("component C\nstate S", 3),
+        ("class K\n[C]", 3),
+        ("[C]\nclass K", 3),
+        ("[*] --> [C]", 2),
+        ("[C]\nparticipant P", 3),
+        ("start\n[C] --> [D]\nstop", 3),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}: {err}");
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+}
+#[test]
+fn component_markers_do_not_leak_from_literal_text() {
+    for (source, sequence) in [("A -> B : [Box] --> [Other]", true), ("A -> B", true)] {
+        let p = parse(source).unwrap();
+        assert_eq!(
+            matches!(p.diagrams()[0].model, Diagram::Sequence(_)),
+            sequence
+        );
+    }
+    let p = parse("class A {\ncomponent Hidden\n[Box]\n}").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Class(_)));
+    let p = parse("state A\nA : component Hidden").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::State(_)));
+    let p = parse("[A] --> [B] : state X participant Y [*]").unwrap();
+    assert_eq!(components(&p).links[0].label, "state X participant Y [*]");
+}
+#[test]
+fn component_limits_and_include_context_survive() {
+    for (limit, ok, line) in [(3, true, 0), (2, false, 4), (1, false, 3)] {
+        let mut options = Options::default();
+        options.limits.elements = limit;
+        let result = parse_with("component A\ncomponent B\nA --> B", options);
+        if ok {
+            result.unwrap();
+        } else {
+            let err = result.unwrap_err();
+            assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+            assert_eq!(err.span.unwrap().line, line, "limit {limit}");
+        }
+    }
+    let mut options = Options::default();
+    options.limits.elements = 3;
+    parse_with("[A] --> [B]\ncomponent A", options).unwrap();
+    for (content, line, code) in [
+        (
+            "component A\nA --> Missing",
+            2,
+            DiagnosticCode::UnknownIdentifier,
+        ),
+        ("A --> B\ncomponent A", 1, DiagnosticCode::UnknownIdentifier),
+        ("[A]\ninterface I", 2, DiagnosticCode::UnsupportedFeature),
+        ("[A]\n[A]", 2, DiagnosticCode::DuplicateAlias),
+    ] {
+        let resolver = MemoryResolver::new([("a", "!include b"), ("b", content)]);
+        let err = Pipeline::new(
+            vec![SourceDocument::new(
+                "root",
+                "@startuml\n!include a\n@enduml",
+            )],
+            Options::default(),
+        )
+        .unwrap()
+        .preprocess(&resolver)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+        assert_eq!(err.code, code, "{content}");
+        assert_eq!(err.context.len(), 2, "{err}");
+        let span = err.span.unwrap();
+        assert_eq!((span.source.as_str(), span.line), ("b", line), "{content}");
+    }
+}
+const EXAMPLE: &str = "component \"Public API\" as API\n[Worker] as W\ncomponent Store\nAPI --> W : submit\nW ..> Store : persist\nAPI --> W : retry\nW --> W : poll";
+#[test]
+fn component_geometry_reserves_icon_and_avoids_nodes() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        let mut options = Options::default();
+        options.presentation.font_size = font;
+        let p = parse_with(&format!("{EXAMPLE}\nStore <.. API : skip\\nlabel"), options).unwrap();
+        let ends: Vec<_> = components(&p)
+            .links
+            .iter()
+            .map(|l| (l.from, l.to))
+            .collect();
+        let laid = p.layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let nodes = common::rects_with_role(scene, &["component"]);
+        assert_eq!(nodes.len(), 3);
+        common::assert_nodes_disjoint(&nodes);
+        let routes = common::polylines(scene);
+        for (route, (from, to)) in routes.iter().zip(&ends) {
+            common::assert_route(&nodes, route, *from, *to);
+        }
+        assert_ne!(routes[0], routes[2], "parallel links coincide");
+        assert!(common::loop_area(&routes[3]) > 100.0);
+        for label in ["submit", "persist", "retry", "poll", "skip", "label"] {
+            for b in common::text_bounds(scene, label) {
+                common::assert_label_clear(&nodes, &b, 4.0);
+            }
+        }
+        let icons = common::rects_with_role(scene, &["component-icon"]);
+        assert_eq!(icons.len(), 9);
+        for (node, label) in nodes.iter().zip(["Public API", "Worker", "Store"]) {
+            let text = common::text_bounds(scene, label)[0];
+            let mine: Vec<_> = icons
+                .iter()
+                .filter(|i| {
+                    i.x >= node.x
+                        && i.x + i.width <= node.x + node.width
+                        && i.y >= node.y
+                        && i.y < node.y + node.height
+                })
+                .collect();
+            assert_eq!(mine.len(), 3, "{label}");
+            for icon in mine {
+                assert!(icon.y + icon.height <= node.y + node.height);
+                assert!(
+                    common::rect_gap_at_least(icon, &text, 4.0),
+                    "icon covers {label}"
+                );
+            }
+        }
+        let dashed = scene
+            .primitives()
+            .iter()
+            .filter(|p| matches!(p, Primitive::Polyline { dashed: true, .. }))
+            .count();
+        assert_eq!(dashed, 2);
+    }
+}
+struct Wide;
+impl TextMeasurer for Wide {
+    fn measure(&self, text: &str, _: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+        Ok(TextMetrics {
+            width: 20.0 * text.chars().count() as f64,
+            ascent: 10.0,
+            descent: 3.0,
+        })
+    }
+}
+#[test]
+fn custom_measurer_sizes_components_and_output_is_deterministic() {
+    let p = parse("[Wide component]").unwrap().layout(&Wide).unwrap();
+    let node = common::rects_with_role(&p.scenes()[0], &["component"])[0];
+    assert!(node.width >= 20.0 * 14.0 + 40.0);
+    let source = format!("@startuml\n{EXAMPLE}\nW --> Store : <b> & \"q\"\n@enduml");
+    let a = render_svg(&source, &Options::default()).unwrap();
+    let b = render_svg(&source, &Options::default()).unwrap();
+    assert_eq!(a[0].bytes, b[0].bytes);
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    assert!(doc.descendants().any(|n| n.text() == Some("<b> & \"q\"")));
+}

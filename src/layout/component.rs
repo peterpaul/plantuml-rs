@@ -1,10 +1,89 @@
-use super::text;
-use crate::{ComponentDiagram, Diagnostic, Limits, Scene, TextMeasurer};
+use super::graph_core::{GraphEdgeSpec, layout_geometry};
+use super::{head, text};
+use crate::domain::scene::pt;
+use crate::{
+    Bounds, ComponentDiagram, ComponentLinkKind as Kind, Diagnostic, Limits, Scene, TextMeasurer,
+};
+const PAD: f64 = 14.0;
+const ICON_WIDTH: f64 = 12.0;
+const ICON_HEIGHT: f64 = 16.0;
+/// Tabs protrude left of the icon body.
+const TAB: f64 = 4.0;
+/// Horizontal space reserved after the label: gap, tabs, icon body and right padding.
+const ICON_RESERVE: f64 = 12.0 + TAB + ICON_WIDTH + 10.0;
 pub(crate) fn layout(
-    _c: &ComponentDiagram,
-    _title: Option<&str>,
+    c: &ComponentDiagram,
+    title: Option<&str>,
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
-    Ok(Scene::new(limits, m.presentation))
+    let mut sizes = Vec::with_capacity(c.nodes.len());
+    for node in &c.nodes {
+        let (w, h) = text::dimensions(m, &node.label)?;
+        sizes.push((
+            (PAD + w + ICON_RESERVE).max(90.0),
+            h.max(ICON_HEIGHT) + 20.0,
+        ));
+    }
+    let mut specs = Vec::with_capacity(c.links.len());
+    for l in &c.links {
+        specs.push(GraphEdgeSpec {
+            from: l.from,
+            to: l.to,
+            label_size: if l.label.is_empty() {
+                None
+            } else {
+                Some(text::dimensions(m, &l.label)?)
+            },
+            from_label_size: None,
+            to_label_size: None,
+        });
+    }
+    let mut scene = Scene::new(limits, m.presentation);
+    let mut y = 35.0;
+    if let Some(title) = title {
+        text::draw(&mut scene, m, title, 30.0, y)?;
+        y += text::dimensions(m, title)?.1 + 25.0;
+    }
+    let geometry = layout_geometry(&sizes, &specs, pt(35.0, y), limits)?;
+    // Routes are geometrically clear of nodes; drawing them first is presentation only.
+    for (l, route) in c.links.iter().zip(&geometry.edges) {
+        let points = &route.points;
+        let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedUndirected);
+        scene.line(points.clone(), dashed)?;
+        if matches!(l.kind, Kind::Directed | Kind::Dependency) {
+            head(
+                &mut scene,
+                points[points.len() - 2],
+                points[points.len() - 1],
+                false,
+            )?;
+        }
+        if let Some(rect) = route.label {
+            text::draw(&mut scene, m, &l.label, rect.x, rect.y)?;
+        }
+    }
+    for (node, b) in c.nodes.iter().zip(&geometry.nodes) {
+        scene.node(*b, "component")?;
+        text::draw(&mut scene, m, &node.label, b.x + PAD, b.y + 10.0)?;
+        // Standard component symbol: a body with two tabs, in the reserved header corner.
+        let x = b.x + b.width - 10.0 - ICON_WIDTH;
+        let y = b.y + 10.0;
+        let fill = m.presentation.node_fill.clone();
+        let icon = |x, y, width, height| Bounds {
+            x,
+            y,
+            width,
+            height,
+        };
+        scene.rect(icon(x, y, ICON_WIDTH, ICON_HEIGHT), &fill, "component-icon")?;
+        for offset in [3.0, 9.5] {
+            scene.rect(
+                icon(x - TAB, y + offset, 2.0 * TAB, 3.5),
+                &fill,
+                "component-icon",
+            )?;
+        }
+    }
+    Ok(scene)
 }

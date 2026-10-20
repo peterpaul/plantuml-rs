@@ -1,12 +1,323 @@
-//! Component diagrams (implemented in the component slice).
-use super::blocks::Block;
-use crate::{CompiledDiagram, ComponentDiagram, Diagnostic, DiagnosticCode};
-pub(crate) fn parse(block: Block, _remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
-    Err(block.origin.error(
-        DiagnosticCode::UnsupportedFeature,
-        "component diagrams are not implemented",
-    ))
+//! Flat component diagrams: declared or bracket components and directed/undirected links.
+use super::{
+    blocks::{Block, SourceLine},
+    presentation::decode,
+    syntax::{self, ModelBudget},
+};
+use crate::{
+    CompiledDiagram, ComponentDiagram, ComponentLink, ComponentLinkKind, ComponentNode, Diagnostic,
+    DiagnosticCode, Diagram,
+};
+use std::collections::BTreeMap;
+fn unsupported(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
 }
-pub(crate) fn validate(_diagram: &ComponentDiagram) -> Result<(), Diagnostic> {
+fn syntax_error(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::new(DiagnosticCode::Syntax, message)
+}
+/// Split `[label]rest`, decoding the label once with the shared label rules.
+fn bracket(text: &str) -> Result<(String, &str), Diagnostic> {
+    let inner = text.strip_prefix('[').expect("caller checked bracket");
+    let end = inner
+        .find(']')
+        .ok_or_else(|| syntax_error("unterminated bracket expression"))?;
+    let raw = &inner[..end];
+    if raw.contains('[') || raw.ends_with('\\') {
+        return Err(unsupported(
+            "literal or escaped brackets inside component labels are not supported",
+        ));
+    }
+    if raw.trim().is_empty() {
+        return Err(syntax_error("component bracket label must not be empty"));
+    }
+    Ok((decode(raw.trim()), inner[end + 1..].trim()))
+}
+/// A link endpoint before alias resolution.
+enum End {
+    Node(usize),
+    Alias(String),
+}
+struct PendingLink {
+    from: End,
+    to: End,
+    kind: ComponentLinkKind,
+    reverse: bool,
+    label: String,
+    line: SourceLine,
+}
+struct Builder {
+    nodes: Vec<ComponentNode>,
+    /// Symbol key to node index and whether an explicit declaration has been seen.
+    keys: BTreeMap<String, (usize, bool)>,
+    links: Vec<PendingLink>,
+    budget: ModelBudget,
+}
+impl Builder {
+    fn node(
+        &mut self,
+        key: String,
+        label: String,
+        explicit: bool,
+        line: &SourceLine,
+    ) -> Result<usize, Diagnostic> {
+        match self.keys.get_mut(&key) {
+            Some((_, true)) if explicit => Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate component {key}"),
+            )),
+            Some((id, seen)) => {
+                if explicit {
+                    *seen = true;
+                    self.nodes[*id].label = label;
+                }
+                Ok(*id)
+            }
+            None => {
+                self.budget.charge()?;
+                let id = self.nodes.len();
+                self.nodes.push(ComponentNode {
+                    alias: key.clone(),
+                    label,
+                    span: line.span.clone(),
+                    context: line.context.clone(),
+                });
+                self.keys.insert(key, (id, explicit));
+                Ok(id)
+            }
+        }
+    }
+    /// `[Label]`, `[Label] as Id`, `Id` or `"Label" as Id` after `component`.
+    fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        let rest = rest.trim();
+        if rest.starts_with('[') {
+            let (label, tail) = bracket(rest)?;
+            let key = if tail.is_empty() {
+                label.clone()
+            } else {
+                self.alias_suffix(tail)?
+            };
+            return self.node(key, label, true, line).map(drop);
+        }
+        for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
+            let v = token.value.as_str();
+            if v.contains(['{', '}']) {
+                return Err(unsupported("nested components are not implemented"));
+            }
+            if v.starts_with("<<") {
+                return Err(unsupported("component stereotypes are not implemented"));
+            }
+            if v.starts_with('#') {
+                return Err(unsupported("per-component colors are not implemented"));
+            }
+        }
+        let (alias, label) = syntax::declaration(rest)?;
+        if !syntax::identifier(&alias) {
+            return Err(unsupported(
+                "component aliases must be identifiers; use component \"Name\" as Id or [Name]",
+            ));
+        }
+        self.node(alias, label, true, line).map(drop)
+    }
+    fn alias_suffix(&self, tail: &str) -> Result<String, Diagnostic> {
+        match tail.strip_prefix("as").map(str::trim) {
+            Some(alias) if tail[2..].starts_with(char::is_whitespace) => {
+                if syntax::identifier(alias) {
+                    Ok(alias.into())
+                } else {
+                    Err(syntax_error("component alias must be an identifier"))
+                }
+            }
+            _ if tail.contains(['-', '.', '<', '>', '(', ')']) => Err(unsupported(format!(
+                "unsupported component arrow or notation: {tail}"
+            ))),
+            _ => Err(syntax_error(format!(
+                "expected end of statement or `as Alias`, found {tail:?}"
+            ))),
+        }
+    }
+    fn end(&mut self, text: &str, line: &SourceLine) -> Result<End, Diagnostic> {
+        if text.starts_with('[') {
+            let (label, tail) = bracket(text)?;
+            if !tail.is_empty() {
+                return Err(unsupported(format!(
+                    "unsupported component endpoint near {tail:?}"
+                )));
+            }
+            return Ok(End::Node(self.node(label.clone(), label, false, line)?));
+        }
+        if syntax::identifier(text) {
+            return Ok(End::Alias(text.into()));
+        }
+        if text.starts_with('"') {
+            syntax::tokens(text)?;
+            return Err(unsupported(
+                "quoted link endpoints are not supported; declare an alias or use [Name]",
+            ));
+        }
+        Err(unsupported(format!(
+            "unsupported component endpoint or arrow near {text:?}"
+        )))
+    }
+    fn statement(
+        &mut self,
+        text: &str,
+        line: &SourceLine,
+        title: &mut Option<String>,
+    ) -> Result<(), Diagnostic> {
+        if let Some(label) = text.strip_prefix("title ") {
+            if title.is_some() {
+                return Err(syntax_error("duplicate title"));
+            }
+            *title = Some(label.into());
+            return Ok(());
+        }
+        if text.starts_with("interface ") || text == "interface" {
+            return Err(unsupported(
+                "interfaces are not implemented in component diagrams",
+            ));
+        }
+        if let Some(rest) = text.strip_prefix("component")
+            && rest.starts_with(char::is_whitespace)
+        {
+            return self.declare(rest, line);
+        }
+        let (head, label) = syntax::split_label_scoped(text)?;
+        if let Some((left, arrow, right)) = syntax::component_relation(head)? {
+            if left.is_empty() || right.is_empty() {
+                return Err(syntax_error("component link needs two endpoints"));
+            }
+            // Validate both endpoint forms before creating implicit components.
+            for side in [left, right] {
+                if side.starts_with('[') {
+                    bracket(side)?;
+                }
+            }
+            let from = self.end(left, line)?;
+            let to = self.end(right, line)?;
+            let (kind, reverse) = match arrow {
+                "-->" => (ComponentLinkKind::Directed, false),
+                "<--" => (ComponentLinkKind::Directed, true),
+                "..>" => (ComponentLinkKind::Dependency, false),
+                "<.." => (ComponentLinkKind::Dependency, true),
+                "--" => (ComponentLinkKind::Undirected, false),
+                _ => (ComponentLinkKind::DashedUndirected, false),
+            };
+            self.budget.charge()?;
+            self.links.push(PendingLink {
+                from,
+                to,
+                kind,
+                reverse,
+                label: label.into(),
+                line: line.clone(),
+            });
+            return Ok(());
+        }
+        if head.starts_with('[') && head.len() == text.len() {
+            return self.declare(head, line);
+        }
+        Err(unsupported(format!(
+            "unsupported component statement: {text}"
+        )))
+    }
+}
+pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
+    let mut build = Builder {
+        nodes: Vec::new(),
+        keys: BTreeMap::new(),
+        links: Vec::new(),
+        budget: ModelBudget::new(remaining),
+    };
+    let mut title = None;
+    for line in &block.lines {
+        build
+            .statement(line.text.trim(), line, &mut title)
+            .map_err(|e| line.error(e.code, e.message))?;
+    }
+    // Aliases may be declared after the links that use them.
+    let mut links = Vec::with_capacity(build.links.len());
+    for link in build.links {
+        let resolve = |end: End| match end {
+            End::Node(id) => Ok(id),
+            End::Alias(alias) => build.keys.get(&alias).map(|(id, _)| *id).ok_or_else(|| {
+                link.line.error(
+                    DiagnosticCode::UnknownIdentifier,
+                    format!("unknown component {alias}; declare it or use [{alias}]"),
+                )
+            }),
+        };
+        let (a, b) = (resolve(link.from)?, resolve(link.to)?);
+        let (from, to) = if link.reverse { (b, a) } else { (a, b) };
+        links.push(ComponentLink {
+            from,
+            to,
+            kind: link.kind,
+            label: link.label,
+            span: link.line.span,
+            context: link.line.context,
+        });
+    }
+    Ok(CompiledDiagram {
+        presentation: crate::Presentation::default(),
+        name: block.name,
+        title,
+        model: Diagram::Component(ComponentDiagram {
+            nodes: build.nodes,
+            links,
+        }),
+    })
+}
+/// Model invariants for public or adapter-built models: every link names existing nodes.
+pub(crate) fn validate(diagram: &ComponentDiagram) -> Result<(), Diagnostic> {
+    for link in &diagram.links {
+        if link.from >= diagram.nodes.len() || link.to >= diagram.nodes.len() {
+            let mut error = Diagnostic::new(
+                DiagnosticCode::UnknownIdentifier,
+                "component link endpoint does not name a component",
+            )
+            .at(link.span.clone());
+            error.context = link.context.clone();
+            return Err(error);
+        }
+    }
     Ok(())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn component_model_indexes_are_validated() {
+        let span = crate::SourceDocument::new("unit", "x").span(0, 1);
+        let node = ComponentNode {
+            alias: "A".into(),
+            label: "A".into(),
+            span: span.clone(),
+            context: Vec::new(),
+        };
+        let link = |from, to| ComponentLink {
+            from,
+            to,
+            kind: ComponentLinkKind::Directed,
+            label: String::new(),
+            span: span.clone(),
+            context: vec![crate::DiagnosticContext {
+                message: "included".into(),
+                span: None,
+            }],
+        };
+        let diagram = ComponentDiagram {
+            nodes: vec![node],
+            links: vec![link(0, 0), link(3, 0)],
+        };
+        let err = validate(&diagram).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+        assert_eq!(err.context.len(), 1);
+        assert!(
+            validate(&ComponentDiagram {
+                nodes: Vec::new(),
+                links: vec![link(0, 1)]
+            })
+            .is_err()
+        );
+    }
 }
