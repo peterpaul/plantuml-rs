@@ -219,7 +219,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             if let Some(then) = then_exits {
                 exits.extend(then);
             } else {
-                exits.push((decision, "no".into()));
+                exits.push((decision, String::new()));
             }
             if !exits.is_empty() {
                 let id = build.node(Kind::Merge, &line)?;
@@ -254,14 +254,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             for (from, label) in std::mem::take(&mut frontier) {
                 build.edge(from, decision, label, true, &line)?;
             }
-            frontier.push((
-                decision,
-                if branch.is_empty() {
-                    "no".into()
-                } else {
-                    branch
-                },
-            ));
+            frontier.push((decision, branch));
             continue;
         }
         return Err(line.error(

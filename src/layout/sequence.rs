@@ -49,7 +49,7 @@ pub(crate) fn layout(
                 if left != right {
                     constraints[right].push((left, w + 36.0));
                 } else if right + 1 < n {
-                    constraints[right + 1].push((right, w + 65.0));
+                    constraints[right + 1].push((right, w + 65.0 + depth[*from] as f64 * 5.0));
                 }
             }
             _ => {}

@@ -119,6 +119,15 @@ pub(crate) fn relation<'a>(input: &'a str, arrows: &[&str]) -> Option<(&'a str, 
         }
         if !quote {
             for arrow in arrows {
+                // Alphabetic decorations must not consume the end of an identifier (Foo--Bar).
+                if arrow.starts_with('o')
+                    && input[..i]
+                        .chars()
+                        .next_back()
+                        .is_some_and(|c| c.is_alphanumeric() || "_.$".contains(c))
+                {
+                    continue;
+                }
                 if input[i..].starts_with(arrow) {
                     return Some((
                         input[..i].trim(),

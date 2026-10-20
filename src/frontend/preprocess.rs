@@ -2,12 +2,17 @@ use super::blocks::{Block, SourceLine, extract};
 use crate::{
     Diagnostic, DiagnosticCode, DiagnosticContext, IncludeResolver, Options, SourceDocument,
 };
+#[derive(Default)]
+struct ExpansionBudget {
+    bytes: usize,
+    lines: usize,
+}
 pub(crate) fn expand(
     documents: Vec<SourceDocument>,
     resolver: &impl IncludeResolver,
     options: &Options,
 ) -> Result<Vec<Block>, Diagnostic> {
-    let mut budget = 0usize;
+    let mut budget = ExpansionBudget::default();
     let mut result = Vec::new();
     for document in documents {
         let mut lines = Vec::new();
@@ -28,7 +33,7 @@ fn visit(
     resolver: &impl IncludeResolver,
     options: &Options,
     stack: &mut Vec<String>,
-    budget: &mut usize,
+    budget: &mut ExpansionBudget,
     lines: &mut Vec<SourceLine>,
 ) -> Result<(), Diagnostic> {
     if stack.contains(&doc.name) {
@@ -43,8 +48,8 @@ fn visit(
             "include depth exceeded",
         ));
     }
-    *budget = budget.saturating_add(doc.text.len());
-    if *budget > options.limits.source_bytes {
+    budget.bytes = budget.bytes.saturating_add(doc.text.len());
+    if budget.bytes > options.limits.source_bytes {
         return Err(Diagnostic::new(
             DiagnosticCode::ResourceLimit,
             "cumulative source byte limit exceeded",
@@ -57,6 +62,14 @@ fn visit(
         let content = raw.trim_end_matches(['\r', '\n']);
         let span = doc.span(offset, offset + content.len());
         offset += raw.len();
+        budget.lines = budget.lines.saturating_add(1);
+        if budget.lines > options.limits.source_lines {
+            return Err(Diagnostic::new(
+                DiagnosticCode::ResourceLimit,
+                "cumulative source line limit exceeded",
+            )
+            .at(span));
+        }
         if !in_comment && content.trim_start().starts_with('\'') {
             continue;
         }
@@ -93,7 +106,15 @@ fn visit(
             }
         }
         let trimmed = clean.trim();
-        if trimmed.is_empty() || trimmed.starts_with('\'') {
+        if trimmed.is_empty() {
+            lines.push(SourceLine {
+                text: clean,
+                span,
+                context: Vec::new(),
+            });
+            continue;
+        }
+        if trimmed.starts_with('\'') {
             continue;
         }
         if let Some(target) = trimmed.strip_prefix("!include ") {

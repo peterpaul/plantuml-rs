@@ -188,3 +188,15 @@ fn invalid_numbering_and_unclosed_notes_fail() {
         assert!(parse(text).is_err(), "{text}");
     }
 }
+#[test]
+fn multiline_notes_preserve_blank_and_leading_empty_lines() {
+    let p = parse("note over A\n\nfirst\n\nthird\nend note").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert!(
+        s.events.iter().any(
+            |e| matches!(&e.kind,SequenceEventKind::Note{label,..}if label=="\nfirst\n\nthird")
+        )
+    );
+}

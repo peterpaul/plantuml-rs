@@ -105,3 +105,17 @@ fn unterminated_included_block_points_to_its_opening() {
     assert_eq!((span.source.as_str(), span.line, span.column), ("b", 1, 1));
     assert_eq!(err.context.len(), 2);
 }
+#[test]
+fn source_line_budget_bounds_preserved_whitespace() {
+    let mut options = Options::default();
+    options.limits.source_lines = 10;
+    let source = format!(
+        "@startuml\nnote over A\n{}end note\n@enduml",
+        "\n".repeat(20)
+    );
+    let p = Pipeline::new(vec![SourceDocument::new("root", source)], options).unwrap();
+    assert_eq!(
+        p.preprocess(&DenyIncludes).unwrap_err().code,
+        DiagnosticCode::ResourceLimit
+    );
+}

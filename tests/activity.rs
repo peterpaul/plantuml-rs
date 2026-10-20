@@ -191,3 +191,89 @@ fn long_decision_text_is_inside_its_diamond() {
         }
     }
 }
+#[test]
+fn omitted_else_bypasses_all_actions_in_the_then_branch() {
+    let p = parse("start\nif (condition) then (yes)\n:A;\n:B;\n:C;\nendif\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let actions: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| {
+            if let Primitive::RoundedRect { bounds, .. } = p {
+                Some(*bounds)
+            } else {
+                None
+            }
+        })
+        .collect();
+    for p in scene.primitives() {
+        if let Primitive::Polyline { points, .. } = p {
+            for pair in points.windows(2) {
+                let a = pair[0];
+                let b = pair[1];
+                for bounds in &actions {
+                    if (a.x - b.x).abs() < 0.01 && a.x > bounds.x && a.x < bounds.x + bounds.width {
+                        assert!(
+                            a.y.max(b.y) <= bounds.y || a.y.min(b.y) >= bounds.y + bounds.height,
+                            "bypass crosses action"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+#[test]
+fn empty_if_branches_have_distinct_visible_routes() {
+    let p = parse("start\nif (c) then (yes)\nelse (no)\nendif\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let yes = scene
+        .primitives()
+        .iter()
+        .find(|p| matches!(p,Primitive::Text{text,..}if text=="yes"))
+        .unwrap()
+        .bounds();
+    let no = scene
+        .primitives()
+        .iter()
+        .find(|p| matches!(p,Primitive::Text{text,..}if text=="no"))
+        .unwrap()
+        .bounds();
+    assert!(
+        yes.x + yes.width < no.x
+            || no.x + no.width < yes.x
+            || yes.y + yes.height < no.y
+            || no.y + no.height < yes.y
+    );
+}
+#[test]
+fn absent_exit_labels_are_not_invented() {
+    for source in [
+        "start\nif (ready) then (yes)\n:work;\nendif\nstop",
+        "start\nwhile (ready) is (yes)\n:work;\nendwhile\nstop",
+    ] {
+        let p = parse(source).unwrap();
+        let Diagram::Activity(a) = &p.diagrams()[0].model else {
+            panic!("family")
+        };
+        assert!(!a.edges.iter().any(|e| e.label == "no"));
+    }
+}
+#[test]
+fn multiline_actions_preserve_blank_lines() {
+    let p = parse("start\n:first\n\nthird;\nstop").unwrap();
+    let Diagram::Activity(a) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert!(
+        a.nodes
+            .iter()
+            .any(|n| matches!(&n.kind,ActivityNodeKind::Action(label)if label=="first\n\nthird"))
+    );
+}

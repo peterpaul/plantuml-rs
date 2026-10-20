@@ -188,3 +188,50 @@ fn class_output_is_deterministic_and_self_edge_bounds_are_visible() {
         );
     }
 }
+#[test]
+fn no_space_arrows_do_not_steal_trailing_o_from_class_names() {
+    for arrow in ["-->", "--", "--|>", "..>"] {
+        let p = parse(&format!("class Foo\nclass Bar\nFoo{arrow}Bar")).unwrap();
+        let Diagram::Class(c) = &p.diagrams()[0].model else {
+            panic!("family")
+        };
+        assert_eq!(c.nodes.len(), 2, "{arrow}");
+        assert_eq!((c.relations[0].from, c.relations[0].to), (0, 1));
+        assert_ne!(c.relations[0].kind, RelationKind::Aggregation);
+    }
+}
+#[test]
+fn cardinalities_reserve_measured_vertical_space() {
+    for cards in [("1", "many"), ("first\\nsecond", "many\\nrows")] {
+        let p = parse(&format!(
+            "skinparam defaultFontSize 64\nclass A\nclass B\nA \"{}\" -- \"{}\" B",
+            cards.0, cards.1
+        ))
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+        let scene = &p.scenes()[0];
+        let labels: Vec<_> = scene
+            .primitives()
+            .iter()
+            .filter_map(|p| {
+                if let Primitive::Text { text, .. } = p {
+                    (!matches!(text.as_str(), "A" | "B")).then_some(p.bounds())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for (i, a) in labels.iter().enumerate() {
+            for b in &labels[i + 1..] {
+                assert!(
+                    a.x + a.width <= b.x
+                        || b.x + b.width <= a.x
+                        || a.y + a.height <= b.y
+                        || b.y + b.height <= a.y,
+                    "cardinality labels overlap"
+                );
+            }
+        }
+    }
+}

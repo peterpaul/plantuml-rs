@@ -155,3 +155,38 @@ fn consecutive_self_loops_leave_room_for_next_labels() {
         .unwrap();
     assert!(loops[0].iter().map(|p| p.y).fold(0.0, f64::max) < next.y);
 }
+#[test]
+fn nested_activation_offsets_are_reserved_beside_self_messages() {
+    let mut source = String::from("participant A\nparticipant B\n");
+    for _ in 0..12 {
+        source.push_str("activate A\n");
+    }
+    source.push_str("A -> A: This is a long self message with enough width to control spacing");
+    let p = layout(&source).unwrap();
+    let scene = &p.scenes()[0];
+    let b = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| {
+            if let Primitive::Rect { bounds, role, .. } = p {
+                (role == "participant").then_some(*bounds)
+            } else {
+                None
+            }
+        })
+        .nth(1)
+        .unwrap();
+    let b_x = b.x + b.width / 2.0;
+    let max_x = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| {
+            if let Primitive::Polyline { points, .. } = p {
+                (points.len() == 4).then_some(points.iter().map(|p| p.x).fold(0.0, f64::max))
+            } else {
+                None
+            }
+        })
+        .fold(0.0, f64::max);
+    assert!(max_x + 8.0 < b_x);
+}

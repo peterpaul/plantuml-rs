@@ -4,7 +4,7 @@ use crate::{
     Activity, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits, Primitive,
     Scene, TextMeasurer,
 };
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 fn label(kind: &Kind) -> &str {
     match kind {
         Kind::Action(s) | Kind::Decision(s) => s,
@@ -77,6 +77,14 @@ pub(crate) fn layout(
         })
         .collect();
     let total = widths.iter().copied().fold(0.0, f64::max);
+    let mut pairs = BTreeSet::new();
+    let bypass: Vec<_> = a
+        .edges
+        .iter()
+        .map(|e| !e.back_edge && (ranks[e.to] > ranks[e.from] + 1 || !pairs.insert((e.from, e.to))))
+        .collect();
+    let bypass_count = bypass.iter().filter(|v| **v).count();
+    let left_margin = 35.0 + edge_label_width + bypass_count as f64 * 25.0;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 30.0;
     if let Some(title) = title {
@@ -88,7 +96,7 @@ pub(crate) fn layout(
     let mut row_bottoms = vec![0.0; rows.len()];
     for (row_index, row) in rows.iter().enumerate() {
         row_tops[row_index] = y;
-        let mut x = 35.0 + (total - widths[row_index]) / 2.0;
+        let mut x = left_margin + (total - widths[row_index]) / 2.0;
         let h = row.iter().map(|id| sizes[*id].1).fold(0.0, f64::max);
         for &id in row {
             boxes[id] = Bounds {
@@ -103,12 +111,26 @@ pub(crate) fn layout(
         y += h + vertical_gap;
     }
     let mut back_lane = 0usize;
-    for e in &a.edges {
+    let mut bypass_lane = 0usize;
+    for (edge_index, e) in a.edges.iter().enumerate() {
         let from = boxes[e.from];
         let to = boxes[e.to];
         let points = if e.back_edge {
-            let x = 35.0 + total + 35.0 + back_lane as f64 * 25.0;
+            let x = left_margin + total + 35.0 + back_lane as f64 * 25.0;
             back_lane += 1;
+            let below = row_bottoms[ranks[e.from]] + vertical_gap / 3.0;
+            let above = row_tops[ranks[e.to]] - vertical_gap / 3.0;
+            vec![
+                pt(from.x + from.width / 2.0, from.y + from.height),
+                pt(from.x + from.width / 2.0, below),
+                pt(x, below),
+                pt(x, above),
+                pt(to.x + to.width / 2.0, above),
+                pt(to.x + to.width / 2.0, to.y),
+            ]
+        } else if bypass[edge_index] {
+            bypass_lane += 1;
+            let x = left_margin - bypass_lane as f64 * 25.0;
             let below = row_bottoms[ranks[e.from]] + vertical_gap / 3.0;
             let above = row_tops[ranks[e.to]] - vertical_gap / 3.0;
             vec![
@@ -136,6 +158,8 @@ pub(crate) fn layout(
             let (w, h) = text::dimensions(m, &e.label)?;
             let xx = if e.back_edge {
                 points[2].x + 8.0
+            } else if bypass[edge_index] {
+                points[2].x - w - 8.0
             } else if (points[2].x - points[1].x).abs() > 1.0 {
                 (points[1].x + points[2].x - w) / 2.0
             } else {
@@ -146,7 +170,11 @@ pub(crate) fn layout(
                 m,
                 &e.label,
                 xx.max(5.0),
-                (points[1].y - h - 5.0).max(5.0),
+                if bypass[edge_index] {
+                    ((points[2].y + points[3].y - h) / 2.0).max(5.0)
+                } else {
+                    (points[1].y - h - 5.0).max(5.0)
+                },
             )?;
         }
     }

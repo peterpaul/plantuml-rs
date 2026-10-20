@@ -75,7 +75,9 @@ pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> 
                 "unsupported block directive",
             ));
         } else if let Some(block) = &mut current {
-            block.lines.push(line);
+            if !text.is_empty() {
+                block.lines.push(line);
+            }
         } else if !text.is_empty() {
             return Err(line.error(DiagnosticCode::Syntax, "content outside diagram block"));
         }

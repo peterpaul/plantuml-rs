@@ -11,7 +11,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut events = Vec::new();
     let mut title = None;
     let mut numbering: Option<(u64, u64)> = None;
-    let mut note: Option<(usize, String, super::blocks::SourceLine)> = None;
+    let mut note: Option<(usize, Vec<String>, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
         if let Some((over, label, origin)) = &mut note {
@@ -22,17 +22,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 events.push(SequenceEvent {
                     kind: Event::Note {
                         over: *over,
-                        label: std::mem::take(label),
+                        label: label.join("\n"),
                     },
                     span: origin.span.clone(),
                     context: origin.context.clone(),
                 });
                 note = None;
             } else {
-                if !label.is_empty() {
-                    label.push('\n');
-                }
-                label.push_str(text);
+                label.push(text.to_owned());
             }
             continue;
         }
@@ -124,7 +121,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 let (name, label) = syntax::split_label(rest);
                 let over = ensure(name)?;
                 if name.len() == rest.len() {
-                    note = Some((over, String::new(), line.clone()));
+                    note = Some((over, Vec::new(), line.clone()));
                     return Ok(());
                 }
                 Event::Note {

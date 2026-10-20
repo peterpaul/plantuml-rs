@@ -124,14 +124,22 @@ pub(crate) fn layout(
             height + if node.members.is_empty() { 0.0 } else { 12.0 },
         ));
     }
-    let label_gap = c
-        .relations
-        .iter()
-        .map(|e| text::dimensions(m, &e.label).map(|(w, _)| w))
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .fold(70.0, f64::max)
-        + 40.0;
+    let mut max_card_height: f64 = 0.0;
+    let mut max_card_width: f64 = 0.0;
+    let mut max_label_width: f64 = 70.0;
+    for e in &c.relations {
+        max_label_width = max_label_width.max(text::dimensions(m, &e.label)?.0);
+        for card in [&e.from_cardinality, &e.to_cardinality]
+            .into_iter()
+            .flatten()
+        {
+            let (w, h) = text::dimensions(m, card)?;
+            max_card_height = max_card_height.max(h);
+            max_card_width = max_card_width.max(w);
+        }
+    }
+    let label_gap = max_label_width.max(max_card_width) + 40.0;
+    let row_gap = (max_card_height * 2.0 + 30.0).max(110.0);
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
@@ -153,7 +161,7 @@ pub(crate) fn layout(
             x += w + label_gap;
             row_h = row_h.max(h);
         }
-        y += row_h + 110.0;
+        y += row_h + row_gap;
     }
     // Edges first, then opaque nodes keep routes out of node interiors.
     for (index, e) in c.relations.iter().enumerate() {
