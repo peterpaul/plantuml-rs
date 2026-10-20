@@ -53,3 +53,13 @@ impl Pipeline<Parsed>{
  }
 }
 impl Pipeline<Validated>{pub fn diagrams(&self)->&[crate::CompiledDiagram]{&self.state.diagrams}}
+#[derive(Debug)]
+pub struct LaidOut {pub(crate) scenes: Vec<crate::Scene>,pub(crate) names:Vec<Option<String>>}
+impl Pipeline<Validated>{
+ pub fn layout(self,measurer:&impl crate::TextMeasurer)->Result<Pipeline<LaidOut>,Diagnostic>{
+  let mut scenes=Vec::new();let mut names=Vec::new();
+  for d in self.state.diagrams{let crate::Diagram::Sequence(s)=d.model;scenes.push(crate::layout::sequence::layout(&s,d.title.as_deref(),measurer,&self.options.limits)?);names.push(d.name);}
+  Ok(Pipeline{state:LaidOut{scenes,names},options:self.options})
+ }
+}
+impl Pipeline<LaidOut>{pub fn scenes(&self)->&[crate::Scene]{&self.state.scenes} pub fn suggested_names(&self)->&[Option<String>]{&self.state.names}}

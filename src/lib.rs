@@ -6,3 +6,6 @@ pub use domain::{diagnostic::*, source::*};
 pub mod adapters;
 pub mod frontend;
 pub use domain::model::*;
+pub mod layout;
+pub use domain::scene::*;
+pub use layout::text::BundledFont;
