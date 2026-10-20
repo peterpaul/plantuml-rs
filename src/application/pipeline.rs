@@ -11,6 +11,7 @@ pub struct Loaded {
 }
 impl Pipeline<Loaded> {
     pub fn new(documents: Vec<SourceDocument>, options: Options) -> Result<Self, Diagnostic> {
+        options.presentation.validate()?;
         let size = documents
             .iter()
             .try_fold(0usize, |n, d| n.checked_add(d.text.len()));
@@ -70,10 +71,14 @@ impl Pipeline<Expanded> {
         let mut diagrams = Vec::new();
         let mut count = 0usize;
         for block in self.state.blocks {
-            let d = crate::frontend::dispatch::parse(
+            let (block, presentation) =
+                crate::frontend::presentation::extract(block, &self.options.presentation)?;
+            let mut d = crate::frontend::dispatch::parse(
                 block,
                 self.options.limits.elements.saturating_sub(count),
             )?;
+            d.presentation = presentation;
+            crate::frontend::presentation::decode_labels(&mut d);
             count = count.saturating_add(d.model.element_count());
             if count > self.options.limits.elements {
                 return Err(Diagnostic::new(
@@ -123,23 +128,24 @@ impl Pipeline<Validated> {
         let mut scenes = Vec::new();
         let mut names = Vec::new();
         for d in self.state.diagrams {
+            let text = crate::layout::text::TextLayout::new(measurer, &d.presentation);
             let scene = match d.model {
                 crate::Diagram::Sequence(s) => crate::layout::sequence::layout(
                     &s,
                     d.title.as_deref(),
-                    measurer,
+                    &text,
                     &self.options.limits,
                 )?,
                 crate::Diagram::Class(c) => crate::layout::graph::layout(
                     &c,
                     d.title.as_deref(),
-                    measurer,
+                    &text,
                     &self.options.limits,
                 )?,
                 crate::Diagram::MindMap(t) => crate::layout::tree::layout(
                     &t,
                     d.title.as_deref(),
-                    measurer,
+                    &text,
                     &self.options.limits,
                 )?,
             };

@@ -132,6 +132,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             .error(DiagnosticCode::Syntax, "unclosed class body"));
     }
     Ok(CompiledDiagram {
+        presentation: crate::Presentation::default(),
         name: block.name,
         title,
         model: Diagram::Class(ClassDiagram { nodes, relations }),

@@ -36,7 +36,11 @@ pub(crate) fn head(
                 y: to.y - uy * 9.0 - ux * 4.5,
             },
         ],
-        fill: if hollow { "#ffffff" } else { "#334155" }.into(),
+        fill: if hollow {
+            scene.presentation().background_color.clone()
+        } else {
+            scene.presentation().line_color.clone()
+        },
     })
 }
 pub(crate) mod graph;

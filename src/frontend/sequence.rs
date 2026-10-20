@@ -128,6 +128,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         ));
     }
     Ok(CompiledDiagram {
+        presentation: crate::Presentation::default(),
         name: block.name,
         title,
         model: Diagram::Sequence(Sequence {

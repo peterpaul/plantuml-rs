@@ -1,0 +1,142 @@
+use super::blocks::Block;
+use crate::{
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, Presentation, SequenceEventKind as Event,
+};
+/// Literal scopes are shared by family selection and directive extraction.
+#[derive(Default)]
+pub(crate) struct LiteralScope {
+    class_body: bool,
+    note: bool,
+    action: bool,
+}
+impl LiteralScope {
+    pub(crate) fn consume(&mut self, text: &str) -> bool {
+        if self.class_body {
+            if text == "}" {
+                self.class_body = false;
+            }
+            return true;
+        }
+        if self.note {
+            if text == "end note" {
+                self.note = false;
+            }
+            return true;
+        }
+        if self.action {
+            if text.ends_with(';') {
+                self.action = false;
+            }
+            return true;
+        }
+        if (text.starts_with("class ") || text.starts_with("interface ")) && text.ends_with('{') {
+            self.class_body = true;
+        }
+        if text.starts_with("note over ")
+            && super::syntax::split_label(text).1.is_empty()
+            && !text.contains(':')
+        {
+            self.note = true;
+        }
+        if text.starts_with(':') && !text.ends_with(';') {
+            self.action = true;
+        }
+        false
+    }
+}
+pub(crate) fn extract(
+    mut block: Block,
+    base: &Presentation,
+) -> Result<(Block, Presentation), Diagnostic> {
+    let mut presentation = base.clone();
+    let mut lines = Vec::with_capacity(block.lines.len());
+    let mut literal = LiteralScope::default();
+    for line in block.lines {
+        let text = line.text.trim();
+        if literal.consume(text) {
+            lines.push(line);
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("skinparam ") {
+            let (key, value) = rest.split_once(char::is_whitespace).ok_or_else(|| {
+                line.error(DiagnosticCode::Syntax, "skinparam requires key and value")
+            })?;
+            let value = value.trim();
+            match key.to_ascii_lowercase().as_str() {
+                "defaultfontsize" => {
+                    presentation.font_size = value
+                        .parse()
+                        .map_err(|_| line.error(DiagnosticCode::Syntax, "invalid font size"))?
+                }
+                "defaultfontcolor" => presentation.text_color = value.into(),
+                "backgroundcolor" => presentation.background_color = value.into(),
+                _ => {
+                    return Err(line.error(
+                        DiagnosticCode::UnsupportedFeature,
+                        format!("unsupported skinparam {key}"),
+                    ));
+                }
+            }
+            presentation
+                .validate()
+                .map_err(|error| line.error(error.code, error.message))?;
+        } else {
+            lines.push(line);
+        }
+    }
+    block.lines = lines;
+    Ok((block, presentation))
+}
+pub(crate) fn decode(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            match chars.next() {
+                Some('n') => result.push('\n'),
+                Some('\\') => result.push('\\'),
+                Some(other) => {
+                    result.push('\\');
+                    result.push(other);
+                }
+                None => result.push('\\'),
+            }
+        } else {
+            result.push(ch);
+        }
+    }
+    result
+}
+pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
+    if let Some(title) = &mut d.title {
+        *title = decode(title);
+    }
+    match &mut d.model {
+        Diagram::Sequence(s) => {
+            for e in &mut s.events {
+                match &mut e.kind {
+                    Event::Message { label, .. }
+                    | Event::Note { label, .. }
+                    | Event::FragmentStart { label, .. }
+                    | Event::Else(label) => *label = decode(label),
+                    _ => {}
+                }
+            }
+        }
+        Diagram::Class(c) => {
+            for n in &mut c.nodes {
+                for member in &mut n.members {
+                    *member = decode(member);
+                }
+            }
+            for e in &mut c.relations {
+                e.label = decode(&e.label);
+            }
+        }
+        Diagram::MindMap(t) => {
+            for n in &mut t.nodes {
+                n.label = decode(&n.label);
+            }
+        }
+    }
+}

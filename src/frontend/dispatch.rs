@@ -10,18 +10,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     }
     let mut structural = None;
     let mut interaction = None;
-    let mut in_class = false;
+    let mut literal = super::presentation::LiteralScope::default();
     for line in &block.lines {
         let text = line.text.trim();
-        if in_class {
-            if text == "}" {
-                in_class = false;
-            }
+        if literal.consume(text) {
             continue;
         }
         if text.starts_with("class ") || text.starts_with("interface ") {
             structural.get_or_insert(line);
-            in_class = text.ends_with('{');
         } else if text.starts_with("participant ") || text.starts_with("actor ") {
             interaction.get_or_insert(line);
         }

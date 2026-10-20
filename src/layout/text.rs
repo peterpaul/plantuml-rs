@@ -2,6 +2,24 @@ use crate::domain::scene::pt;
 use crate::{Diagnostic, DiagnosticCode, Primitive, Scene, TextMeasurer, TextMetrics, TextStyle};
 use std::sync::OnceLock;
 static FACE: OnceLock<ttf_parser::Face<'static>> = OnceLock::new();
+pub(crate) struct TextLayout<'a, M> {
+    measurer: &'a M,
+    pub(crate) presentation: &'a crate::Presentation,
+    style: TextStyle,
+}
+impl<'a, M: TextMeasurer> TextLayout<'a, M> {
+    pub(crate) fn new(measurer: &'a M, presentation: &'a crate::Presentation) -> Self {
+        Self {
+            measurer,
+            presentation,
+            style: TextStyle {
+                size: presentation.font_size,
+                color: presentation.text_color.clone(),
+                ..TextStyle::default()
+            },
+        }
+    }
+}
 pub struct BundledFont;
 impl TextMeasurer for BundledFont {
     fn measure(&self, text: &str, style: &TextStyle) -> Result<TextMetrics, Diagnostic> {
@@ -29,8 +47,11 @@ impl TextMeasurer for BundledFont {
         })
     }
 }
-pub(crate) fn measure(m: &impl TextMeasurer, text: &str) -> Result<TextMetrics, Diagnostic> {
-    let metrics = m.measure(text, &TextStyle::default())?;
+pub(crate) fn measure(
+    m: &TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+) -> Result<TextMetrics, Diagnostic> {
+    let metrics = m.measurer.measure(text, &m.style)?;
     if ![metrics.width, metrics.ascent, metrics.descent]
         .iter()
         .all(|v| v.is_finite() && *v >= 0.0)
@@ -43,7 +64,10 @@ pub(crate) fn measure(m: &impl TextMeasurer, text: &str) -> Result<TextMetrics, 
     }
     Ok(metrics)
 }
-pub(crate) fn dimensions(m: &impl TextMeasurer, text: &str) -> Result<(f64, f64), Diagnostic> {
+pub(crate) fn dimensions(
+    m: &TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+) -> Result<(f64, f64), Diagnostic> {
     let mut width: f64 = 0.0;
     let mut height = 0.0;
     for line in text.split('\n') {
@@ -55,7 +79,7 @@ pub(crate) fn dimensions(m: &impl TextMeasurer, text: &str) -> Result<(f64, f64)
 }
 pub(crate) fn draw(
     scene: &mut Scene,
-    m: &impl TextMeasurer,
+    m: &TextLayout<'_, impl TextMeasurer>,
     text: &str,
     x: f64,
     top: f64,
@@ -66,7 +90,7 @@ pub(crate) fn draw(
         scene.push(Primitive::Text {
             position: pt(x, y + metrics.ascent),
             text: line.into(),
-            style: TextStyle::default(),
+            style: m.style.clone(),
             metrics,
         })?;
         y += metrics.ascent + metrics.descent + 4.0;

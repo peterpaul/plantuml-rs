@@ -1,6 +1,7 @@
 use crate::{DiagnosticContext, SourceSpan};
 #[derive(Debug)]
 pub struct CompiledDiagram {
+    pub presentation: crate::Presentation,
     pub name: Option<String>,
     pub title: Option<String>,
     pub model: Diagram,

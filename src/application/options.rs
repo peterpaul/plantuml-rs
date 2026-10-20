@@ -19,5 +19,6 @@ impl Default for Limits {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Options {
+    pub presentation: crate::Presentation,
     pub limits: Limits,
 }

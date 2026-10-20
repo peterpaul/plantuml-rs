@@ -58,3 +58,4 @@ pub fn write_artifact(
 pub struct StageOrdering;
 #[cfg(feature = "cli")]
 pub mod cli;
+pub use domain::presentation::Presentation;

@@ -6,7 +6,7 @@ use crate::{
 pub(crate) fn layout(
     s: &Sequence,
     title: Option<&str>,
-    m: &impl TextMeasurer,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
     let n = s.participants.len();
@@ -49,7 +49,7 @@ pub(crate) fn layout(
             x[i] = x[i].max(x[left] + gap);
         }
     }
-    let mut scene = Scene::new(limits);
+    let mut scene = Scene::new(limits, m.presentation);
     let mut top = 28.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 28.0, top)?;
@@ -78,7 +78,7 @@ pub(crate) fn layout(
             width: widths[i],
             height: header_height,
         };
-        scene.rect(b, "#eff6ff", if p.actor { "actor" } else { "participant" })?;
+        scene.node(b, if p.actor { "actor" } else { "participant" })?;
         text::draw(&mut scene, m, &p.label, b.x + 12.0, b.y + 10.0)?;
         scene.line(vec![pt(x[i], lifeline_top), pt(x[i], bottom)], true)?;
     }

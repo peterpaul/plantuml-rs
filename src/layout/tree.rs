@@ -4,7 +4,7 @@ use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer};
 pub(crate) fn layout(
     tree: &MindMap,
     title: Option<&str>,
-    m: &impl TextMeasurer,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
     let n = tree.nodes.len();
@@ -38,7 +38,7 @@ pub(crate) fn layout(
     for i in 1..columns.len() {
         column_x[i] = column_x[i - 1] + columns[i - 1] + 60.0;
     }
-    let mut scene = Scene::new(limits);
+    let mut scene = Scene::new(limits, m.presentation);
     let mut start = 30.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, start)?;
@@ -79,7 +79,7 @@ pub(crate) fn layout(
         }
     }
     for (i, node) in tree.nodes.iter().enumerate() {
-        scene.rect(boxes[i], "#eff6ff", "mindmap")?;
+        scene.node(boxes[i], "mindmap")?;
         text::draw(
             &mut scene,
             m,

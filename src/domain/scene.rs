@@ -15,12 +15,14 @@ pub struct Point {
 pub struct TextStyle {
     pub size: f64,
     pub family: String,
+    pub color: String,
 }
 impl Default for TextStyle {
     fn default() -> Self {
         Self {
             size: 14.0,
             family: "Liberation Sans".into(),
+            color: "#0f172a".into(),
         }
     }
 }
@@ -88,15 +90,23 @@ pub struct Scene {
     primitives: Vec<Primitive>,
     bounds: Bounds,
     limits: Limits,
+    presentation: crate::Presentation,
 }
 impl Scene {
+    pub fn presentation(&self) -> &crate::Presentation {
+        &self.presentation
+    }
+    pub(crate) fn node(&mut self, bounds: Bounds, role: &str) -> Result<(), Diagnostic> {
+        let fill = self.presentation.node_fill.clone();
+        self.rect(bounds, &fill, role)
+    }
     pub fn primitives(&self) -> &[Primitive] {
         &self.primitives
     }
     pub fn bounds(&self) -> Bounds {
         self.bounds
     }
-    pub(crate) fn new(limits: &Limits) -> Self {
+    pub(crate) fn new(limits: &Limits, presentation: &crate::Presentation) -> Self {
         Self {
             primitives: Vec::new(),
             bounds: Bounds {
@@ -106,6 +116,7 @@ impl Scene {
                 height: 40.0,
             },
             limits: limits.clone(),
+            presentation: presentation.clone(),
         }
     }
     pub(crate) fn push(&mut self, p: Primitive) -> Result<(), Diagnostic> {

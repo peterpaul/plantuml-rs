@@ -1,0 +1,89 @@
+use plantuml_rs::adapters::memory::DenyIncludes;
+use plantuml_rs::*;
+fn scene(source: &str, options: Options) -> Pipeline<LaidOut> {
+    Pipeline::new(vec![SourceDocument::new("input", source)], options)
+        .unwrap()
+        .preprocess(&DenyIncludes)
+        .unwrap()
+        .parse()
+        .unwrap()
+        .validate()
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap()
+}
+#[test]
+fn newline_escapes_expand_once_and_literal_backslashes_survive() {
+    let svg = render_svg(
+        "@startuml\nA -> B: first\\nsecond \\\\n literal\n@enduml",
+        &Options::default(),
+    )
+    .unwrap();
+    let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    let labels: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("text"))
+        .filter_map(|n| n.text())
+        .collect();
+    assert!(labels.contains(&"first"));
+    assert!(labels.contains(&"second \\n literal"));
+}
+#[test]
+fn font_size_changes_measured_geometry_and_svg_for_every_family() {
+    for source in [
+        "@startuml\nA -> B: a long message\n@enduml",
+        "@startuml\nclass \"A long class name\" as A\n@enduml",
+        "@startmindmap\n* root\n** child\n@endmindmap",
+    ] {
+        let small = scene(source, Options::default());
+        let mut options = Options::default();
+        options.presentation.font_size = 28.0;
+        let large = scene(source, options);
+        assert!(large.scenes()[0].bounds().width > small.scenes()[0].bounds().width);
+        for p in large.scenes()[0].primitives() {
+            if let Primitive::Text { style, metrics, .. } = p {
+                assert_eq!(style.size, 28.0);
+                assert!(metrics.ascent > 20.0);
+            }
+        }
+    }
+}
+#[test]
+fn common_skinparams_are_per_diagram_and_apply_to_svg() {
+    let source = "@startmindmap\nskinparam defaultFontSize 20\nskinparam defaultFontColor red\nskinparam backgroundColor #f0f0f0\n* Root\n@endmindmap\n@startuml\nA -> B: plain\n@enduml";
+    let a = render_svg(source, &Options::default()).unwrap();
+    let first = String::from_utf8_lossy(&a[0].bytes);
+    let second = String::from_utf8_lossy(&a[1].bytes);
+    assert!(
+        first.contains("font-size=\"20.00\"")
+            && first.contains("fill=\"red\"")
+            && first.contains("fill=\"#f0f0f0\"")
+    );
+    assert!(second.contains("font-size=\"14.00\"") && !second.contains("fill=\"red\""));
+}
+#[test]
+fn presentation_commands_inside_class_members_remain_literal() {
+    let p = scene(
+        "@startuml\nclass A {\nskinparam defaultFontSize 99\n}\n@enduml",
+        Options::default(),
+    );
+    assert!(p.scenes()[0].primitives().iter().any(|p|matches!(p,Primitive::Text{text,style,..}if text=="skinparam defaultFontSize 99"&&style.size==14.0)));
+}
+#[test]
+fn invalid_presentation_is_rejected() {
+    for value in [0.0, f64::NAN, 1e9] {
+        let mut o = Options::default();
+        o.presentation.font_size = value;
+        assert!(render_svg("@startuml\nA -> B: x\n@enduml", &o).is_err());
+    }
+    for value in ["url(evil)", "#gggggg", "red\" onload=\"evil"] {
+        assert!(
+            render_svg(
+                &format!("@startmindmap\nskinparam backgroundColor {value}\n* root\n@endmindmap"),
+                &Options::default()
+            )
+            .is_err()
+        );
+    }
+}

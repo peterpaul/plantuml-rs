@@ -50,7 +50,7 @@ fn components(adj: &[Vec<usize>], rev: &[Vec<usize>]) -> (Vec<usize>, usize) {
 pub(crate) fn layout(
     c: &ClassDiagram,
     title: Option<&str>,
-    m: &impl TextMeasurer,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
     let n = c.nodes.len();
@@ -132,7 +132,7 @@ pub(crate) fn layout(
         .into_iter()
         .fold(70.0, f64::max)
         + 40.0;
-    let mut scene = Scene::new(limits);
+    let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
@@ -213,7 +213,7 @@ pub(crate) fn layout(
     }
     for (id, node) in c.nodes.iter().enumerate() {
         let b = bounds[id];
-        scene.rect(b, "#eff6ff", "class")?;
+        scene.node(b, "class")?;
         let label = if node.interface {
             format!("«interface»\n{}", node.label)
         } else {

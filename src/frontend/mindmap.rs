@@ -66,6 +66,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             .error(DiagnosticCode::Syntax, "mind map requires a root"));
     }
     Ok(CompiledDiagram {
+        presentation: crate::Presentation::default(),
         name: block.name,
         title,
         model: Diagram::MindMap(MindMap { nodes }),
