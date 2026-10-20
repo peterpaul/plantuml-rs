@@ -23,3 +23,5 @@ No merge, push or publication was performed. This is a standalone new local repo
 ## Subsequent ordered expansion
 
 The later [family expansion](family-expansion.md) adds mind maps, shared presentation, deeper sequence/class notation and activity control flow in that order. It also resolves the earlier deferred class-output determinism/self-edge test gap. Historical test counts and benchmark measurements above describe their recorded commits, not the expanded current feature set.
+
+The expansion finishes with 76 integration tests plus four doctests. Review-found identifier/arrow ambiguity, activity bypass routing, cardinality spacing, activation spacing and blank-line preservation have regression coverage. A new configurable physical source-line limit bounds preserved whitespace. See the expansion report for the complete current scope.

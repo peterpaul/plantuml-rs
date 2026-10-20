@@ -45,15 +45,15 @@ stop
 @enduml
 ```
 
-Actions can span multiple source lines from `:` through terminal `;`. This subset requires explicit start and completed terminal paths. Conditionals support optional else, nested branches and joins; branches that both stop do not produce an unreachable merge. While loops retain explicit back edges and exit labels. Structured nesting is bounded at 128. Unclosed constructs, incomplete paths, unreachable statements, mixed families, forks, repeats, swimlanes and legacy activity syntax fail explicitly.
+Actions can span multiple source lines from `:` through terminal `;`. Blank lines in action and note bodies are retained. Source expansion additionally limits physical lines to 200,000 by default, counting includes and comments; adjust `Options::limits.source_lines` deliberately for unusually line-heavy documents. This subset requires explicit start and completed terminal paths. Conditionals support optional else, nested branches and joins; branches that both stop do not produce an unreachable merge. While loops retain explicit back edges and exit labels. Omitted exit labels stay empty rather than inventing a `no` label. Structured nesting is bounded at 128. Unclosed constructs, incomplete paths, unreachable statements, mixed families, forks, repeats, swimlanes and legacy activity syntax fail explicitly.
 
-Activity semantics are not represented as classes. The flat control-flow model is validated for reachability and completion; its dedicated layout ranks forward edges and routes loops through inter-row gaps and exterior lanes. Decisions size around text; actions use rounded rectangles; starts/stops and joins have their own shapes. Complex edge-edge crossings and optimal graph aesthetics remain possible gaps.
+Activity semantics are not represented as classes. The flat control-flow model is validated for reachability and completion; its dedicated layout ranks forward edges and routes loops through inter-row gaps and exterior lanes. Rank-skipping and parallel empty branches have separate bypass routes so they are not hidden by action nodes. Decisions size around text; actions use rounded rectangles; starts/stops and joins have their own shapes. Complex edge-edge crossings and optimal graph aesthetics remain possible gaps.
 
 [Source example](../examples/diagrams/activity.puml) · [SVG](../examples/diagrams/activity.svg).
 
 ## Architecture and evidence
 
-All four families use the same input/include ports, runtime block dispatch within typed stages, measurement port, immutable scene, generator interface and output delivery. No runtime dependency or external rendering process was added. Literal scopes are shared by directive extraction and family selection. The common scene gained a genuine rounded-rectangle primitive for activities; it did not gain family-specific output adapters.
+All four families use the same input/include ports, runtime block dispatch within typed stages, measurement port, immutable scene, generator interface and output delivery. No runtime dependency or external rendering process was added. Public model/presentation fields are intentional pre-1.0 extensions; the existing typestate transition and adapter signatures remain unchanged. Literal scopes are shared by directive extraction and family selection. The common scene gained a genuine rounded-rectangle primitive for activities; it did not gain family-specific output adapters.
 
 Tests cover mixed documents, custom generators, virtual input readers, source/include provenance, early cumulative model budgets, malformed syntax, font-dependent geometry, XML, deterministic class output, deep/wide trees and control-flow semantics. Native resvg rasterizations of the four examples were visually inspected. Two visual regressions were reproduced and fixed: loop routes crossing stop shapes and long text crossing decision diamonds.
 
@@ -63,7 +63,13 @@ Tree release benchmarks use the existing five-warmup/30-sample harness. The deep
 
 | Tree fixture | Source bytes | Layout median | Full render median | Full render p95 |
 | --- | ---: | ---: | ---: | ---: |
-| mindmap-wide-1000 | 11913 | 1.464 ms | 5.460 ms | 5.614 ms |
-| mindmap-deep-1000 | 510414 | 1.336 ms | 8.900 ms | 9.497 ms |
+| mindmap-wide-1000 | 11913 | 1.465 ms | 5.268 ms | 5.830 ms |
+| mindmap-deep-1000 | 510414 | 1.364 ms | 8.524 ms | 8.875 ms |
 
 Measured on the existing Intel i7-10750H host using Rust 1.98.1, release/thin LTO, bundled Liberation Sans. Shared machine; no affinity/frequency pinning or hard performance guarantee.
+
+## Final verification and review
+
+76 integration tests and four doctests pass. The no-default-feature suite, external consumer, clippy with warnings denied, formatting and release build pass. One independent read-only review found compact-arrow lexical ambiguity, hidden bypass/parallel activity branches, and cardinality spacing at larger fonts. It also identified deep-activation spacing and lost blank lines. All five were fixed with failing-then-passing regression tests; no review finding remains deferred. Fixes were validated by tests, without a second review round.
+
+The line-count budget is a deliberate additional limit: preserving blank lines must not make whitespace-heavy inputs allocate millions of source-line records. Large valid documents may require increasing that option. Rich formatting, unsupported directions/styles/activity constructs, and general complex graph routing remain compatibility exclusions, not claimed implementations.

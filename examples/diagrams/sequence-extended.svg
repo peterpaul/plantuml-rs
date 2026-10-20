@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="449.84" height="653.77" viewBox="0 0 449.84 653.77" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="450.79" height="653.77" viewBox="0 0 450.79 653.77" role="img">
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
 <text x="28.00" y="40.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Nested calls</text>
@@ -11,9 +11,9 @@
 <rect x="175.00" y="67.64" width="120.84" height="84.64" fill="#eff6ff" data-role="participant"/>
 <text x="187.00" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">API</text>
 <polyline fill="none" points="235.42,164.28 235.42,629.77 " stroke-dasharray="6 4"/>
-<rect x="355.84" y="67.64" width="70.00" height="84.64" fill="#eff6ff" data-role="participant"/>
-<text x="367.84" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
-<polyline fill="none" points="390.84,164.28 390.84,629.77 " stroke-dasharray="6 4"/>
+<rect x="356.79" y="67.64" width="70.00" height="84.64" fill="#eff6ff" data-role="participant"/>
+<text x="368.79" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<polyline fill="none" points="391.79,164.28 391.79,629.77 " stroke-dasharray="6 4"/>
 <rect x="230.42" y="235.92" width="10.00" height="355.84" fill="#dbeafe" data-role="activation"/>
 <rect x="235.42" y="392.84" width="10.00" height="127.28" fill="#dbeafe" data-role="activation"/>
 <polyline fill="none" points="90.00,227.92 235.42,227.92 "/>
@@ -25,10 +25,10 @@
 <polyline fill="none" points="240.42,366.84 348.79,366.84 348.79,381.84 240.42,381.84 "/>
 <polygon fill="#334155" points="240.42,381.84 249.42,377.34 249.42,386.34 "/>
 <text x="250.42" y="339.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">15. Normalize</text>
-<polyline fill="none" points="245.42,456.48 390.84,456.48 "/>
-<polygon fill="#334155" points="390.84,456.48 381.84,460.98 381.84,451.98 "/>
+<polyline fill="none" points="245.42,456.48 391.79,456.48 "/>
+<polygon fill="#334155" points="391.79,456.48 382.79,460.98 382.79,451.98 "/>
 <text x="247.42" y="429.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">20. Persist</text>
-<polyline fill="none" points="390.84,504.12 245.42,504.12 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="391.79,504.12 245.42,504.12 " stroke-dasharray="6 4"/>
 <polygon fill="#334155" points="245.42,504.12 254.42,499.62 254.42,508.62 "/>
 <text x="247.42" y="477.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">25. Saved</text>
 <polyline fill="none" points="230.42,575.77 90.00,575.77 " stroke-dasharray="6 4"/>

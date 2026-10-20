@@ -31,10 +31,10 @@ Files: `frontend/{blocks,dispatch,mindmap}.rs`, `domain/model.rs`, `layout/tree.
 
 Interfaces: BlockKind::{Uml,MindMap}; Diagram::MindMap(MindMap); TreeNode stores label, parent and source location; `mindmap::parse(Block, usize)`, `mindmap::validate(&MindMap)`, `tree::layout(...)`. Diagram supplies element count; dispatch chooses family and preserves literal scopes.
 
-- [ ] Write tests for tree parents/depth, ordering, malformed depths/multiple roots, delimiters, include provenance, early budgets, mixed documents, generator adapter and deep/wide bounds.
-- [ ] Observe intended failures.
-- [ ] Implement iterative semantic/layout path and centralized dispatch.
-- [ ] Run focused/full suites and commit the coherent vertical slice.
+- [x] Write tests for tree parents/depth, ordering, malformed depths/multiple roots, delimiters, include provenance, early budgets, mixed documents, generator adapter and deep/wide bounds.
+- [x] Observe intended failures.
+- [x] Implement iterative semantic/layout path and centralized dispatch.
+- [x] Run focused/full suites and commit the coherent vertical slice.
 
 ### Task 2: Shared presentation
 
@@ -42,10 +42,10 @@ Files: domain/presentation.rs, application/options.rs, frontend/presentation.rs,
 
 Interfaces: Options::presentation default value; CompiledDiagram::presentation; `TextLayout<'a,M>` carries measurer and effective TextStyle; Scene exposes immutable presentation. Single shared text decoder handles escaped newlines/backslashes.
 
-- [ ] Test label escapes, changed font size affecting geometry and SVG equally, common colors in every existing family, invalid colors/metrics, directive provenance and literal class/note bodies.
-- [ ] Observe intended failures.
-- [ ] Implement shared defaults/skinparam subset and remove no content from literal scopes.
-- [ ] Run focused/full suites and commit.
+- [x] Test label escapes, changed font size affecting geometry and SVG equally, common colors in every existing family, invalid colors/metrics, directive provenance and literal class/note bodies.
+- [x] Observe intended failures.
+- [x] Implement shared defaults/skinparam subset and remove no content from literal scopes.
+- [x] Run focused/full suites and commit.
 
 ### Task 3: Sequence/class completeness slice
 
@@ -53,10 +53,10 @@ Files: family parsers/models/layouts and sequence/classes/layout tests; common d
 
 Interfaces: Sequence messages retain optional number separately; notes retain joined text and origin. ClassRelation retains source/target cardinalities and association/diamond endpoint semantics. Existing variants/callers updated explicitly.
 
-- [ ] Test numbering/start/increment/overflow, multiline notes, actor glyph, nested activation endpoint geometry, consecutive self-message spacing; test arrow directions, diamonds/cardinalities, empty bodies and repeated full class SVG output.
-- [ ] Observe intended failures.
-- [ ] Implement syntax/model/layout changes without weakening unsupported-syntax diagnostics.
-- [ ] Run focused/full suites and commit.
+- [x] Test numbering/start/increment/overflow, multiline notes, actor glyph, nested activation endpoint geometry, consecutive self-message spacing; test arrow directions, diamonds/cardinalities, empty bodies and repeated full class SVG output.
+- [x] Observe intended failures.
+- [x] Implement syntax/model/layout changes without weakening unsupported-syntax diagnostics.
+- [x] Run focused/full suites and commit.
 
 ### Task 4: Activity vertical slice
 
@@ -64,17 +64,21 @@ Files: frontend/activity.rs, domain/model.rs, layout/activity.rs, dispatch, scen
 
 Interfaces: Activity nodes/edges represent start/action/decision/merge/stop and explicit forward/back edges with branch labels. Parsing uses iterative frames bounded at 128; validation rejects incomplete/unreachable flows. Layout excludes back edges from ranks and routes them separately.
 
-- [ ] Test linear/multiline flow, nested conditionals, implicit no branch, both terminal branches, loops/back edges, unreachable/incomplete paths, malformed nesting, unsupported constructs, provenance and budgets.
-- [ ] Observe intended failures.
-- [ ] Implement dedicated control-flow path and measured shapes/routing.
-- [ ] Run focused/full suites and commit.
+- [x] Test linear/multiline flow, nested conditionals, implicit no branch, both terminal branches, loops/back edges, unreachable/incomplete paths, malformed nesting, unsupported constructs, provenance and budgets.
+- [x] Observe intended failures.
+- [x] Implement dedicated control-flow path and measured shapes/routing.
+- [x] Run focused/full suites and commit.
 
 ### Task 5: Evidence, examples and review
 
 Files: examples/diagrams, benches/render.rs, docs/compatibility.md, README.md, docs/family-expansion.md.
 
-- [ ] Exercise mixed-family/custom-adapter/no-default consumer paths and add deep/wide tree benchmark cases.
-- [ ] Visually inspect native rasterizations and check a small syntax/content set against official Java.
-- [ ] Run fmt, clippy -D warnings, all-feature/no-default tests and external consumer check; record actual results.
-- [ ] Request one independent read-only review. Fix Important/Critical with regression proof; record Minor findings without hiding them.
-- [ ] Update documentation and commit verified work. Keep local repository in place; no push, merge or publication.
+- [x] Exercise mixed-family/custom-adapter/no-default consumer paths and add deep/wide tree benchmark cases.
+- [x] Visually inspect native rasterizations and check a small syntax/content set against official Java.
+- [x] Run fmt, clippy -D warnings, all-feature/no-default tests and external consumer check; record actual results.
+- [x] Request one independent read-only review. Fix Important/Critical with regression proof; record Minor findings without hiding them.
+- [x] Update documentation and commit verified work. Keep local repository in place; no push, merge or publication.
+
+## Outcome
+
+All five tasks completed in the requested order. Final independent review findings were reproduced and fixed. Verification and remaining compatibility exclusions are recorded in `docs/family-expansion.md`. The original all-PlantUML target remains incomplete.
