@@ -7,9 +7,9 @@ pub mod adapters;
 pub mod frontend;
 pub use domain::model::*;
 pub mod layout;
+pub use application::compiler::Compiler;
 pub use domain::scene::*;
 pub use layout::text::BundledFont;
-pub use application::compiler::Compiler;
 /// Render one or more diagrams entirely in memory. Includes require an explicit resolver.
 ///
 /// ```
@@ -18,11 +18,21 @@ pub use application::compiler::Compiler;
 /// assert_eq!(diagrams[0].media_type, "image/svg+xml");
 /// # Ok::<(), plantuml_rs::Diagnostic>(())
 /// ```
-pub fn render_svg(source:&str,options:&Options)->Result<Vec<Artifact>,Diagnostic>{
- Compiler::new(options.clone()).compile(vec![SourceDocument::new("input",source)],&adapters::memory::DenyIncludes,&BundledFont,&adapters::svg::SvgGenerator)
+pub fn render_svg(source: &str, options: &Options) -> Result<Vec<Artifact>, Diagnostic> {
+    Compiler::new(options.clone()).compile(
+        vec![SourceDocument::new("input", source)],
+        &adapters::memory::DenyIncludes,
+        &BundledFont,
+        &adapters::svg::SvgGenerator,
+    )
 }
 /// Deliver bytes to a caller-owned sink, propagating all writer errors.
-pub fn write_artifact(artifact:&Artifact,writer:&mut impl std::io::Write)->std::io::Result<()>{writer.write_all(&artifact.bytes)}
+pub fn write_artifact(
+    artifact: &Artifact,
+    writer: &mut impl std::io::Write,
+) -> std::io::Result<()> {
+    writer.write_all(&artifact.bytes)
+}
 /// Compile-time guarantees for stage ordering.
 ///
 /// ```compile_fail
@@ -46,3 +56,5 @@ pub fn write_artifact(artifact:&Artifact,writer:&mut impl std::io::Write)->std::
 /// # Ok::<(), Diagnostic>(())
 /// ```
 pub struct StageOrdering;
+#[cfg(feature = "cli")]
+pub mod cli;

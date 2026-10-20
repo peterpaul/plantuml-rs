@@ -24,3 +24,8 @@ unsafe_code = "forbid"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[[bin]]
+name = "plantuml-rs"
+path = "src/bin/plantuml-rs.rs"
+required-features = ["cli"]
