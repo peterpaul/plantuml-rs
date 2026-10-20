@@ -17,9 +17,9 @@ Routing reserves all space before node placement:
 - Each node with self loops reserves a column to its right for nested loops and their endpoint labels.
 - Ports are spread along the top or bottom side, ordered by the direction of the first segment. Nodes narrower than 36 units, such as pseudostates, attach at the side midpoint.
 
-Routes are orthogonal. Adjacent-row and same-row edges use one track. Rank-skipping edges run straight down when the target column is clear of intermediate rows. Otherwise they use a dedicated exterior lane on the nearer side and approach the target through its own gap. Self loops leave the right side and return through the bottom gap. Main labels sit below their first track; endpoint labels sit in gap margins. Every label rectangle is at least 4 units from every node envelope. Layouts beyond `Limits::dimension` return `ResourceLimit`.
+Routes are orthogonal. Adjacent-row and same-row edges use one track. Rank-skipping edges run straight down when the target column is clear of intermediate rows. Otherwise they use a dedicated exterior lane on the nearer side and approach the target through its own gap. Self loops leave the right side and return through the bottom gap. Main labels sit below their first track. Endpoint labels get their own stacked rows in the gap margin, starting 16 units from the row, beyond the diamond and arrowhead depth. Every label rectangle is at least 4 units from every node envelope, and label rectangles do not overlap decorations or each other. Routes may still cross labels. Layouts beyond `Limits::dimension` return `ResourceLimit`.
 
-Geometry is checked directly, not by painting nodes over routes. Tests cover distinct node envelopes, terminal points on the correct boundaries, orthogonal segments, no segment entering a node interior, no nonterminal segment touching a node, loop area, distinct parallel/opposite routes, label clearance, and a pseudo-random 40-node/90-edge internal stress graph. Edge-edge crossings, route length and label-label overlap of endpoint labels are not optimized.
+Geometry is checked directly, not by painting nodes over routes. Tests cover distinct node envelopes, terminal points on the correct boundaries, orthogonal segments, no segment entering a node interior, no nonterminal segment touching a node, loop area, distinct parallel/opposite routes, label clearance, and a pseudo-random 40-node/90-edge internal stress graph. Edge-edge crossings, route length and label-route crossings are not optimized. Ranking points every cross-row edge downward, so the upward adjacent/skip route shapes are currently unreachable and untested.
 
 Class syntax and semantics are unchanged; class SVG coordinates changed. Task 1 kept output byte-identical for all examples before task 2 changed routing.
 
@@ -34,7 +34,7 @@ Class syntax and semantics are unchanged; class SVG coordinates changed. Task 1 
 | `[*] --> Id` | Transition from the block's initial pseudostate |
 | `Id --> [*]` | Transition to the block's final pseudostate |
 
-Compact arrows work. `->` and `-->` both mean a solid transition; upstream length hints are ignored. Labels such as `event [guard] / action` stay plain text. References create implicit states; one later declaration may replace the display label without changing the node index or charging again. A second declaration is `DuplicateAlias`. Cycles, self and repeated transitions, disconnected states and missing initial/final pseudostates are valid; no activity reachability rules apply. At most one initial and one final node exist per block.
+Declarations are exactly `state Id` or `state "Display name" as Id`; reversed (`state Id as "Name"`), unquoted-display and doubly quoted forms are `UnsupportedFeature` because upstream gives them a different meaning. Compact arrows work. `->` and `-->` both mean a solid transition; upstream length hints are ignored. Labels such as `event [guard] / action` stay plain text. References create implicit states; one later declaration may replace the display label without changing the node index or charging again. A second declaration is `DuplicateAlias`. Cycles, self and repeated transitions, disconnected states and missing initial/final pseudostates are valid; no activity reachability rules apply. At most one initial and one final node exist per block.
 
 Composite braces, regions, history `[H]`/`[H*]`, stereotypes (choice, fork, join, entry, exit), colors, notes, other arrow forms and `[*] --> [*]` return `UnsupportedFeature`. Validation rejects out-of-range indexes, transitions into an initial or out of a final node, and duplicate pseudostates.
 
@@ -55,13 +55,13 @@ States draw as rounded rectangles, with a separator only when descriptions exist
 
 Links take an optional `: label`. Endpoints are bare keys or bracket expressions. Bracket endpoints create implicit components; bare unknown keys are `UnknownIdentifier`. Keys may be declared after the links that use them. One explicit declaration may upgrade an implicit bracket component; a bare bracket declaration counts as explicit. Reversed arrows are normalized so the arrowhead is at `to`. Quote and bracket scopes are tokenized: arrows and colons inside them stay text. Bracket names decode `\n` once while parsing; quoted names use string escapes. Empty, unterminated or nested bracket names are diagnosed.
 
-Interfaces, lollipops, ports, packages, nodes, nesting, stereotypes, colors, notes, `->` and direction arrows return `UnsupportedFeature`. Components draw as rectangles with the standard component symbol in a reserved header corner. Element budget: nodes + links.
+Declarations without brackets are exactly `component Id` or `component "Name" as Id`; other alias forms are `UnsupportedFeature`. A bracket label may end with an escaped backslash (`[A\\]`) but not an escaped bracket. Compact `--o`/`..o` is an upstream decoration and is `UnsupportedFeature`, not a link to an `o...` component. Interfaces, lollipops, ports, packages, nodes, nesting, stereotypes, colors, notes, `->` and direction arrows return `UnsupportedFeature`. Components draw as rectangles with the standard component symbol in a reserved header corner. Element budget: nodes + links.
 
 [Source](../examples/diagrams/components.puml) · [SVG](../examples/diagrams/components.svg) · [Class routing source](../examples/diagrams/class-routing.puml) · [SVG](../examples/diagrams/class-routing.svg)
 
 ## Family selection
 
-Family selection uses the first structural marker of each family across all statements, outside literal class bodies, multiline notes and actions. Markers: `class`, `interface`, `participant`/`actor`, activity statements, `state` declarations or `[*]`/`[H]`/`[H*]` endpoints, and `component` declarations or other bracket endpoints and declarations. Text after a label colon, in quotes or inside brackets is not rescanned. Two families give `AmbiguousFamily` at the first statement of the second family. `interface` counts as a class marker except in a component block, where it is `UnsupportedFeature`. Message-only `A -> B` remains a sequence.
+Family selection uses the first structural marker of each family across all statements, outside literal class bodies, multiline notes and actions. Markers: `class`, `interface`, `participant`/`actor`, activity statements, `state` declarations or `[*]`/`[H]`/`[H*]` endpoints, and `component` declarations or other bracket endpoints and declarations. Text after a label colon, in quotes or inside brackets, and the text of `title`, fragment (`alt`, `else`, `loop`, `opt`, `par`, `ref`, `break`, `critical`, `group`, `end`) and `note` statements is not rescanned. `A[H]` endpoints select states. Two families give `AmbiguousFamily` at the first statement of the second family, counting an earlier `interface` as the class marker. `interface` counts as a class marker except in a component block, where it is `UnsupportedFeature`. Message-only `A -> B` remains a sequence.
 
 ## API impact
 
@@ -74,8 +74,8 @@ Commands, run with `RUSTC_WRAPPER=` on this host:
 | Check | Result |
 | --- | --- |
 | `cargo fmt --check` | pass |
-| `cargo test --offline --all-features` | 118 pass: 109 integration, 5 unit, 4 doctests |
-| `cargo test --offline --no-default-features` | 111 pass (CLI tests need the `cli` feature) |
+| `cargo test --offline --all-features` | 126 pass after review hardening: 117 integration, 5 unit, 4 doctests (118 at `c7a9525`) |
+| `cargo test --offline --no-default-features` | 119 pass (CLI tests need the `cli` feature) |
 | `CARGO_TARGET_DIR=target/consumer cargo check --offline --manifest-path tests/consumer/Cargo.toml` | pass; the consumer also renders both new families |
 | `cargo clippy --offline --all-targets --all-features -- -D warnings` | pass |
 | `cargo build --offline --release --features cli` | pass |
@@ -130,6 +130,23 @@ Medians shown; p95 and all samples are in the raw files. Outputs of both engines
 
 - States: hierarchy, regions, history, choice/fork/join/entry/exit, notes, colors, direction and dashed arrows, concurrent states.
 - Components: interfaces, ports, packages and other containers, deployment shapes, stereotypes, notes, `->` and direction hints, C4/macros.
-- Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length or label-label optimization, no direction syntax. Endpoint labels on one side may overlap each other.
+- Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length optimization, no direction syntax. Routes can cross labels, and dense endpoint labels stack into tall gap margins.
 - Text: plain labels only; Java interprets some markup (for example quotes in link labels).
 - All other gaps in [compatibility](compatibility.md) remain.
+
+## Post-implementation review and hardening
+
+A fresh-context reviewer that did not implement the slice reviewed `f2c3765..c7a9525` read-only. It ran a numeric geometry checker over about 1,350 random class/state/component graphs (fonts 4-100) and found no route entering a node, no misplaced endpoint, no identical parallel routes and no label within 4 units of a node. Decoration ownership, budgets, provenance, unsupported-form rejection and deep/wide inputs were also sound. Reported defects, each fixed with a regression that failed first:
+
+| Severity | Finding | Fix |
+| --- | --- | --- |
+| Medium | Bracket text in `title`, `alt`/`loop`/`else` headers and notes selected component/state, breaking previously valid sequences and classes | Those statements are literal for family selection |
+| Medium | `state Idle as "Waiting"`, `component Api as "Worker"`, `state Foo as Bar` and doubly quoted forms were accepted with alias and label swapped relative to upstream | Strict `Id` / `"Name" as Id` declarations |
+| Medium | Cardinalities overlapped neighboring diamonds/arrowheads and each other (all fonts) | Stacked endpoint-label rows beyond decoration depth |
+| Low | `A[H] --> B` reported a sequence error instead of the history diagnostic | Embedded history endpoints select states |
+| Low | `interface I` / `state S` / `class C` reported the conflict at line 4, not line 3 | An earlier interface counts as the class marker |
+| Low | `[A\\]` (escaped backslash) was rejected | Trailing backslash parity check |
+| Low | `Foo--oBar` was read as an undirected link to `oBar` | Compact `--o`/`..o` is `UnsupportedFeature` |
+| Low | Python bytecode cache was committed | Untracked and ignored |
+
+Not changed: upward route branches remain unreachable dead code under current ranking; label-route crossings and one-row cycles remain documented quality limits. The reviewer noted that untouched stages ran 10-27% faster in the final benchmark than the baseline, so this shared host's noise makes the 20% regression gate weakly discriminating. The fixes leave every benchmark fixture's SVG size unchanged, so the recorded measurements were not rerun. `examples/diagrams/sequence.svg` was already stale relative to its source at `f2c3765` and is outside this slice.
