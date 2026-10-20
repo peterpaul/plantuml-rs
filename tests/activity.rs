@@ -277,3 +277,11 @@ fn multiline_actions_preserve_blank_lines() {
             .any(|n| matches!(&n.kind,ActivityNodeKind::Action(label)if label=="first\n\nthird"))
     );
 }
+#[test]
+fn action_text_with_legacy_marker_stays_literal() {
+    let p = render_svg(
+        "@startuml\nstart\n:compute (*x) --> (*);\nstop\n@enduml",
+        &Options::default(),
+    );
+    assert!(p.is_ok(), "{:?}", p.err());
+}

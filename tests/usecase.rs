@@ -410,3 +410,91 @@ fn usecases_use_custom_measurement_and_render_deterministically() {
     let doc = roxmltree::Document::parse(xml).unwrap();
     assert!(doc.descendants().any(|n| n.text() == Some("a < b & \"c\"")));
 }
+#[test]
+fn stacked_usecase_parallel_and_opposite_routes_are_distinct() {
+    for (labels, loops) in [(true, false), (false, false), (true, true)] {
+        let suffix = |l: &str| {
+            if labels {
+                format!(" : {l}")
+            } else {
+                String::new()
+            }
+        };
+        let source = format!(
+            "(A) --> (B){}\n(A) --> (B){}\n(B) --> (A){}{}",
+            suffix("one"),
+            suffix("two"),
+            suffix("back"),
+            if loops {
+                "\n(A) --> (A)\n(A) --> (A)"
+            } else {
+                ""
+            }
+        );
+        let model = parse(&source).unwrap();
+        let u = usecases(&model);
+        let ends: Vec<_> = u.links.iter().map(|l| (l.from, l.to)).collect();
+        let laid = parse(&source).unwrap().layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let boxes = envelopes(scene, u);
+        let routes: Vec<_> = common::polylines(scene)
+            .into_iter()
+            .take(ends.len())
+            .collect();
+        for (route, (from, to)) in routes.iter().zip(&ends) {
+            common::assert_route(&boxes, route, *from, *to);
+            assert!(on_ellipse(&boxes[*from], route[0]));
+            assert!(on_ellipse(&boxes[*to], *route.last().unwrap()));
+        }
+        for (i, a) in routes.iter().enumerate() {
+            for b in &routes[i + 1..] {
+                let mut reversed = b.clone();
+                reversed.reverse();
+                assert!(a != b && *a != reversed, "identical routes {a:?}");
+            }
+        }
+        common::assert_labels_disjoint_and_clear(scene, &boxes, None);
+    }
+}
+#[test]
+fn legacy_activity_endpoints_are_not_use_cases() {
+    for source in [
+        "(*) --> (*)",
+        "(*) --> First",
+        "usecase U\n(*) --> U",
+        "(*top) --> (B)",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert!(
+            matches!(
+                err.code,
+                DiagnosticCode::UnsupportedFeature | DiagnosticCode::AmbiguousFamily
+            ),
+            "{source}: {err}"
+        );
+        assert!(!err.message.contains("unknown use-case"), "{source}: {err}");
+    }
+}
+#[test]
+fn usecase_delimiter_and_exclusion_codes_follow_the_spec() {
+    for source in [
+        "usecase U\n(Foo --> (B)",
+        "usecase U\n(Foo)) --> (B)",
+        "usecase U\nU --> Closed)",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{source}: {err}");
+    }
+    for source in [
+        "usecase U\n(A) .. (B)",
+        "usecase U\n(a) <<s>>",
+        "usecase U\n(a) #red",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}

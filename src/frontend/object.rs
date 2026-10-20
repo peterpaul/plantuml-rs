@@ -32,6 +32,12 @@ enum Pending {
 /// `Name` with an optional quoted cardinality before (`cardinality_first`) or after it.
 fn endpoint(input: &str, cardinality_first: bool) -> Result<(String, Option<String>), Diagnostic> {
     let mut tokens = syntax::tokens(input)?;
+    if tokens.is_empty() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "object link needs an alias on both sides",
+        ));
+    }
     let card = match tokens.len() {
         1 => None,
         2 => {
@@ -68,7 +74,10 @@ struct Builder {
 impl Builder {
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
         let rest = rest.trim();
-        let (rest, opens) = if let Some(r) = rest.strip_suffix("{}") {
+        let empty_body = rest
+            .strip_suffix('}')
+            .and_then(|r| r.trim_end().strip_suffix('{'));
+        let (rest, opens) = if let Some(r) = empty_body {
             (r.trim(), false)
         } else if let Some(r) = rest.strip_suffix('{') {
             (r.trim(), true)
@@ -147,6 +156,11 @@ impl Builder {
             return self.declare(rest, line);
         }
         let (head, label) = syntax::split_label(text);
+        if label.starts_with(':') {
+            return Err(unsupported(
+                "ports such as A::x are not object link endpoints",
+            ));
+        }
         if head.contains("<|") || head.contains("|>") {
             return Err(unsupported(
                 "inheritance and realization are not object links",

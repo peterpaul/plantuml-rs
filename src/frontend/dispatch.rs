@@ -40,6 +40,11 @@ fn paren_expression(text: &str) -> bool {
         && text.starts_with('(')
         && text.ends_with(')')
         && !text[1..text.len() - 1].trim().is_empty()
+        && !legacy_endpoint(text)
+}
+/// Legacy activity endpoints such as `(*)` and `(*top)` are not use cases.
+fn legacy_endpoint(text: &str) -> bool {
+    text.trim_start().starts_with("(*")
 }
 /// What one statement contributes to family selection.
 enum Marker {
@@ -119,8 +124,10 @@ fn markers(text: &str) -> Marker {
     if text.contains('[') {
         found.extend(bracket_markers(text));
     }
-    if text.contains('(') && paren_marker(text) {
-        found.push(Family::UseCase);
+    if text.contains('(')
+        && let Some(family) = paren_marker(text)
+    {
+        found.push(family);
     }
     match found.as_slice() {
         [] => Marker::None,
@@ -156,18 +163,23 @@ fn bracket_markers(text: &str) -> Vec<Family> {
         _ => Vec::new(),
     }
 }
-/// A parenthesized use-case endpoint or a `(Name)` declaration.
-fn paren_marker(text: &str) -> bool {
-    let Ok((head, _)) = syntax::split_label_parens(text) else {
-        return false;
-    };
-    match syntax::paren_relation(head, &ARROWS).ok().flatten() {
-        Some((left, _, right)) => paren_expression(left) || paren_expression(right),
+/// A parenthesized use-case endpoint or `(Name)` declaration, or a legacy activity
+/// `(*)` endpoint, which selects the activity family and its explicit diagnostics.
+fn paren_marker(text: &str) -> Option<Family> {
+    let (head, _) = syntax::split_label_parens(text).ok()?;
+    let found = match syntax::paren_relation(head, &ARROWS).ok().flatten() {
+        Some((left, _, right)) => {
+            if legacy_endpoint(left) || legacy_endpoint(right) {
+                return Some(Family::Activity);
+            }
+            paren_expression(left) || paren_expression(right)
+        }
         None => head
             .trim_start()
             .split_once(')')
             .is_some_and(|(open, _)| paren_expression(&format!("{open})"))),
-    }
+    };
+    found.then_some(Family::UseCase)
 }
 /// Record `family` at `index` unless an earlier statement already marks it.
 fn mark(first: &mut Vec<(Family, usize)>, family: Family, index: usize) {

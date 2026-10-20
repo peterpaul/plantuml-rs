@@ -297,3 +297,21 @@ fn objects_use_custom_measurement_and_render_deterministically() {
             .any(|n| n.text() == Some("note < & \"x\""))
     );
 }
+#[test]
+fn tab_separated_object_bodies_stay_literal() {
+    let p = parse("object\tO {\nskinparam defaultFontSize 80\nusecase Hidden\n}").unwrap();
+    assert_eq!(
+        fields(&objects(&p).nodes[0]),
+        vec!["skinparam defaultFontSize 80", "usecase Hidden"]
+    );
+    assert_eq!(p.diagrams()[0].presentation.font_size, 14.0);
+}
+#[test]
+fn object_ports_empty_bodies_and_missing_endpoints() {
+    let err = parse("object A\nobject B\nA --> B::x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{err}");
+    let p = parse("object A { }").unwrap();
+    assert!(objects(&p).nodes[0].fields.is_empty());
+    let err = parse("object A\nA -->").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax, "{err}");
+}

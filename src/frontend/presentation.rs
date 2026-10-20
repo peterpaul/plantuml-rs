@@ -29,9 +29,12 @@ impl LiteralScope {
             }
             return true;
         }
-        if (text.starts_with("class ")
-            || text.starts_with("interface ")
-            || text.starts_with("object "))
+        // Same keyword-plus-any-whitespace rule as the class and object parsers.
+        let keyword = |kw: &str| {
+            text.strip_prefix(kw)
+                .is_some_and(|rest| rest.starts_with(char::is_whitespace))
+        };
+        if (text.starts_with("class ") || text.starts_with("interface ") || keyword("object"))
             && text.ends_with('{')
         {
             self.class_body = true;

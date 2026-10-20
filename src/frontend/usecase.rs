@@ -24,6 +24,11 @@ fn paren(text: &str) -> Result<(String, &str), Diagnostic> {
         .find(')')
         .ok_or_else(|| syntax_error("unterminated (...) expression"))?;
     let raw = &inner[..end];
+    if raw.trim_start().starts_with('*') {
+        return Err(unsupported(
+            "legacy activity (*) syntax is not supported; use start/stop activity syntax",
+        ));
+    }
     if raw.contains('(') {
         return Err(unsupported(
             "nested parentheses inside use-case names are not supported",
@@ -120,6 +125,11 @@ impl Builder {
                     }
                     alias.to_owned()
                 }
+                _ if tail.contains(['-', '.', '<', '>', '#', '{']) => {
+                    return Err(unsupported(format!(
+                        "unsupported use-case link, stereotype or color near {tail:?}"
+                    )));
+                }
                 _ => {
                     return Err(syntax_error(format!(
                         "expected end of statement or `as Alias`, found {tail:?}"
@@ -171,6 +181,19 @@ impl Builder {
             }
         }
         let (head, label) = syntax::split_label_parens(text)?;
+        // Unbalanced delimiters are malformed; balanced nesting is an excluded form.
+        let (mut open, mut close, mut quote) = (0usize, 0usize, false);
+        for c in head.chars() {
+            match c {
+                '"' => quote = !quote,
+                '(' if !quote => open += 1,
+                ')' if !quote => close += 1,
+                _ => {}
+            }
+        }
+        if open != close {
+            return Err(syntax_error(format!("unmatched parenthesis in {text:?}")));
+        }
         if let Some((left, arrow, right)) = syntax::paren_relation(head, &ARROWS)? {
             if left.is_empty() || right.is_empty() {
                 return Err(syntax_error("use-case link needs two endpoints"));

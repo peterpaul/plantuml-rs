@@ -145,6 +145,15 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             frontier.push((id, String::new()));
             continue;
         }
+        // Legacy `(*)` endpoints; action text starting with `:` stays literal.
+        if !text.starts_with(':')
+            && (text.starts_with("(*") || text.contains(">(*") || text.contains("> (*"))
+        {
+            return Err(line.error(
+                DiagnosticCode::UnsupportedFeature,
+                "legacy activity (*) syntax is not supported; use start/stop activity syntax",
+            ));
+        }
         if build.nodes.is_empty() {
             return Err(line.error(
                 DiagnosticCode::Syntax,

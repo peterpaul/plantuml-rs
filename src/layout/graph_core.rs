@@ -69,6 +69,9 @@ const DECORATION_DEPTH: f64 = 16.0;
 const MIN_ROW_GAP: f64 = 50.0;
 /// Clearance between labels and the nodes or tracks they follow.
 const CLEAR: f64 = 4.0;
+/// Length of the final stub into a Cardinal side midpoint; holds a 9-unit arrowhead and
+/// stays inside the 24-unit terminal corridor.
+const STUB: f64 = 14.0;
 /// Nodes narrower than this attach all routes at their side midpoints.
 const MIN_PORTED_WIDTH: f64 = 36.0;
 #[derive(Clone, Copy, PartialEq)]
@@ -389,12 +392,12 @@ pub(crate) fn layout_geometry_with_attachments(
         let b = bounds[slot / 2];
         let count = list.len();
         for (k, (_, index, is_from)) in list.iter().enumerate() {
-            let x =
-                if b.width < MIN_PORTED_WIDTH || policies[slot / 2] == AttachmentPolicy::Cardinal {
-                    b.x + b.width / 2.0
-                } else {
-                    b.x + b.width * (k + 1) as f64 / (count + 1) as f64
-                };
+            // Cardinal nodes keep spread approach columns; routes jog to the midpoint later.
+            let x = if b.width < MIN_PORTED_WIDTH {
+                b.x + b.width / 2.0
+            } else {
+                b.x + b.width * (k + 1) as f64 / (count + 1) as f64
+            };
             if *is_from {
                 ports[*index].0 = x;
             } else {
@@ -438,6 +441,28 @@ pub(crate) fn layout_geometry_with_attachments(
                 end,
             ],
         };
+        // Cardinal endpoints share the side midpoint only on a short final stub, so
+        // parallel and opposite routes stay distinct.
+        let stub = |node: usize, side: Side, x: f64| {
+            let b = bounds[node];
+            let (cx, y) = (b.x + b.width / 2.0, side_y(node, side));
+            let jog = if side == Side::Top {
+                y - STUB
+            } else {
+                y + STUB
+            };
+            [pt(cx, y), pt(cx, jog), pt(x, jog)]
+        };
+        if policies[e.from] == AttachmentPolicy::Cardinal && from_side != Side::Right {
+            let start = stub(e.from, from_side, px);
+            points.splice(0..1, start);
+        }
+        if policies[e.to] == AttachmentPolicy::Cardinal {
+            let mut end = stub(e.to, to_side, qx);
+            end.reverse();
+            let last = points.len() - 1;
+            points.splice(last.., end);
+        }
         simplify(&mut points);
         let label = e.label_size.map(|(width, height)| {
             let left = match shapes[index] {
