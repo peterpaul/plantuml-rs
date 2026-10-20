@@ -1,0 +1,412 @@
+use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
+use plantuml_rs::*;
+mod common;
+fn parse_with(text: &str, options: Options) -> Result<Pipeline<Validated>, Diagnostic> {
+    Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{text}\n@enduml"),
+        )],
+        options,
+    )?
+    .preprocess(&DenyIncludes)?
+    .parse()?
+    .validate()
+}
+fn parse(text: &str) -> Result<Pipeline<Validated>, Diagnostic> {
+    parse_with(text, Options::default())
+}
+fn usecases(p: &Pipeline<Validated>) -> &UseCaseDiagram {
+    let Diagram::UseCase(u) = &p.diagrams()[0].model else {
+        panic!("expected use-case family, got {:?}", p.diagrams()[0].model)
+    };
+    u
+}
+fn nodes(u: &UseCaseDiagram) -> Vec<(&str, &str, UseCaseNodeKind)> {
+    u.nodes
+        .iter()
+        .map(|n| (n.alias.as_str(), n.label.as_str(), n.kind))
+        .collect()
+}
+fn links(u: &UseCaseDiagram) -> Vec<(usize, usize, UseCaseLinkKind, &str)> {
+    u.links
+        .iter()
+        .map(|l| (l.from, l.to, l.kind, l.label.as_str()))
+        .collect()
+}
+use UseCaseLinkKind::*;
+use UseCaseNodeKind::*;
+const EXAMPLE: &str = "actor \"Customer\" as C\nactor \"Administrator\" as Admin\nusecase \"Place order\" as Place\n(Validate payment) as Pay\nC --> Place\nPlace ..> Pay : include\nAdmin --|> C";
+#[test]
+fn usecase_declarations_aliases_and_links_preserve_meaning() {
+    let p = parse(EXAMPLE).unwrap();
+    let u = usecases(&p);
+    assert_eq!(
+        nodes(u),
+        vec![
+            ("C", "Customer", Actor),
+            ("Admin", "Administrator", Actor),
+            ("Place", "Place order", UseCase),
+            ("Pay", "Validate payment", UseCase),
+        ]
+    );
+    assert_eq!(
+        links(u),
+        vec![
+            (0, 2, Directed, ""),
+            (2, 3, Dependency, "include"),
+            (1, 0, Generalization, "")
+        ]
+    );
+    let cases = [
+        ("A -- B", (0, 1, Association)),
+        ("A -> B", (0, 1, Directed)),
+        ("A --> B", (0, 1, Directed)),
+        ("A <- B", (1, 0, Directed)),
+        ("A <-- B", (1, 0, Directed)),
+        ("A ..> B", (0, 1, Dependency)),
+        ("A <.. B", (1, 0, Dependency)),
+        ("A <|-- B", (1, 0, Generalization)),
+        ("A --|> B", (0, 1, Generalization)),
+        ("A-->B", (0, 1, Directed)),
+    ];
+    for (link, expected) in cases {
+        let p = parse(&format!("usecase A\nusecase B\n{link} : x")).unwrap();
+        let l = &usecases(&p).links[0];
+        assert_eq!((l.from, l.to, l.kind), expected, "{link}");
+        assert_eq!(l.label, "x");
+    }
+}
+#[test]
+fn usecase_keys_forward_aliases_and_implicit_upgrades() {
+    let p = parse("A --> (Do it)\nactor A\nusecase \"Do it well\" as X\n(Do it) --> X").unwrap();
+    let u = usecases(&p);
+    assert_eq!(
+        nodes(u),
+        vec![
+            ("Do it", "Do it", UseCase),
+            ("A", "A", Actor),
+            ("X", "Do it well", UseCase)
+        ]
+    );
+    assert_eq!(links(u)[0], (1, 0, Directed, ""));
+    let p = parse("actor A\nA --> (Pay)\nusecase \"Pay now\" as Pay").unwrap();
+    assert_eq!(nodes(usecases(&p))[1], ("Pay", "Pay now", UseCase));
+    let p = parse("actor A\nA --> (Pay)\n(Pay)").unwrap();
+    assert_eq!(usecases(&p).nodes.len(), 2);
+    let p = parse("usecase \"Same\" as One\nusecase \"Same\" as Two\n(Same)").unwrap();
+    assert_eq!(usecases(&p).nodes.len(), 3);
+    for (source, code) in [
+        ("usecase A\nusecase A", DiagnosticCode::DuplicateAlias),
+        ("actor A\nusecase A", DiagnosticCode::DuplicateAlias),
+        ("(A)\nusecase A", DiagnosticCode::DuplicateAlias),
+        (
+            "usecase U\nU --> (A)\nactor A",
+            DiagnosticCode::DuplicateAlias,
+        ),
+        (
+            "usecase U\nU --> Missing",
+            DiagnosticCode::UnknownIdentifier,
+        ),
+        ("usecase U\nactor A\nA <|-- U", DiagnosticCode::Syntax),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, code, "{source}: {err}");
+    }
+    let err = parse("usecase U\nU --> Missing").unwrap_err();
+    assert_eq!(err.span.unwrap().line, 3);
+    // Budget: nodes + links; implicit nodes are charged once.
+    let source = "actor A\nA --> (U)\n(U) --> (U)\nusecase \"x\" as U";
+    for (limit, line) in [(0, 2), (1, 3), (2, 3), (3, 4)] {
+        let mut options = Options::default();
+        options.limits.elements = limit;
+        let err = parse_with(source, options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+        assert_eq!(err.span.unwrap().line, line, "limit {limit}");
+    }
+    let mut options = Options::default();
+    options.limits.elements = 4;
+    parse_with(source, options).unwrap();
+}
+#[test]
+fn actors_are_contextual_in_either_order() {
+    for source in [
+        "actor A\nusecase U\nA --> U",
+        "usecase U\nactor A\nA --> U",
+        "actor A\nA --> (U)",
+    ] {
+        let p = parse(source).unwrap();
+        assert!(
+            matches!(p.diagrams()[0].model, Diagram::UseCase(_)),
+            "{source}"
+        );
+    }
+    for source in [
+        "actor A",
+        "actor A\nA -> B : (hi)",
+        "actor A\nactor B\nA -> B : usecase X",
+    ] {
+        let p = parse(source).unwrap();
+        assert!(
+            matches!(p.diagrams()[0].model, Diagram::Sequence(_)),
+            "{source}"
+        );
+    }
+    for (source, line) in [
+        ("participant P\nusecase U", 3),
+        ("usecase U\nparticipant P", 3),
+        ("object O\nusecase U", 3),
+        ("usecase U\nobject O", 3),
+        ("start\n:work;\nstop\nusecase U", 5),
+        ("(U)\nclass K", 3),
+        ("state S\n(U)", 3),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}: {err}");
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+    // Literal text never selects use cases.
+    let p = parse("A -> B : (Paren) --> (Other)").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Sequence(_)));
+    let p = parse("state S\nS : usecase (Hidden)").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::State(_)));
+    let p = parse("object O {\nusecase X\n(Y) --> (Z)\n}").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Object(_)));
+    let p = parse("component \"a (b)\" as C").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Component(_)));
+    let p = parse("start\nif (ready) then (yes)\n:go;\nendif\nstop").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Activity(_)));
+    let p = parse("start\n:usecase X\n(Y) --> (Z);\nstop").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Activity(_)));
+    assert!(parse("start\n:usecase X\n(Y) --> (Z)").is_err());
+    let err = parse(":User: --> (Use)").unwrap_err();
+    assert_ne!(err.code, DiagnosticCode::AmbiguousFamily);
+}
+#[test]
+fn malformed_and_excluded_usecase_syntax_is_diagnosed() {
+    for source in [
+        "usecase U\n(Unclosed --> U",
+        "usecase U\nU --> Closed)",
+        "usecase U\n()",
+        "usecase \"unterminated",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{source}: {err}");
+    }
+    for source in [
+        "usecase U\n((Nested)) --> U",
+        "usecase U\n(a(b)c) --> U",
+        "(A) as (B)",
+        "usecase U as \"x\"",
+        "usecase U\nU .. (V)",
+        "usecase U\nU -up-> (V)",
+        "usecase/ U",
+        "actor/ A\nusecase U",
+        "usecase U\nrectangle R {",
+        "usecase U\npackage P {",
+        "usecase U\nnote left of U : x",
+        "usecase U #red",
+        "usecase U <<main>>",
+        "actor A <<human>>\nusecase U",
+        "usecase U\n\"U\" --> (V)",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+    let p = parse("usecase \"Call (twice)\" as C\nC --> (Done\\nnow)").unwrap();
+    let u = usecases(&p);
+    assert_eq!(u.nodes[0].label, "Call (twice)");
+    assert_eq!(u.nodes[1].label, "Done\nnow");
+    let resolver = MemoryResolver::new([("a", "!include b"), ("b", "usecase U\nU --> Missing")]);
+    let err = Pipeline::new(
+        vec![SourceDocument::new(
+            "root",
+            "@startuml\n!include a\n@enduml",
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&resolver)
+    .unwrap()
+    .parse()
+    .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+    assert_eq!(err.context.len(), 2);
+    assert_eq!(err.span.unwrap().source, "b");
+}
+/// Node envelopes in model order. Use cases are their drawn ellipses' bounds. Actors are
+/// reconstructed from the stick figure head and label using the documented actor envelope:
+/// width max(label, 26) + 8, height 56 + measured label height (line height + 4).
+fn envelopes(scene: &Scene, u: &UseCaseDiagram) -> Vec<Bounds> {
+    let ellipses: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Ellipse { bounds, fill } => Some((*bounds, fill.clone())),
+            _ => None,
+        })
+        .collect();
+    let (mut cases, mut heads) = (
+        ellipses
+            .iter()
+            .filter(|e| e.1 == Presentation::default().node_fill)
+            .map(|e| e.0),
+        ellipses
+            .iter()
+            .filter(|e| e.1 != Presentation::default().node_fill)
+            .map(|e| e.0),
+    );
+    u.nodes
+        .iter()
+        .map(|n| match n.kind {
+            UseCase => cases.next().unwrap(),
+            Actor => {
+                let head = heads.next().unwrap();
+                let cx = head.x + 8.0;
+                let label = common::text_bounds(scene, &n.label)
+                    .into_iter()
+                    .find(|t| (t.x + t.width / 2.0 - cx).abs() < 0.01)
+                    .unwrap();
+                let width = label.width.max(26.0) + 8.0;
+                Bounds {
+                    x: cx - width / 2.0,
+                    y: head.y - 2.0,
+                    width,
+                    height: 56.0 + label.height + 4.0,
+                }
+            }
+        })
+        .collect()
+}
+fn on_ellipse(b: &Bounds, p: Point) -> bool {
+    let (cx, cy) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
+    let v = ((p.x - cx) / (b.width / 2.0)).powi(2) + ((p.y - cy) / (b.height / 2.0)).powi(2);
+    (v - 1.0).abs() < 1e-6
+}
+fn inside_ellipse(b: &Bounds, p: Point) -> bool {
+    let (cx, cy) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
+    ((p.x - cx) / (b.width / 2.0)).powi(2) + ((p.y - cy) / (b.height / 2.0)).powi(2) <= 1.0 + 1e-9
+}
+#[test]
+fn ellipse_text_and_terminal_points_fit_the_glyph() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        let mut options = Options::default();
+        options.presentation.font_size = font;
+        let source = format!(
+            "{EXAMPLE}\nPlace --> Place : retry\nPlace --> Place : again\nC --> Place : twice\n(A much longer use case\\nwith two lines) as Long\nPay --> Long\nLong ..> Place : back"
+        );
+        let p = parse_with(&source, options.clone()).unwrap();
+        let model = parse_with(&source, options).unwrap();
+        let u = usecases(&model);
+        let kinds: Vec<_> = u.nodes.iter().map(|n| n.kind).collect();
+        let ends: Vec<_> = u.links.iter().map(|l| (l.from, l.to)).collect();
+        let laid = p.layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let boxes = envelopes(scene, u);
+        common::assert_nodes_disjoint(&boxes);
+        let routes = common::polylines(scene);
+        let edge_routes: Vec<_> = routes.iter().take(ends.len()).collect();
+        for (route, (from, to)) in edge_routes.iter().zip(&ends) {
+            common::assert_route(&boxes, route, *from, *to);
+            for (end, node) in [(route[0], *from), (*route.last().unwrap(), *to)] {
+                if kinds[node] == UseCase {
+                    assert!(
+                        on_ellipse(&boxes[node], end),
+                        "font {font}: {end:?} off ellipse"
+                    );
+                }
+            }
+        }
+        for (i, a) in edge_routes.iter().enumerate() {
+            for b in &edge_routes[i + 1..] {
+                assert_ne!(a, b);
+            }
+        }
+        common::assert_labels_disjoint_and_clear(scene, &boxes, None);
+        // Every text line of a use case lies inside its ellipse, with padding.
+        for (node, label) in u.nodes.iter().zip(&boxes) {
+            if node.kind != UseCase {
+                continue;
+            }
+            assert!(label.width >= 80.0 && label.height >= 40.0);
+            for line in node.label.split('\n') {
+                let t = common::text_bounds(scene, line)[0];
+                for corner in [
+                    pt(t.x, t.y),
+                    pt(t.x + t.width, t.y),
+                    pt(t.x, t.y + t.height),
+                    pt(t.x + t.width, t.y + t.height),
+                ] {
+                    assert!(
+                        inside_ellipse(label, corner),
+                        "font {font}: {line} escapes ellipse"
+                    );
+                }
+            }
+        }
+        // Generalization: hollow head at the parent actor C.
+        let hollow: Vec<_> = scene
+            .primitives()
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Polygon { points, fill }
+                    if points.len() == 3 && *fill == Presentation::default().background_color =>
+                {
+                    Some(points[0])
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(hollow.len(), 1);
+        assert!(common::on_boundary(&boxes[0], hollow[0]));
+    }
+}
+fn pt(x: f64, y: f64) -> Point {
+    Point { x, y }
+}
+struct Wide;
+impl TextMeasurer for Wide {
+    fn measure(&self, text: &str, _: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+        Ok(TextMetrics {
+            width: 20.0 * text.chars().count() as f64,
+            ascent: 10.0,
+            descent: 3.0,
+        })
+    }
+}
+#[test]
+fn usecases_use_custom_measurement_and_render_deterministically() {
+    let parsed = parse("(Wide use case)").unwrap();
+    let u = usecases(&parsed);
+    let e = Pipeline::new(
+        vec![SourceDocument::new(
+            "w",
+            "@startuml\n(Wide use case)\n@enduml",
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap()
+    .layout(&Wide)
+    .unwrap();
+    let e = envelopes(&e.scenes()[0], u)[0];
+    assert!(e.width >= 2f64.sqrt() * (20.0 * 13.0 + 24.0));
+    let source = format!("@startuml\n{EXAMPLE}\nC --> Pay : a < b & \"c\"\n@enduml");
+    let a = render_svg(&source, &Options::default()).unwrap();
+    assert_eq!(
+        a[0].bytes,
+        render_svg(&source, &Options::default()).unwrap()[0].bytes
+    );
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    assert!(doc.descendants().any(|n| n.text() == Some("a < b & \"c\"")));
+}

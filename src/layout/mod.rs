@@ -80,3 +80,4 @@ pub(crate) mod graph_rank;
 pub(crate) mod object;
 pub(crate) mod state;
 pub(crate) mod tree;
+pub(crate) mod usecase;

@@ -166,6 +166,12 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                 t.label = decode(&t.label);
             }
         }
+        // Parenthesized names decode once while parsing; quoted names use string escapes.
+        Diagram::UseCase(u) => {
+            for l in &mut u.links {
+                l.label = decode(&l.label);
+            }
+        }
         Diagram::Object(o) => {
             for n in &mut o.nodes {
                 for f in &mut n.fields {

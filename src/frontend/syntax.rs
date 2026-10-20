@@ -168,6 +168,14 @@ pub(crate) fn relation<'a>(input: &'a str, arrows: &[&str]) -> Option<(&'a str, 
 /// Quotes inside brackets and brackets inside quotes are literal text.
 fn scan_top_level(
     input: &str,
+    stop: impl FnMut(usize) -> bool,
+) -> Result<Option<usize>, Diagnostic> {
+    scan_scoped(input, ('[', ']'), stop)
+}
+/// Like [`scan_top_level`] with a caller-chosen literal scope such as `(`...`)`.
+fn scan_scoped(
+    input: &str,
+    (open, close): (char, char),
     mut stop: impl FnMut(usize) -> bool,
 ) -> Result<Option<usize>, Diagnostic> {
     let mut quote = false;
@@ -185,12 +193,12 @@ fn scan_top_level(
             continue;
         }
         if bracket {
-            bracket = c != ']';
+            bracket = c != close;
             continue;
         }
         match c {
             '"' => quote = true,
-            '[' => bracket = true,
+            _ if c == open => bracket = true,
             _ if stop(i) => return Ok(Some(i)),
             _ => {}
         }
@@ -204,7 +212,7 @@ fn scan_top_level(
     if bracket {
         return Err(Diagnostic::new(
             DiagnosticCode::Syntax,
-            "unterminated bracket expression",
+            format!("unterminated {open}...{close} expression"),
         ));
     }
     Ok(None)
@@ -226,6 +234,35 @@ pub(crate) fn scoped_relation<'a>(
 ) -> Result<Option<(&'a str, &'a str, &'a str)>, Diagnostic> {
     let mut found = None;
     scan_top_level(input, |i| {
+        found = arrows.iter().find(|a| input[i..].starts_with(**a)).copied();
+        found.is_some()
+    })
+    .map(|index| {
+        index.zip(found).map(|(i, arrow)| {
+            (
+                input[..i].trim(),
+                &input[i..i + arrow.len()],
+                input[i + arrow.len()..].trim(),
+            )
+        })
+    })
+}
+/// [`split_label_scoped`] with parenthesized use-case names as the literal scope.
+pub(crate) fn split_label_parens(input: &str) -> Result<(&str, &str), Diagnostic> {
+    Ok(
+        match scan_scoped(input, ('(', ')'), |i| input[i..].starts_with(':'))? {
+            Some(i) => (&input[..i], input[i + 1..].trim()),
+            None => (input, ""),
+        },
+    )
+}
+/// [`scoped_relation`] with parenthesized use-case names as the literal scope.
+pub(crate) fn paren_relation<'a>(
+    input: &'a str,
+    arrows: &[&str],
+) -> Result<Option<(&'a str, &'a str, &'a str)>, Diagnostic> {
+    let mut found = None;
+    scan_scoped(input, ('(', ')'), |i| {
         found = arrows.iter().find(|a| input[i..].starts_with(**a)).copied();
         found.is_some()
     })

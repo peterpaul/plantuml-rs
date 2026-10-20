@@ -1,6 +1,7 @@
 pub use super::component::*;
 pub use super::object::*;
 pub use super::state::*;
+pub use super::usecase::*;
 use crate::{DiagnosticContext, SourceSpan};
 #[derive(Debug)]
 pub struct CompiledDiagram {
@@ -18,6 +19,7 @@ pub enum Diagram {
     State(StateDiagram),
     Component(ComponentDiagram),
     Object(ObjectDiagram),
+    UseCase(UseCaseDiagram),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -124,6 +126,7 @@ impl Diagram {
                         .sum::<usize>()
             }
             Self::Component(c) => c.nodes.len() + c.links.len(),
+            Self::UseCase(u) => u.nodes.len() + u.links.len(),
             Self::Object(o) => {
                 o.nodes.len()
                     + o.links.len()

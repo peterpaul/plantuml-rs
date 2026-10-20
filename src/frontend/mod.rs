@@ -10,3 +10,4 @@ pub(crate) mod presentation;
 pub(crate) mod sequence;
 pub(crate) mod state;
 pub(crate) mod syntax;
+pub(crate) mod usecase;

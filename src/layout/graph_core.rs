@@ -100,13 +100,39 @@ struct Gap {
     height: f64,
     y: f64,
 }
+/// Where routes meet a node envelope.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AttachmentPolicy {
+    /// Ports spread along the side (side midpoints for narrow nodes); self loops leave the
+    /// right side at distinct heights.
+    Spread,
+    /// Every route meets the top, bottom or right side midpoint, so the point also lies on
+    /// an inscribed ellipse.
+    Cardinal,
+}
 pub(crate) fn layout_geometry(
     sizes: &[(f64, f64)],
     edges: &[GraphEdgeSpec],
     origin: Point,
     limits: &Limits,
 ) -> Result<GraphGeometry, Diagnostic> {
+    let policies = vec![AttachmentPolicy::Spread; sizes.len()];
+    layout_geometry_with_attachments(sizes, edges, &policies, origin, limits)
+}
+pub(crate) fn layout_geometry_with_attachments(
+    sizes: &[(f64, f64)],
+    edges: &[GraphEdgeSpec],
+    policies: &[AttachmentPolicy],
+    origin: Point,
+    limits: &Limits,
+) -> Result<GraphGeometry, Diagnostic> {
     check_inputs(sizes, edges)?;
+    if policies.len() != sizes.len() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::InvalidMetrics,
+            "one attachment policy is required per graph node",
+        ));
+    }
     let n = sizes.len();
     let rows = super::graph_rank::rank_rows(n, edges);
     let mut row_of = vec![0usize; n];
@@ -330,10 +356,12 @@ pub(crate) fn layout_geometry(
         let b = bounds[e.from];
         let j = self_index[index];
         let count = self_loops[e.from];
-        (
-            b.y + b.height * (j + 1) as f64 / (count + 1) as f64,
-            b.x + b.width + 16.0 + LANE * j as f64,
-        )
+        let exit = if policies[e.from] == AttachmentPolicy::Cardinal {
+            b.y + b.height / 2.0
+        } else {
+            b.y + b.height * (j + 1) as f64 / (count + 1) as f64
+        };
+        (exit, b.x + b.width + 16.0 + LANE * j as f64)
     };
     let center = |id: usize| bounds[id].x + bounds[id].width / 2.0;
     let mut attachments: Vec<Vec<(f64, usize, bool)>> = vec![Vec::new(); 2 * n];
@@ -361,11 +389,12 @@ pub(crate) fn layout_geometry(
         let b = bounds[slot / 2];
         let count = list.len();
         for (k, (_, index, is_from)) in list.iter().enumerate() {
-            let x = if b.width < MIN_PORTED_WIDTH {
-                b.x + b.width / 2.0
-            } else {
-                b.x + b.width * (k + 1) as f64 / (count + 1) as f64
-            };
+            let x =
+                if b.width < MIN_PORTED_WIDTH || policies[slot / 2] == AttachmentPolicy::Cardinal {
+                    b.x + b.width / 2.0
+                } else {
+                    b.x + b.width * (k + 1) as f64 / (count + 1) as f64
+                };
             if *is_from {
                 ports[*index].0 = x;
             } else {
@@ -652,5 +681,47 @@ mod tests {
             Ok(g) => assert!(g.nodes.iter().all(|b| b.y.is_finite())),
             Err(e) => assert_eq!(e.code, DiagnosticCode::ResourceLimit),
         }
+    }
+    #[test]
+    fn cardinal_attachments_meet_side_midpoints() {
+        let sizes = [(120.0, 60.0), (100.0, 50.0)];
+        let specs = [edge(0, 1), edge(0, 1), edge(1, 0), edge(0, 0), edge(0, 0)];
+        let policies = [AttachmentPolicy::Cardinal, AttachmentPolicy::Spread];
+        let g = layout_geometry_with_attachments(
+            &sizes,
+            &specs,
+            &policies,
+            pt(10.0, 10.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let a = g.nodes[0];
+        let (cx, cy) = (a.x + a.width / 2.0, a.y + a.height / 2.0);
+        for (e, spec) in g.edges.iter().zip(&specs) {
+            for (end, node) in [
+                (e.points[0], spec.from),
+                (*e.points.last().unwrap(), spec.to),
+            ] {
+                if node == 0 {
+                    let mid = (end.x - cx).abs() < 1e-9
+                        || ((end.y - cy).abs() < 1e-9 && (end.x - a.x - a.width).abs() < 1e-9);
+                    assert!(mid, "{end:?} is not a side midpoint");
+                }
+            }
+        }
+        for (i, a) in g.edges.iter().enumerate() {
+            for b in &g.edges[i + 1..] {
+                assert_ne!(a.points, b.points);
+            }
+        }
+        let err = layout_geometry_with_attachments(
+            &sizes,
+            &specs,
+            &policies[..1],
+            pt(0.0, 0.0),
+            &Limits::default(),
+        )
+        .unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::InvalidMetrics);
     }
 }

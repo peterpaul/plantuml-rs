@@ -12,6 +12,7 @@ enum Family {
     State,
     Component,
     Object,
+    UseCase,
 }
 impl Family {
     fn name(self) -> &'static str {
@@ -22,6 +23,7 @@ impl Family {
             Self::State => "state",
             Self::Component => "component",
             Self::Object => "object",
+            Self::UseCase => "use case",
         }
     }
 }
@@ -32,6 +34,24 @@ fn state_endpoint(text: &str) -> bool {
 fn bracket_expression(text: &str) -> bool {
     text.len() >= 2 && text.starts_with('[') && text.ends_with(']')
 }
+/// `(Name)` with a nonempty name; `()` is component lollipop notation, not a use case.
+fn paren_expression(text: &str) -> bool {
+    text.len() >= 2
+        && text.starts_with('(')
+        && text.ends_with(')')
+        && !text[1..text.len() - 1].trim().is_empty()
+}
+/// What one statement contributes to family selection.
+enum Marker {
+    None,
+    One(Family),
+    /// One statement with two families, such as `[*] --> [Name]`.
+    Two(Family, Family),
+    /// `interface`: a class marker unless the block is a component block.
+    Interface,
+    /// `actor`: a use-case actor when the block has a use-case marker, else a sequence actor.
+    Actor,
+}
 /// `keyword Name...` where the keyword is followed by a declaration, not by an arrow.
 fn declares(text: &str, keyword: &str) -> bool {
     text.strip_prefix(keyword)
@@ -39,16 +59,14 @@ fn declares(text: &str, keyword: &str) -> bool {
         .and_then(|rest| rest.trim_start().chars().next())
         .is_some_and(|c| c.is_alphanumeric() || "_\"[".contains(c))
 }
-/// Structural markers of one statement: its family and whether it is an `interface`
-/// declaration, or for a `[*] --> [Name]` link, whether it also marks a component.
-/// Labels, quoted names and bracket labels are not rescanned, so family-looking text inside
-/// them never selects a family.
-fn markers(text: &str) -> (Option<Family>, bool) {
+/// Structural markers of one statement. Labels, quoted names, bracket and parenthesized
+/// names are not rescanned, so family-looking text inside them never selects a family.
+fn markers(text: &str) -> Marker {
     if text.starts_with("class ") {
-        return (Some(Family::Class), false);
+        return Marker::One(Family::Class);
     }
     if text.starts_with("interface ") {
-        return (None, true);
+        return Marker::Interface;
     }
     if text == "start"
         || text == "stop"
@@ -56,24 +74,29 @@ fn markers(text: &str) -> (Option<Family>, bool) {
         || text.starts_with("if (")
         || text.starts_with("while (")
     {
-        return (Some(Family::Activity), false);
+        return Marker::One(Family::Activity);
     }
-    if text.starts_with("participant ") || text.starts_with("actor ") {
-        return (Some(Family::Sequence), false);
+    if text.starts_with("participant ") {
+        return Marker::One(Family::Sequence);
     }
-    if declares(text, "state") {
-        return (Some(Family::State), false);
+    if text.starts_with("actor ") {
+        return Marker::Actor;
     }
-    if declares(text, "object") {
-        return (Some(Family::Object), false);
+    for (keyword, family) in [
+        ("state", Family::State),
+        ("object", Family::Object),
+        ("component", Family::Component),
+        ("usecase", Family::UseCase),
+    ] {
+        if declares(text, keyword) {
+            return Marker::One(family);
+        }
     }
-    if declares(text, "component") {
-        return (Some(Family::Component), false);
-    }
-    // Every remaining marker is a bracket endpoint or bracket declaration. Titles,
-    // fragment headers and notes carry literal text, never endpoints.
+    // Every remaining marker is a bracket or parenthesized endpoint or declaration. Titles,
+    // fragment headers and notes carry literal text, never endpoints. This cheap gate keeps
+    // ordinary sequence messages out of the scoped scans.
     let keyword = text.split_whitespace().next().unwrap_or("");
-    if !text.contains('[')
+    if !text.contains(['[', '('])
         || matches!(
             keyword,
             "title"
@@ -90,33 +113,75 @@ fn markers(text: &str) -> (Option<Family>, bool) {
                 | "end"
         )
     {
-        return (None, false);
+        return Marker::None;
     }
+    let mut found = Vec::with_capacity(2);
+    if text.contains('[') {
+        found.extend(bracket_markers(text));
+    }
+    if text.contains('(') && paren_marker(text) {
+        found.push(Family::UseCase);
+    }
+    match found.as_slice() {
+        [] => Marker::None,
+        [one] => Marker::One(*one),
+        [a, b, ..] => Marker::Two(*a, *b),
+    }
+}
+const ARROWS: [&str; 10] = [
+    "<|--", "--|>", "-->", "->", "<--", "<-", "..>", "<..", "--", "..",
+];
+fn bracket_markers(text: &str) -> Vec<Family> {
     let Ok((head, _)) = syntax::split_label_scoped(text) else {
-        return (None, false);
+        return Vec::new();
     };
-    let ends = syntax::scoped_relation(head, &["-->", "->", "<--", "<-", "..>", "<..", "--", ".."])
-        .ok()
-        .flatten();
+    let ends = syntax::scoped_relation(head, &ARROWS).ok().flatten();
     if let Some((left, _, right)) = ends {
         let state = state_endpoint(left) || state_endpoint(right);
         let component = [left, right]
             .iter()
             .any(|e| bracket_expression(e) && !state_endpoint(e));
-        return match (state, component) {
-            // Both in one statement conflict at that statement.
-            (true, true) => (Some(Family::State), true),
-            (true, false) => (Some(Family::State), false),
-            (false, true) => (Some(Family::Component), false),
-            (false, false) => (None, false),
-        };
-    } else if let Some(inner) = head.strip_prefix('[').and_then(|r| r.split_once(']')) {
-        // A bracket declaration `[Name]` or `[Name] as Alias`.
-        if !state_endpoint(&head[..inner.0.len() + 2]) {
-            return (Some(Family::Component), false);
+        let mut found = Vec::new();
+        if state {
+            found.push(Family::State);
         }
+        if component {
+            found.push(Family::Component);
+        }
+        return found;
     }
-    (None, false)
+    // A bracket declaration `[Name]` or `[Name] as Alias`.
+    match head.strip_prefix('[').and_then(|r| r.split_once(']')) {
+        Some((inner, _)) if !state_endpoint(&head[..inner.len() + 2]) => vec![Family::Component],
+        _ => Vec::new(),
+    }
+}
+/// A parenthesized use-case endpoint or a `(Name)` declaration.
+fn paren_marker(text: &str) -> bool {
+    let Ok((head, _)) = syntax::split_label_parens(text) else {
+        return false;
+    };
+    match syntax::paren_relation(head, &ARROWS).ok().flatten() {
+        Some((left, _, right)) => paren_expression(left) || paren_expression(right),
+        None => head
+            .trim_start()
+            .split_once(')')
+            .is_some_and(|(open, _)| paren_expression(&format!("{open})"))),
+    }
+}
+/// Record `family` at `index` unless an earlier statement already marks it.
+fn mark(first: &mut Vec<(Family, usize)>, family: Family, index: usize) {
+    if let Some(at) = first.iter().position(|(f, _)| *f == family) {
+        if first[at].1 <= index {
+            return;
+        }
+        first.remove(at);
+    }
+    let at = first
+        .iter()
+        .position(|(_, i)| *i > index)
+        .unwrap_or(first.len());
+    first.insert(at, (family, index));
 }
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     if block.kind == BlockKind::MindMap {
@@ -125,46 +190,40 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     // First marker statement of each family, in source order.
     let mut first: Vec<(Family, usize)> = Vec::new();
     let mut interface: Option<usize> = None;
+    let mut actor: Option<usize> = None;
     let mut literal = super::presentation::LiteralScope::default();
     for (index, line) in block.lines.iter().enumerate() {
         let text = line.text.trim();
         if literal.consume(text) {
             continue;
         }
-        let (family, extra) = markers(text);
-        let mut found = Vec::with_capacity(2);
-        match (family, extra) {
-            (None, true) => {
+        match markers(text) {
+            Marker::None => {}
+            Marker::One(family) => mark(&mut first, family, index),
+            Marker::Two(a, b) => {
+                mark(&mut first, a, index);
+                mark(&mut first, b, index);
+            }
+            Marker::Interface => {
                 interface.get_or_insert(index);
             }
-            (Some(Family::State), true) => found.extend([Family::State, Family::Component]),
-            (Some(family), _) => found.push(family),
-            (None, false) => {}
-        }
-        for family in found {
-            if !first.iter().any(|(f, _)| *f == family) {
-                first.push((family, index));
+            Marker::Actor => {
+                actor.get_or_insert(index);
             }
         }
     }
+    let has = |first: &[(Family, usize)], family| first.iter().any(|(f, _)| *f == family);
     // Interfaces are class markers unless a component block rejects them explicitly.
     if let Some(index) = interface
-        && !first.iter().any(|(f, _)| *f == Family::Component)
+        && !has(&first, Family::Component)
     {
-        match first.iter().position(|(f, _)| *f == Family::Class) {
-            Some(at) if first[at].1 < index => {}
-            Some(at) => {
-                first.remove(at);
-            }
-            None => {}
-        }
-        if !first.iter().any(|(f, _)| *f == Family::Class) {
-            let at = first
-                .iter()
-                .position(|(_, i)| *i > index)
-                .unwrap_or(first.len());
-            first.insert(at, (Family::Class, index));
-        }
+        mark(&mut first, Family::Class, index);
+    }
+    // Actors belong to use cases whenever a use-case marker exists, in either order.
+    if let Some(index) = actor
+        && !has(&first, Family::UseCase)
+    {
+        mark(&mut first, Family::Sequence, index);
     }
     if let [(a, _), (b, index), ..] = first.as_slice() {
         let line: &SourceLine = &block.lines[*index];
@@ -179,6 +238,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         Some(Family::State) => state::parse(block, remaining),
         Some(Family::Component) => component::parse(block, remaining),
         Some(Family::Object) => super::object::parse(block, remaining),
+        Some(Family::UseCase) => super::usecase::parse(block, remaining),
         Some(Family::Sequence) | None => sequence::parse(block, remaining),
     }
 }
@@ -191,5 +251,6 @@ pub(crate) fn validate(diagram: &Diagram) -> Result<(), Diagnostic> {
         Diagram::State(s) => state::validate(s),
         Diagram::Component(c) => component::validate(c),
         Diagram::Object(o) => super::object::validate(o),
+        Diagram::UseCase(u) => super::usecase::validate(u),
     }
 }

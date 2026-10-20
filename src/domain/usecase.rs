@@ -1,0 +1,42 @@
+//! Flat use-case semantics: actors, use cases and their links.
+use crate::{DiagnosticContext, SourceSpan};
+#[derive(Debug)]
+pub struct UseCaseDiagram {
+    pub nodes: Vec<UseCaseNode>,
+    pub links: Vec<UseCaseLink>,
+}
+#[derive(Debug)]
+pub struct UseCaseNode {
+    /// Symbol key: the explicit alias, or the decoded name of an unaliased `(Name)`.
+    pub alias: String,
+    pub label: String,
+    pub kind: UseCaseNodeKind,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UseCaseNodeKind {
+    Actor,
+    UseCase,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UseCaseLinkKind {
+    /// Solid line without decorations.
+    Association,
+    /// Solid line with an arrowhead at `to`.
+    Directed,
+    /// Dashed line with an arrowhead at `to`.
+    Dependency,
+    /// Child at `from`, parent at `to` with a hollow head; both endpoints share one kind.
+    Generalization,
+}
+#[derive(Debug)]
+pub struct UseCaseLink {
+    pub from: usize,
+    pub to: usize,
+    pub kind: UseCaseLinkKind,
+    /// Plain text; `include`/`extend` carry no inferred behavior.
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
