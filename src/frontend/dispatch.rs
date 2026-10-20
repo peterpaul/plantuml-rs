@@ -25,7 +25,7 @@ impl Family {
 }
 /// Pseudostate and history endpoints select states, never components.
 fn state_endpoint(text: &str) -> bool {
-    matches!(text, "[*]" | "[H]" | "[H*]")
+    text == "[*]" || text.ends_with("[H]") || text.ends_with("[H*]")
 }
 fn bracket_expression(text: &str) -> bool {
     text.len() >= 2 && text.starts_with('[') && text.ends_with(']')
@@ -65,8 +65,26 @@ fn markers(text: &str) -> (Option<Family>, bool) {
     if declares(text, "component") {
         return (Some(Family::Component), false);
     }
-    // Every remaining marker is a bracket endpoint or bracket declaration.
-    if !text.contains('[') {
+    // Every remaining marker is a bracket endpoint or bracket declaration. Titles,
+    // fragment headers and notes carry literal text, never endpoints.
+    let keyword = text.split_whitespace().next().unwrap_or("");
+    if !text.contains('[')
+        || matches!(
+            keyword,
+            "title"
+                | "alt"
+                | "else"
+                | "loop"
+                | "group"
+                | "opt"
+                | "par"
+                | "ref"
+                | "break"
+                | "critical"
+                | "note"
+                | "end"
+        )
+    {
         return (None, false);
     }
     let Ok((head, _)) = syntax::split_label_scoped(text) else {
@@ -126,15 +144,22 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     }
     // Interfaces are class markers unless a component block rejects them explicitly.
     if let Some(index) = interface
-        && !first
-            .iter()
-            .any(|(f, _)| matches!(f, Family::Class | Family::Component))
+        && !first.iter().any(|(f, _)| *f == Family::Component)
     {
-        let at = first
-            .iter()
-            .position(|(_, i)| *i > index)
-            .unwrap_or(first.len());
-        first.insert(at, (Family::Class, index));
+        match first.iter().position(|(f, _)| *f == Family::Class) {
+            Some(at) if first[at].1 < index => {}
+            Some(at) => {
+                first.remove(at);
+            }
+            None => {}
+        }
+        if !first.iter().any(|(f, _)| *f == Family::Class) {
+            let at = first
+                .iter()
+                .position(|(_, i)| *i > index)
+                .unwrap_or(first.len());
+            first.insert(at, (Family::Class, index));
+        }
     }
     if let [(a, _), (b, index), ..] = first.as_slice() {
         let line: &SourceLine = &block.lines[*index];

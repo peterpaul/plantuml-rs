@@ -22,7 +22,9 @@ fn bracket(text: &str) -> Result<(String, &str), Diagnostic> {
         .find(']')
         .ok_or_else(|| syntax_error("unterminated bracket expression"))?;
     let raw = &inner[..end];
-    if raw.contains('[') || raw.ends_with('\\') {
+    // An odd run of trailing backslashes escapes the closing bracket.
+    let trailing = raw.chars().rev().take_while(|c| *c == '\\').count();
+    if raw.contains('[') || trailing % 2 == 1 {
         return Err(unsupported(
             "literal or escaped brackets inside component labels are not supported",
         ));
@@ -110,12 +112,7 @@ impl Builder {
                 return Err(unsupported("per-component colors are not implemented"));
             }
         }
-        let (alias, label) = syntax::declaration(rest)?;
-        if !syntax::identifier(&alias) {
-            return Err(unsupported(
-                "component aliases must be identifiers; use component \"Name\" as Id or [Name]",
-            ));
-        }
+        let (alias, label) = syntax::display_declaration(rest)?;
         self.node(alias, label, true, line).map(drop)
     }
     fn alias_suffix(&self, tail: &str) -> Result<String, Diagnostic> {
@@ -183,6 +180,13 @@ impl Builder {
         }
         let (head, label) = syntax::split_label_scoped(text)?;
         if let Some((left, arrow, right)) = syntax::component_relation(head)? {
+            // `--o`/`..o` are upstream decorations, not links to an `o...` component.
+            let after = arrow.as_ptr() as usize - head.as_ptr() as usize + arrow.len();
+            if matches!(arrow, "--" | "..") && head[after..].starts_with('o') {
+                return Err(unsupported(
+                    "decorated component links such as --o are not implemented",
+                ));
+            }
             if left.is_empty() || right.is_empty() {
                 return Err(syntax_error("component link needs two endpoints"));
             }

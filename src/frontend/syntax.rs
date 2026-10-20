@@ -95,6 +95,29 @@ pub(crate) fn declaration(input: &str) -> Result<(String, String), Diagnostic> {
         )),
     }
 }
+/// Strict state/component declaration: `Id` or `"Display name" as Id`.
+/// Reversed or doubly quoted forms change meaning upstream, so they are rejected.
+pub(crate) fn display_declaration(input: &str) -> Result<(String, String), Diagnostic> {
+    let t = tokens(input)?;
+    match t.as_slice() {
+        [name] if !name.quoted && identifier(&name.value) => {
+            Ok((name.value.clone(), name.value.clone()))
+        }
+        [name, as_token, alias]
+            if name.quoted
+                && !as_token.quoted
+                && as_token.value == "as"
+                && !alias.quoted
+                && identifier(&alias.value) =>
+        {
+            Ok((alias.value.clone(), name.value.clone()))
+        }
+        _ => Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "unsupported declaration; expected Id or \"Display name\" as Id",
+        )),
+    }
+}
 pub(crate) fn identifier(value: &str) -> bool {
     !value.is_empty()
         && value

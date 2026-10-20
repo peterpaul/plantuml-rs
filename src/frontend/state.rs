@@ -116,12 +116,7 @@ impl Builder {
                 ));
             }
         }
-        let (alias, label) = syntax::declaration(rest)?;
-        if !syntax::identifier(&alias) {
-            return Err(unsupported(
-                "state aliases must be identifiers; use state \"Display name\" as Id",
-            ));
-        }
+        let (alias, label) = syntax::display_declaration(rest)?;
         match self.aliases.get_mut(&alias) {
             Some((_, true)) => Err(Diagnostic::new(
                 DiagnosticCode::DuplicateAlias,

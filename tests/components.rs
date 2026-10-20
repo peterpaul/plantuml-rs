@@ -347,3 +347,40 @@ fn custom_measurer_sizes_components_and_output_is_deterministic() {
     let doc = roxmltree::Document::parse(xml).unwrap();
     assert!(doc.descendants().any(|n| n.text() == Some("<b> & \"q\"")));
 }
+#[test]
+fn component_declarations_require_quoted_display_and_identifier_alias() {
+    for source in [
+        "component Api as \"Worker\"\nWorker --> [W]",
+        "component Foo as Bar",
+        "component \"A\" as \"B\"",
+        "component \"Quoted only\"",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+#[test]
+fn escaped_backslash_ends_bracket_label_but_escaped_bracket_does_not() {
+    let p = parse("[A\\\\] --> [C]").unwrap();
+    assert_eq!(nodes(components(&p))[0].1, "A\\");
+    let err = parse("component X\n[a\\]b] --> [c]").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+#[test]
+fn decorated_compact_links_are_not_reinterpreted() {
+    for arrow in ["--o", "..o"] {
+        let err = parse(&format!("component Foo\ncomponent oBar\nFoo{arrow}Bar")).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{arrow}: {err}"
+        );
+    }
+    let p =
+        parse("component Foo\ncomponent oBar\nFoo -- oBar\nFooo --> Foo\ncomponent Fooo").unwrap();
+    assert_eq!(components(&p).links.len(), 2);
+}

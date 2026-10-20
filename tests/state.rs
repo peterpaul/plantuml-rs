@@ -349,3 +349,51 @@ fn state_descriptions_draw_separator_and_long_labels_widen_nodes() {
     assert_eq!(common::polylines(&short.scenes()[0]).len(), 0);
     assert_eq!(common::polylines(&long.scenes()[0]).len(), 1);
 }
+#[test]
+fn title_and_fragment_text_are_not_family_markers() {
+    for (source, sequence) in [
+        ("A -> B : hi\nalt [cache] --> [db]\nB -> A\nend", true),
+        ("A -> B\nloop [x] .. [y]\nB -> A\nend", true),
+        (
+            "A -> B\nalt [*] --> X\nB -> A\nelse [*] --> [Y]\nA -> B\nend",
+            true,
+        ),
+        ("class A\nclass B\ntitle [A] --> [B]\nA --> B", false),
+        ("state S\ntitle [*] --> [Box]", false),
+    ] {
+        let p = parse(source).unwrap_or_else(|e| panic!("{source}: {e}"));
+        assert_eq!(
+            matches!(p.diagrams()[0].model, Diagram::Sequence(_)),
+            sequence,
+            "{source}"
+        );
+    }
+}
+#[test]
+fn state_declarations_require_quoted_display_and_identifier_alias() {
+    for source in [
+        "state Idle as \"Waiting\"\nIdle --> Run",
+        "state Foo as Bar",
+        "state \"A\" as \"B\"",
+        "state \"Quoted only\"",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+#[test]
+fn embedded_history_endpoint_selects_state_diagnostic() {
+    let err = parse("A[H] --> B").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+    assert!(err.message.contains("history"), "{err}");
+}
+#[test]
+fn interface_conflict_reports_first_conflicting_statement() {
+    let err = parse("interface I\nstate S\nclass C").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::AmbiguousFamily);
+    assert_eq!(err.span.unwrap().line, 3);
+}
