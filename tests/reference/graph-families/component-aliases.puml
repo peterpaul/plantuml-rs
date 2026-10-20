@@ -1,0 +1,9 @@
+@startuml
+component "Public API" as API
+[Worker] as W
+component Store
+component [Cache Layer] as Cache
+API --> W : submit
+W ..> Store : persist
+Cache .. Store
+@enduml

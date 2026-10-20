@@ -1,0 +1,7 @@
+@startuml
+Draft --> Review : submit
+Review --> Published : approve
+Review --> Draft : reject
+state "Final copy" as Published
+Draft : editable
+@enduml

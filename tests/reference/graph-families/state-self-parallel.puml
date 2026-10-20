@@ -1,0 +1,8 @@
+@startuml
+state Busy
+state Done
+Busy --> Busy : tick
+Busy --> Done : complete
+Busy --> Done : abort
+Done --> Busy : restart
+@enduml

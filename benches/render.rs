@@ -65,6 +65,22 @@ fn main() {
         ("cycle-100", graph(100)),
         ("mindmap-wide-1000", mindmap(1000, false)),
         ("mindmap-deep-1000", mindmap(1000, true)),
+        (
+            "state-100",
+            include_str!("fixtures/graph-families/state-100.puml").to_owned(),
+        ),
+        (
+            "state-1000",
+            include_str!("fixtures/graph-families/state-1000.puml").to_owned(),
+        ),
+        (
+            "component-100",
+            include_str!("fixtures/graph-families/component-100.puml").to_owned(),
+        ),
+        (
+            "component-1000",
+            include_str!("fixtures/graph-families/component-1000.puml").to_owned(),
+        ),
     ] {
         let options = Options::default();
         let loaded = || {

@@ -1,0 +1,8 @@
+@startuml
+state "Waiting for work" as Idle
+state Running
+Idle : Ready for input
+[*] --> Idle
+Idle --> Running : submit [valid] / begin
+Running --> [*] : finish
+@enduml

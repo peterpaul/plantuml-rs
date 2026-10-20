@@ -1,0 +1,10 @@
+@startuml
+state Alpha
+state Beta
+state Gamma
+state Lonely
+Alpha --> Beta : ab
+Beta --> Gamma : bc
+Gamma --> Alpha : ca
+Alpha --> Gamma : skip
+@enduml

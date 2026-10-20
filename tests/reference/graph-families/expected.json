@@ -1,0 +1,14 @@
+{
+ "state-aliases": ["Waiting for work", "Running", "Ready for input", "submit [valid] / begin", "finish"],
+ "state-labels": ["Two", "Lines", "Plain", "first line", "x < y & \"quoted\"", "event", "second", "back & forth"],
+ "state-self-parallel": ["Busy", "Done", "tick", "complete", "abort", "restart"],
+ "state-topology": ["Alpha", "Beta", "Gamma", "Lonely", "ab", "bc", "ca", "skip"],
+ "state-pseudostates": ["Ready", "Busy", "direct", "go", "cancel"],
+ "state-implicit": ["Draft", "Review", "Final copy", "submit", "approve", "reject", "editable"],
+ "component-aliases": ["Public API", "Worker", "Store", "Cache Layer", "submit", "persist"],
+ "component-labels": ["Edge & <Gateway>", "Queue", "Archive", "enqueue <job> & more", "copy", "later"],
+ "component-self-parallel": ["Worker", "Store", "poll", "write", "retry", "ack"],
+ "component-reverse": ["Client", "Server", "Logger", "response", "traces"],
+ "component-topology": ["North", "East", "South", "Island", "ne", "es", "sn", "skip"],
+ "component-brackets": ["Front End", "Back End", "Data Store", "Metrics", "call", "sync"]
+}
