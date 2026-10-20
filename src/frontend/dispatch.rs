@@ -65,6 +65,10 @@ fn markers(text: &str) -> (Option<Family>, bool) {
     if declares(text, "component") {
         return (Some(Family::Component), false);
     }
+    // Every remaining marker is a bracket endpoint or bracket declaration.
+    if !text.contains('[') {
+        return (None, false);
+    }
     let Ok((head, _)) = syntax::split_label_scoped(text) else {
         return (None, false);
     };
