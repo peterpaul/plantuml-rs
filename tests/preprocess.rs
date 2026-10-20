@@ -119,3 +119,21 @@ fn source_line_budget_bounds_preserved_whitespace() {
         DiagnosticCode::ResourceLimit
     );
 }
+#[test]
+fn included_state_transitions_keep_provenance() {
+    let resolver =
+        plantuml_rs::adapters::memory::MemoryResolver::new([("states", "state A\nA --> B : go")]);
+    let p = expand("@startuml\n!include states\n@enduml", &resolver)
+        .unwrap()
+        .parse()
+        .unwrap();
+    let Diagram::State(s) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert_eq!(
+        (s.nodes[1].span.source.as_str(), s.nodes[1].span.line),
+        ("states", 2)
+    );
+    assert_eq!(s.transitions[0].span.source, "states");
+    assert_eq!(s.transitions[0].context.len(), 1);
+}

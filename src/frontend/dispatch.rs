@@ -1,54 +1,137 @@
 //! Family selection belongs to source semantics, independently of input/output adapters.
 use super::{
-    blocks::{Block, BlockKind},
-    classes, mindmap, sequence,
+    blocks::{Block, BlockKind, SourceLine},
+    classes, component, mindmap, sequence, state, syntax,
 };
 use crate::{CompiledDiagram, Diagnostic, DiagnosticCode, Diagram};
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Family {
+    Class,
+    Sequence,
+    Activity,
+    State,
+    Component,
+}
+impl Family {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Class => "class",
+            Self::Sequence => "sequence",
+            Self::Activity => "activity",
+            Self::State => "state",
+            Self::Component => "component",
+        }
+    }
+}
+/// Pseudostate and history endpoints select states, never components.
+fn state_endpoint(text: &str) -> bool {
+    matches!(text, "[*]" | "[H]" | "[H*]")
+}
+fn bracket_expression(text: &str) -> bool {
+    text.len() >= 2 && text.starts_with('[') && text.ends_with(']')
+}
+/// `keyword Name...` where the keyword is followed by a declaration, not by an arrow.
+fn declares(text: &str, keyword: &str) -> bool {
+    text.strip_prefix(keyword)
+        .and_then(|rest| rest.strip_prefix(char::is_whitespace))
+        .and_then(|rest| rest.trim_start().chars().next())
+        .is_some_and(|c| c.is_alphanumeric() || "_\"[".contains(c))
+}
+/// Structural markers of one statement. Labels, quoted names and bracket labels are not
+/// rescanned, so family-looking text inside them never selects a family.
+fn markers(text: &str) -> (Option<Family>, bool) {
+    if text.starts_with("class ") {
+        return (Some(Family::Class), false);
+    }
+    if text.starts_with("interface ") {
+        return (None, true);
+    }
+    if text == "start"
+        || text == "stop"
+        || text.starts_with(':')
+        || text.starts_with("if (")
+        || text.starts_with("while (")
+    {
+        return (Some(Family::Activity), false);
+    }
+    if text.starts_with("participant ") || text.starts_with("actor ") {
+        return (Some(Family::Sequence), false);
+    }
+    if declares(text, "state") {
+        return (Some(Family::State), false);
+    }
+    if declares(text, "component") {
+        return (Some(Family::Component), false);
+    }
+    let Ok((head, _)) = syntax::split_label_scoped(text) else {
+        return (None, false);
+    };
+    let ends = syntax::scoped_relation(head, &["-->", "->", "<--", "<-", "..>", "<..", "--", ".."])
+        .ok()
+        .flatten();
+    if let Some((left, _, right)) = ends {
+        if state_endpoint(left) || state_endpoint(right) {
+            return (Some(Family::State), false);
+        }
+        if bracket_expression(left) || bracket_expression(right) {
+            return (Some(Family::Component), false);
+        }
+    } else if let Some(inner) = head.strip_prefix('[').and_then(|r| r.split_once(']')) {
+        // A bracket declaration `[Name]` or `[Name] as Alias`.
+        if !state_endpoint(&head[..inner.0.len() + 2]) {
+            return (Some(Family::Component), false);
+        }
+    }
+    (None, false)
+}
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     if block.kind == BlockKind::MindMap {
         return mindmap::parse(block, remaining);
     }
-    let mut structural = None;
-    let mut interaction = None;
-    let mut activity = None;
+    // First marker statement of each family, in source order.
+    let mut first: Vec<(Family, usize)> = Vec::new();
+    let mut interface: Option<usize> = None;
     let mut literal = super::presentation::LiteralScope::default();
-    for line in &block.lines {
+    for (index, line) in block.lines.iter().enumerate() {
         let text = line.text.trim();
         if literal.consume(text) {
             continue;
         }
-        if text.starts_with("class ") || text.starts_with("interface ") {
-            structural.get_or_insert(line);
-        } else if text == "start"
-            || text == "stop"
-            || text.starts_with(':')
-            || text.starts_with("if (")
-            || text.starts_with("while (")
-        {
-            activity.get_or_insert(line);
-        } else if text.starts_with("participant ") || text.starts_with("actor ") {
-            interaction.get_or_insert(line);
+        match markers(text) {
+            (Some(family), _) if !first.iter().any(|(f, _)| *f == family) => {
+                first.push((family, index))
+            }
+            (None, true) => {
+                interface.get_or_insert(index);
+            }
+            _ => {}
         }
     }
-    if let Some(line) = activity {
-        if structural.is_some() || interaction.is_some() {
-            return Err(line.error(
-                DiagnosticCode::AmbiguousFamily,
-                "mixed activity and UML declarations",
-            ));
-        }
-        return super::activity::parse(block, remaining);
+    // Interfaces are class markers unless a component block rejects them explicitly.
+    if let Some(index) = interface
+        && !first
+            .iter()
+            .any(|(f, _)| matches!(f, Family::Class | Family::Component))
+    {
+        let at = first
+            .iter()
+            .position(|(_, i)| *i > index)
+            .unwrap_or(first.len());
+        first.insert(at, (Family::Class, index));
     }
-    if structural.is_some() {
-        if let Some(line) = interaction {
-            return Err(line.error(
-                DiagnosticCode::AmbiguousFamily,
-                "mixed sequence and class declarations",
-            ));
-        }
-        classes::parse(block, remaining)
-    } else {
-        sequence::parse(block, remaining)
+    if let [(a, _), (b, index), ..] = first.as_slice() {
+        let line: &SourceLine = &block.lines[*index];
+        return Err(line.error(
+            DiagnosticCode::AmbiguousFamily,
+            format!("mixed {} and {} declarations", a.name(), b.name()),
+        ));
+    }
+    match first.first().map(|(f, _)| *f) {
+        Some(Family::Activity) => super::activity::parse(block, remaining),
+        Some(Family::Class) => classes::parse(block, remaining),
+        Some(Family::State) => state::parse(block, remaining),
+        Some(Family::Component) => component::parse(block, remaining),
+        Some(Family::Sequence) | None => sequence::parse(block, remaining),
     }
 }
 pub(crate) fn validate(diagram: &Diagram) -> Result<(), Diagnostic> {
@@ -57,5 +140,7 @@ pub(crate) fn validate(diagram: &Diagram) -> Result<(), Diagnostic> {
         Diagram::Class(_) => Ok(()),
         Diagram::MindMap(t) => mindmap::validate(t),
         Diagram::Activity(a) => super::activity::validate(a),
+        Diagram::State(s) => state::validate(s),
+        Diagram::Component(c) => component::validate(c),
     }
 }

@@ -141,6 +141,81 @@ pub(crate) fn relation<'a>(input: &'a str, arrows: &[&str]) -> Option<(&'a str, 
     None
 }
 
+/// Visit byte offsets outside quoted strings and `[...]` bracket scopes until `stop` accepts one.
+/// Quotes inside brackets and brackets inside quotes are literal text.
+fn scan_top_level(
+    input: &str,
+    mut stop: impl FnMut(usize) -> bool,
+) -> Result<Option<usize>, Diagnostic> {
+    let mut quote = false;
+    let mut bracket = false;
+    let mut escaped = false;
+    for (i, c) in input.char_indices() {
+        if quote {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                quote = false;
+            }
+            continue;
+        }
+        if bracket {
+            bracket = c != ']';
+            continue;
+        }
+        match c {
+            '"' => quote = true,
+            '[' => bracket = true,
+            _ if stop(i) => return Ok(Some(i)),
+            _ => {}
+        }
+    }
+    if quote {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "unterminated quoted string",
+        ));
+    }
+    if bracket {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "unterminated bracket expression",
+        ));
+    }
+    Ok(None)
+}
+/// Split `head : label` at the first colon outside quote and bracket scopes.
+/// Scopes in the head must be closed; label text after the colon is literal.
+pub(crate) fn split_label_scoped(input: &str) -> Result<(&str, &str), Diagnostic> {
+    Ok(
+        match scan_top_level(input, |i| input[i..].starts_with(':'))? {
+            Some(i) => (&input[..i], input[i + 1..].trim()),
+            None => (input, ""),
+        },
+    )
+}
+/// Locate the first listed operator outside quote and bracket scopes, allowing compact arrows.
+pub(crate) fn scoped_relation<'a>(
+    input: &'a str,
+    arrows: &[&str],
+) -> Result<Option<(&'a str, &'a str, &'a str)>, Diagnostic> {
+    let mut found = None;
+    scan_top_level(input, |i| {
+        found = arrows.iter().find(|a| input[i..].starts_with(**a)).copied();
+        found.is_some()
+    })
+    .map(|index| {
+        index.zip(found).map(|(i, arrow)| {
+            (
+                input[..i].trim(),
+                &input[i..i + arrow.len()],
+                input[i + arrow.len()..].trim(),
+            )
+        })
+    })
+}
 /// A cumulative model budget, charged before each element is inserted.
 pub(crate) struct ModelBudget {
     remaining: usize,

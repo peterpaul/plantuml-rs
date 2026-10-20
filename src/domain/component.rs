@@ -1,0 +1,34 @@
+//! Flat component semantics: named components and their links.
+use crate::{DiagnosticContext, SourceSpan};
+#[derive(Debug)]
+pub struct ComponentDiagram {
+    pub nodes: Vec<ComponentNode>,
+    pub links: Vec<ComponentLink>,
+}
+#[derive(Debug)]
+pub struct ComponentNode {
+    /// Symbol key: the explicit alias, or the decoded label of an unaliased bracket component.
+    pub alias: String,
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ComponentLinkKind {
+    /// Solid line with an arrowhead at `to`.
+    Directed,
+    /// Dashed line with an arrowhead at `to`.
+    Dependency,
+    Undirected,
+    DashedUndirected,
+}
+#[derive(Debug)]
+pub struct ComponentLink {
+    /// Endpoints after normalizing reversed arrows; the arrowhead, if any, is at `to`.
+    pub from: usize,
+    pub to: usize,
+    pub kind: ComponentLinkKind,
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}

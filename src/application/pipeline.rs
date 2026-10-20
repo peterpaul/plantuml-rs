@@ -154,6 +154,18 @@ impl Pipeline<Validated> {
                     &text,
                     &self.options.limits,
                 )?,
+                crate::Diagram::State(s) => crate::layout::state::layout(
+                    &s,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                )?,
+                crate::Diagram::Component(c) => crate::layout::component::layout(
+                    &c,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                )?,
             };
             scenes.push(scene);
             names.push(d.name);

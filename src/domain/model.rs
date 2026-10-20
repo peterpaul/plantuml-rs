@@ -1,3 +1,5 @@
+pub use super::component::*;
+pub use super::state::*;
 use crate::{DiagnosticContext, SourceSpan};
 #[derive(Debug)]
 pub struct CompiledDiagram {
@@ -12,6 +14,8 @@ pub enum Diagram {
     Class(ClassDiagram),
     MindMap(MindMap),
     Activity(Activity),
+    State(StateDiagram),
+    Component(ComponentDiagram),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -106,6 +110,18 @@ impl Diagram {
             }
             Self::MindMap(t) => t.nodes.len(),
             Self::Activity(a) => a.nodes.len() + a.edges.len(),
+            Self::State(s) => {
+                s.nodes.len()
+                    + s.transitions.len()
+                    + s.nodes
+                        .iter()
+                        .map(|n| match &n.kind {
+                            StateNodeKind::Simple { descriptions, .. } => descriptions.len(),
+                            _ => 0,
+                        })
+                        .sum::<usize>()
+            }
+            Self::Component(c) => c.nodes.len() + c.links.len(),
         }
     }
 }

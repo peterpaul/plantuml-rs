@@ -150,5 +150,23 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                 n.label = decode(&n.label);
             }
         }
+        Diagram::State(s) => {
+            for n in &mut s.nodes {
+                if let crate::StateNodeKind::Simple { descriptions, .. } = &mut n.kind {
+                    for d in descriptions {
+                        d.text = decode(&d.text);
+                    }
+                }
+            }
+            for t in &mut s.transitions {
+                t.label = decode(&t.label);
+            }
+        }
+        // Bracket labels decode once while parsing; quoted names use string escapes.
+        Diagram::Component(c) => {
+            for l in &mut c.links {
+                l.label = decode(&l.label);
+            }
+        }
     }
 }

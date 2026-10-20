@@ -1,0 +1,351 @@
+use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
+use plantuml_rs::*;
+mod common;
+fn parse_with(text: &str, options: Options) -> Result<Pipeline<Validated>, Diagnostic> {
+    Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{text}\n@enduml"),
+        )],
+        options,
+    )?
+    .preprocess(&DenyIncludes)?
+    .parse()?
+    .validate()
+}
+fn parse(text: &str) -> Result<Pipeline<Validated>, Diagnostic> {
+    parse_with(text, Options::default())
+}
+fn states(p: &Pipeline<Validated>) -> &StateDiagram {
+    let Diagram::State(s) = &p.diagrams()[0].model else {
+        panic!("expected state family, got {:?}", p.diagrams()[0].model)
+    };
+    s
+}
+fn simple(node: &StateNode) -> (&str, Vec<&str>) {
+    let StateNodeKind::Simple {
+        label,
+        descriptions,
+    } = &node.kind
+    else {
+        panic!("expected simple state")
+    };
+    (
+        label.as_str(),
+        descriptions.iter().map(|d| d.text.as_str()).collect(),
+    )
+}
+const EXAMPLE: &str = "state \"Waiting for work\" as Idle\nstate Running\nIdle : Ready for input\n[*] --> Idle\nIdle --> Running : submit [valid] / begin\nRunning --> Running : progress\nRunning --> Idle : retry\nRunning --> [*] : finish";
+#[test]
+fn flat_states_preserve_transitions_and_descriptions() {
+    let p = parse(&format!("{EXAMPLE}\nRunning :\nRunning : second line")).unwrap();
+    let s = states(&p);
+    assert_eq!(s.nodes.len(), 4);
+    assert_eq!(s.nodes[0].alias.as_deref(), Some("Idle"));
+    assert_eq!(
+        simple(&s.nodes[0]),
+        ("Waiting for work", vec!["Ready for input"])
+    );
+    assert_eq!(simple(&s.nodes[1]), ("Running", vec!["", "second line"]));
+    assert!(matches!(s.nodes[2].kind, StateNodeKind::Initial));
+    assert!(matches!(s.nodes[3].kind, StateNodeKind::Final));
+    assert_eq!(s.nodes[2].alias, None);
+    let t: Vec<_> = s
+        .transitions
+        .iter()
+        .map(|t| (t.from, t.to, t.label.as_str()))
+        .collect();
+    assert_eq!(
+        t,
+        vec![
+            (2, 0, ""),
+            (0, 1, "submit [valid] / begin"),
+            (1, 1, "progress"),
+            (1, 0, "retry"),
+            (1, 3, "finish"),
+        ]
+    );
+    assert_eq!(s.transitions[1].span.line, 6);
+    assert_eq!(s.nodes[0].kind_descriptions()[0].span.line, 4);
+}
+trait Descriptions {
+    fn kind_descriptions(&self) -> &[StateDescription];
+}
+impl Descriptions for StateNode {
+    fn kind_descriptions(&self) -> &[StateDescription] {
+        match &self.kind {
+            StateNodeKind::Simple { descriptions, .. } => descriptions,
+            _ => &[],
+        }
+    }
+}
+#[test]
+fn compact_arrows_and_pseudostate_interning() {
+    let p = parse("[*]->A\nA-->B\nB->[*]\n[*] --> B\nA --> [*] : done").unwrap();
+    let s = states(&p);
+    assert_eq!(s.nodes.len(), 4);
+    let initial: Vec<_> = (0..4)
+        .filter(|i| matches!(s.nodes[*i].kind, StateNodeKind::Initial))
+        .collect();
+    let finals: Vec<_> = (0..4)
+        .filter(|i| matches!(s.nodes[*i].kind, StateNodeKind::Final))
+        .collect();
+    assert_eq!((initial.len(), finals.len()), (1, 1));
+    assert_eq!(s.transitions[3].from, initial[0]);
+    assert_eq!(s.transitions[4].to, finals[0]);
+    assert_eq!(s.transitions[4].label, "done");
+}
+#[test]
+fn implicit_states_upgrade_once_without_extra_charge() {
+    let source = "A --> B\nstate \"Bee\" as B\nB : desc";
+    let p = parse(source).unwrap();
+    let s = states(&p);
+    assert_eq!(s.nodes.len(), 2);
+    assert_eq!(simple(&s.nodes[1]), ("Bee", vec!["desc"]));
+    assert_eq!(s.nodes[1].span.line, 2);
+    let mut options = Options::default();
+    options.limits.elements = 4;
+    assert!(parse_with(source, options.clone()).is_ok());
+    options.limits.elements = 3;
+    let err = parse_with(source, options).unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+    assert_eq!(err.span.unwrap().line, 4);
+    for dup in ["state A\nstate A", "A --> B\nstate B\nstate \"x\" as B"] {
+        assert_eq!(
+            parse(dup).unwrap_err().code,
+            DiagnosticCode::DuplicateAlias,
+            "{dup}"
+        );
+    }
+}
+#[test]
+fn state_budget_charges_before_each_insertion() {
+    for (limit, line) in [(0, 2), (1, 3), (2, 4)] {
+        let mut options = Options::default();
+        options.limits.elements = limit;
+        let err = parse_with("state A\nA : d\nA --> A", options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+        assert_eq!(err.span.unwrap().line, line, "limit {limit}");
+    }
+}
+#[test]
+fn states_allow_disconnected_and_nonterminal_graphs() {
+    for source in [
+        "state A\nstate B\nstate Lonely\nA --> B\nB --> A",
+        "[*] --> A\nA --> B",
+        "state A\nA --> [*]",
+        "state Only",
+        "state A\nA --> A\nA --> A : again",
+    ] {
+        parse(source).unwrap_or_else(|e| panic!("{source}: {e}"));
+    }
+}
+#[test]
+fn history_and_hierarchy_are_explicitly_unsupported() {
+    for source in [
+        "state A {",
+        "state A {\n}",
+        "[H] --> A",
+        "state A\nA --> [H*]",
+        "state C <<choice>>",
+        "state F <<fork>>",
+        "[*] --> [*]",
+        "state A\nnote left of A : x",
+        "state A #red",
+        "state A\nA -left-> B",
+        "state A\nA <-- B",
+        "state A\nA ..> B",
+        "state A\n--",
+        "state A\nstate B as \"quoted alias\"",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+    for source in ["state A\n[*] : desc", "state A\nA --> \"B\""] {
+        assert!(parse(source).is_err(), "{source}");
+    }
+}
+#[test]
+fn state_diagnostics_keep_include_context() {
+    for (content, line) in [
+        ("state A\nstate A", 2),
+        ("state A\n[H] --> A", 2),
+        ("[*] --> A\nstate A {", 2),
+    ] {
+        let resolver = MemoryResolver::new([("a", "!include b"), ("b", content)]);
+        let err = Pipeline::new(
+            vec![SourceDocument::new(
+                "root",
+                "@startuml\n!include a\n@enduml",
+            )],
+            Options::default(),
+        )
+        .unwrap()
+        .preprocess(&resolver)
+        .unwrap()
+        .parse()
+        .unwrap_err();
+        assert_eq!(err.context.len(), 2, "{err}");
+        let span = err.span.unwrap();
+        assert_eq!((span.source.as_str(), span.line), ("b", line), "{content}");
+    }
+}
+#[test]
+fn state_markers_do_not_leak_from_literal_text() {
+    let p = parse("A -> B : [*]").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Sequence(_)));
+    let p = parse("A -> B").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Sequence(_)));
+    let p = parse("class A {\nstate Hidden\n[*] --> X\n}").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Class(_)));
+    let p = parse("A -> B\nnote over A\nstate X\n[*] --> Y\nend note").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Sequence(_)));
+    let p = parse("start\n:state X\n[*] --> Y;\nstop").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Activity(_)));
+    let p = parse(
+        "state A\nA : component Hidden\nA : skinparam defaultFontSize 80\nA : [Box] --> [Other]",
+    )
+    .unwrap();
+    assert_eq!(
+        simple(&states(&p).nodes[0]).1,
+        vec![
+            "component Hidden",
+            "skinparam defaultFontSize 80",
+            "[Box] --> [Other]"
+        ]
+    );
+    assert_eq!(p.diagrams()[0].presentation.font_size, 14.0);
+    let p = parse("state A\nA --> B : participant [*] class").unwrap();
+    assert_eq!(states(&p).transitions[0].label, "participant [*] class");
+}
+#[test]
+fn mixed_state_markers_are_ambiguous_at_conflicting_statement() {
+    for (source, line) in [
+        ("state A\nparticipant B", 3),
+        ("participant B\nstate A", 3),
+        ("state A\nclass B", 3),
+        ("class B\n[*] --> A", 3),
+        ("state A\nstart\n:x;\nstop", 3),
+        ("start\n[*] --> A\nstop", 3),
+        ("state A\ninterface I", 3),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}");
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+}
+#[test]
+fn state_labels_decode_once_and_escape_in_svg() {
+    let p = parse("state \"Two\\nLines\" as A\nA : first\\nsecond\\\\n\nA --> B : x < y & \"z\"")
+        .unwrap();
+    let s = states(&p);
+    assert_eq!(
+        simple(&s.nodes[0]),
+        ("Two\nLines", vec!["first\nsecond\\n"])
+    );
+    let source = "@startuml\nstate A\nA --> B : x < y & \"z\"\n@enduml";
+    let a = render_svg(source, &Options::default()).unwrap();
+    let b = render_svg(source, &Options::default()).unwrap();
+    assert_eq!(a[0].bytes, b[0].bytes);
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    assert!(doc.descendants().any(|n| n.text() == Some("x < y & \"z\"")));
+}
+/// Node envelopes in model order: rounded state rectangles and outer pseudostate circles.
+fn envelopes(scene: &Scene) -> Vec<Bounds> {
+    let start = scene
+        .primitives()
+        .iter()
+        .position(|p| matches!(p, Primitive::RoundedRect { .. } | Primitive::Ellipse { .. }))
+        .unwrap();
+    let mut result: Vec<Bounds> = Vec::new();
+    let mut previous_ellipse: Option<Bounds> = None;
+    for p in &scene.primitives()[start..] {
+        match p {
+            Primitive::RoundedRect { bounds, .. } => {
+                result.push(*bounds);
+                previous_ellipse = None;
+            }
+            Primitive::Ellipse { bounds, .. } => {
+                let inner = previous_ellipse
+                    .is_some_and(|o| bounds.x > o.x && bounds.x + bounds.width < o.x + o.width);
+                if !inner {
+                    result.push(*bounds);
+                }
+                previous_ellipse = Some(*bounds);
+            }
+            _ => previous_ellipse = None,
+        }
+    }
+    result
+}
+#[test]
+fn state_geometry_avoids_nodes_at_all_font_sizes() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        let mut options = Options::default();
+        options.presentation.font_size = font;
+        let p = parse_with(
+            &format!("{EXAMPLE}\nIdle --> Running : again\nstate Far\nIdle --> Far : skip\\nlong label\nRunning --> Far"),
+            options,
+        )
+        .unwrap();
+        let ends: Vec<_> = states(&p)
+            .transitions
+            .iter()
+            .map(|t| (t.from, t.to))
+            .collect();
+        let laid = p.layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let nodes = envelopes(scene);
+        assert_eq!(nodes.len(), 5);
+        common::assert_nodes_disjoint(&nodes);
+        let routes = common::polylines(scene);
+        for (route, (from, to)) in routes.iter().zip(&ends) {
+            common::assert_route(&nodes, route, *from, *to);
+        }
+        assert_ne!(routes[1], routes[5], "parallel transitions coincide");
+        assert!(common::loop_area(&routes[2]) > 100.0);
+        for label in [
+            "submit [valid] / begin",
+            "progress",
+            "retry",
+            "finish",
+            "skip",
+            "long label",
+        ] {
+            for b in common::text_bounds(scene, label) {
+                common::assert_label_clear(&nodes, &b, 4.0);
+            }
+        }
+        // Initial is a filled circle; final has an outer ring and filled center.
+        let line = Presentation::default().line_color;
+        let ellipses: Vec<_> = scene
+            .primitives()
+            .iter()
+            .filter_map(|p| match p {
+                Primitive::Ellipse { bounds, fill } => Some((*bounds, fill.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ellipses.len(), 3);
+        assert_eq!(ellipses[0].1, line);
+        assert_ne!(ellipses[1].1, line);
+        assert_eq!(ellipses[2].1, line);
+    }
+}
+#[test]
+fn state_descriptions_draw_separator_and_long_labels_widen_nodes() {
+    let short = parse("state A").unwrap().layout(&BundledFont).unwrap();
+    let long = parse("state A\nA : a very long description line that must widen the state")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let width = |p: &Pipeline<LaidOut>| envelopes(&p.scenes()[0])[0].width;
+    assert!(width(&long) > width(&short) + 200.0);
+    assert_eq!(common::polylines(&short.scenes()[0]).len(), 0);
+    assert_eq!(common::polylines(&long.scenes()[0]).len(), 1);
+}

@@ -44,6 +44,8 @@ pub(crate) fn head(
     })
 }
 pub(crate) mod activity;
+pub(crate) mod component;
 pub(crate) mod graph;
 pub(crate) mod graph_core;
+pub(crate) mod state;
 pub(crate) mod tree;

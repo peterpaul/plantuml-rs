@@ -35,6 +35,7 @@ fn font_size_changes_measured_geometry_and_svg_for_every_family() {
         "@startuml\nA -> B: a long message\n@enduml",
         "@startuml\nclass \"A long class name\" as A\n@enduml",
         "@startmindmap\n* root\n** child\n@endmindmap",
+        "@startuml\nstate \"A long state name\" as A\n[*] --> A : go\n@enduml",
     ] {
         let small = scene(source, Options::default());
         let mut options = Options::default();
@@ -86,4 +87,12 @@ fn invalid_presentation_is_rejected() {
             .is_err()
         );
     }
+}
+#[test]
+fn state_description_skinparam_text_is_literal_and_block_skinparam_applies() {
+    let p = scene(
+        "@startuml\nskinparam defaultFontSize 20\nstate A\nA : skinparam defaultFontSize 80\n@enduml",
+        Options::default(),
+    );
+    assert!(p.scenes()[0].primitives().iter().any(|p| matches!(p, Primitive::Text { text, style, .. } if text == "skinparam defaultFontSize 80" && style.size == 20.0)));
 }
