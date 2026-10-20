@@ -1,0 +1,312 @@
+@startuml
+actor A0
+actor A1
+usecase U0
+usecase U1
+usecase U2
+usecase U3
+usecase U4
+usecase U5
+usecase U6
+usecase U7
+usecase U8
+usecase U9
+usecase U10
+usecase U11
+usecase U12
+usecase U13
+usecase U14
+usecase U15
+usecase U16
+usecase U17
+usecase U18
+usecase U19
+usecase U20
+usecase U21
+usecase U22
+usecase U23
+usecase U24
+usecase U25
+usecase U26
+usecase U27
+usecase U28
+usecase U29
+usecase U30
+usecase U31
+usecase U32
+usecase U33
+usecase U34
+usecase U35
+usecase U36
+usecase U37
+usecase U38
+usecase U39
+usecase U40
+usecase U41
+usecase U42
+usecase U43
+usecase U44
+usecase U45
+usecase U46
+usecase U47
+usecase U48
+usecase U49
+usecase U50
+usecase U51
+usecase U52
+usecase U53
+usecase U54
+usecase U55
+usecase U56
+usecase U57
+usecase U58
+usecase U59
+usecase U60
+usecase U61
+usecase U62
+usecase U63
+usecase U64
+usecase U65
+usecase U66
+usecase U67
+usecase U68
+usecase U69
+usecase U70
+usecase U71
+usecase U72
+usecase U73
+usecase U74
+usecase U75
+usecase U76
+usecase U77
+usecase U78
+usecase U79
+usecase U80
+usecase U81
+usecase U82
+usecase U83
+usecase U84
+usecase U85
+usecase U86
+usecase U87
+usecase U88
+usecase U89
+usecase U90
+usecase U91
+usecase U92
+usecase U93
+usecase U94
+usecase U95
+usecase U96
+usecase U97
+usecase U98
+usecase U99
+A0 --> U0
+U0 --> U1 : e0
+A1 --> U1
+U1 --> U2 : e1
+A0 --> U2
+U2 --> U3 : e2
+A1 --> U3
+U3 --> U4 : e3
+A0 --> U4
+U4 --> U5 : e4
+A1 --> U5
+U5 --> U6 : e5
+A0 --> U6
+U6 --> U7 : e6
+A1 --> U7
+U7 --> U8 : e7
+A0 --> U8
+U8 --> U9 : e8
+A1 --> U9
+U9 --> U10 : e9
+A0 --> U10
+U10 --> U11 : e10
+U10 --> U5 : b10
+A1 --> U11
+U11 --> U12 : e11
+A0 --> U12
+U12 --> U13 : e12
+A1 --> U13
+U13 --> U14 : e13
+A0 --> U14
+U14 --> U15 : e14
+A1 --> U15
+U15 --> U16 : e15
+A0 --> U16
+U16 --> U17 : e16
+A1 --> U17
+U17 --> U18 : e17
+A0 --> U18
+U18 --> U19 : e18
+A1 --> U19
+U19 --> U20 : e19
+A0 --> U20
+U20 --> U21 : e20
+U20 --> U15 : b20
+A1 --> U21
+U21 --> U22 : e21
+A0 --> U22
+U22 --> U23 : e22
+A1 --> U23
+U23 --> U24 : e23
+A0 --> U24
+U24 --> U25 : e24
+A1 --> U25
+U25 --> U26 : e25
+A0 --> U26
+U26 --> U27 : e26
+A1 --> U27
+U27 --> U28 : e27
+A0 --> U28
+U28 --> U29 : e28
+A1 --> U29
+U29 --> U30 : e29
+A0 --> U30
+U30 --> U31 : e30
+U30 --> U25 : b30
+A1 --> U31
+U31 --> U32 : e31
+A0 --> U32
+U32 --> U33 : e32
+A1 --> U33
+U33 --> U34 : e33
+A0 --> U34
+U34 --> U35 : e34
+A1 --> U35
+U35 --> U36 : e35
+A0 --> U36
+U36 --> U37 : e36
+A1 --> U37
+U37 --> U38 : e37
+A0 --> U38
+U38 --> U39 : e38
+A1 --> U39
+U39 --> U40 : e39
+A0 --> U40
+U40 --> U41 : e40
+U40 --> U35 : b40
+A1 --> U41
+U41 --> U42 : e41
+A0 --> U42
+U42 --> U43 : e42
+A1 --> U43
+U43 --> U44 : e43
+A0 --> U44
+U44 --> U45 : e44
+A1 --> U45
+U45 --> U46 : e45
+A0 --> U46
+U46 --> U47 : e46
+A1 --> U47
+U47 --> U48 : e47
+A0 --> U48
+U48 --> U49 : e48
+A1 --> U49
+U49 --> U50 : e49
+A0 --> U50
+U50 --> U51 : e50
+U50 --> U45 : b50
+A1 --> U51
+U51 --> U52 : e51
+A0 --> U52
+U52 --> U53 : e52
+A1 --> U53
+U53 --> U54 : e53
+A0 --> U54
+U54 --> U55 : e54
+A1 --> U55
+U55 --> U56 : e55
+A0 --> U56
+U56 --> U57 : e56
+A1 --> U57
+U57 --> U58 : e57
+A0 --> U58
+U58 --> U59 : e58
+A1 --> U59
+U59 --> U60 : e59
+A0 --> U60
+U60 --> U61 : e60
+U60 --> U55 : b60
+A1 --> U61
+U61 --> U62 : e61
+A0 --> U62
+U62 --> U63 : e62
+A1 --> U63
+U63 --> U64 : e63
+A0 --> U64
+U64 --> U65 : e64
+A1 --> U65
+U65 --> U66 : e65
+A0 --> U66
+U66 --> U67 : e66
+A1 --> U67
+U67 --> U68 : e67
+A0 --> U68
+U68 --> U69 : e68
+A1 --> U69
+U69 --> U70 : e69
+A0 --> U70
+U70 --> U71 : e70
+U70 --> U65 : b70
+A1 --> U71
+U71 --> U72 : e71
+A0 --> U72
+U72 --> U73 : e72
+A1 --> U73
+U73 --> U74 : e73
+A0 --> U74
+U74 --> U75 : e74
+A1 --> U75
+U75 --> U76 : e75
+A0 --> U76
+U76 --> U77 : e76
+A1 --> U77
+U77 --> U78 : e77
+A0 --> U78
+U78 --> U79 : e78
+A1 --> U79
+U79 --> U80 : e79
+A0 --> U80
+U80 --> U81 : e80
+U80 --> U75 : b80
+A1 --> U81
+U81 --> U82 : e81
+A0 --> U82
+U82 --> U83 : e82
+A1 --> U83
+U83 --> U84 : e83
+A0 --> U84
+U84 --> U85 : e84
+A1 --> U85
+U85 --> U86 : e85
+A0 --> U86
+U86 --> U87 : e86
+A1 --> U87
+U87 --> U88 : e87
+A0 --> U88
+U88 --> U89 : e88
+A1 --> U89
+U89 --> U90 : e89
+A0 --> U90
+U90 --> U91 : e90
+U90 --> U85 : b90
+A1 --> U91
+U91 --> U92 : e91
+A0 --> U92
+U92 --> U93 : e92
+A1 --> U93
+U93 --> U94 : e93
+A0 --> U94
+U94 --> U95 : e94
+A1 --> U95
+U95 --> U96 : e95
+A0 --> U96
+U96 --> U97 : e96
+A1 --> U97
+U97 --> U98 : e97
+A0 --> U98
+U98 --> U99 : e98
+A1 --> U99
+@enduml

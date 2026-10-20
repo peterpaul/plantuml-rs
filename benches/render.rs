@@ -81,6 +81,22 @@ fn main() {
             "component-1000",
             include_str!("fixtures/graph-families/component-1000.puml").to_owned(),
         ),
+        (
+            "object-100",
+            include_str!("fixtures/structural-expansion/object-100.puml").to_owned(),
+        ),
+        (
+            "object-1000",
+            include_str!("fixtures/structural-expansion/object-1000.puml").to_owned(),
+        ),
+        (
+            "usecase-100",
+            include_str!("fixtures/structural-expansion/usecase-100.puml").to_owned(),
+        ),
+        (
+            "usecase-1000",
+            include_str!("fixtures/structural-expansion/usecase-1000.puml").to_owned(),
+        ),
     ] {
         let options = Options::default();
         let loaded = || {

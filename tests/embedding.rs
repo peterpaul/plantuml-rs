@@ -225,3 +225,123 @@ fn cumulative_limits_span_state_and_component_blocks() {
         assert_eq!(err.code, DiagnosticCode::ResourceLimit, "limit {limit}");
     }
 }
+#[test]
+fn eight_family_document_preserves_ports_and_artifact_order() {
+    let resolver = MemoryResolver::new([
+        ("objects", "object A {\nx = 1\n}\nA --> B : link\nobject B"),
+        ("usecases", "actor User\nUser --> (Login)"),
+    ]);
+    let mut reader = plantuml_rs::adapters::memory::MemoryReader(vec![SourceDocument::new(
+        "virtual",
+        "@startuml\nA -> B: message\n@enduml\n@startuml\nclass K\n@enduml\n@startmindmap\n* root\n@endmindmap\n@startuml\nstart\n:work;\nstop\n@enduml\n@startuml\n[*] --> Idle\n@enduml\n@startuml\n[Api] --> [Store]\n@enduml\n@startuml\n!include objects\n@enduml\n@startuml\n!include usecases\n@enduml",
+    )]);
+    let generator = Recording(Default::default());
+    let artifacts = Compiler::new(Options::default())
+        .compile(reader.read().unwrap(), &resolver, &BundledFont, &generator)
+        .unwrap();
+    assert_eq!(artifacts.len(), 8);
+    let calls = generator.0.into_inner();
+    assert_eq!(
+        calls.iter().map(|c| c.0).collect::<Vec<_>>(),
+        (0..8).collect::<Vec<_>>()
+    );
+    let has = |i: usize, t: &str| calls[i].2.iter().any(|x| x == t);
+    assert!(has(6, "A") && has(6, "x = 1") && has(6, "link"));
+    assert!(has(7, "User") && has(7, "Login"));
+    for a in &artifacts {
+        roxmltree::Document::parse(std::str::from_utf8(&a.bytes).unwrap()).unwrap();
+    }
+}
+#[test]
+fn custom_measurer_drives_object_and_usecase_geometry() {
+    struct Fixed(f64);
+    impl TextMeasurer for Fixed {
+        fn measure(&self, text: &str, _: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+            Ok(TextMetrics {
+                width: self.0 * text.chars().count() as f64,
+                ascent: 10.0,
+                descent: 3.0,
+            })
+        }
+    }
+    for source in [
+        "@startuml\nobject \"a long object name\" as A\n@enduml",
+        "@startuml\n(a long use case name)\n@enduml",
+    ] {
+        let width = |m: &Fixed| {
+            Pipeline::new(vec![SourceDocument::new("m", source)], Options::default())
+                .unwrap()
+                .preprocess(&DenyIncludes)
+                .unwrap()
+                .parse()
+                .unwrap()
+                .validate()
+                .unwrap()
+                .layout(m)
+                .unwrap()
+                .scenes()[0]
+                .bounds()
+                .width
+        };
+        assert!(width(&Fixed(20.0)) > width(&Fixed(5.0)) + 200.0, "{source}");
+    }
+}
+#[test]
+fn cumulative_limits_include_buffered_fields_and_links() {
+    // Objects: 2 nodes + 2 fields + 1 link; use cases: 2 nodes + 1 link.
+    let source = "@startuml\nA : early\nobject A {\nx\n}\nA --> B\nobject B\n@enduml\n@startuml\nactor U\nU --> (Go)\n@enduml";
+    let mut options = Options::default();
+    options.limits.elements = 8;
+    render_svg(source, &options).unwrap();
+    for limit in [7, 4, 1] {
+        options.limits.elements = limit;
+        let err = render_svg(source, &options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit, "limit {limit}");
+    }
+}
+fn sparse_objects(n: usize) -> String {
+    let mut s = String::from("@startuml\n");
+    for i in 0..n {
+        s.push_str(&format!("object O{i} {{\nid = {i}\nv = {}\n}}\n", i * 2));
+    }
+    for i in 0..n.saturating_sub(1) {
+        s.push_str(&format!("O{i} --> O{} : e{i}\n", i + 1));
+        if i > 0 && i % 10 == 0 {
+            s.push_str(&format!("O{i} --> O{} : b{i}\n", i - 5));
+        }
+    }
+    s + "@enduml\n"
+}
+fn sparse_usecases(n: usize) -> String {
+    let mut s = String::from("@startuml\nactor A0\nactor A1\n");
+    for i in 0..n {
+        s.push_str(&format!("usecase U{i}\n"));
+    }
+    for i in 0..n {
+        s.push_str(&format!("A{} --> U{i}\n", i % 2));
+        if i + 1 < n {
+            s.push_str(&format!("U{i} --> U{} : e{i}\n", i + 1));
+        }
+        if i > 0 && i % 10 == 0 {
+            s.push_str(&format!("U{i} --> U{} : b{i}\n", i - 5));
+        }
+    }
+    s + "@enduml\n"
+}
+#[test]
+fn sparse_object_and_usecase_graphs_are_deterministic_and_bounded() {
+    for source in [sparse_objects(1000), sparse_usecases(1000)] {
+        let a = render_svg(&source, &Options::default()).unwrap();
+        assert_eq!(
+            a[0].bytes,
+            render_svg(&source, &Options::default()).unwrap()[0].bytes
+        );
+        roxmltree::Document::parse(std::str::from_utf8(&a[0].bytes).unwrap()).unwrap();
+        let mut options = Options::default();
+        options.limits.dimension = 500.0;
+        assert_eq!(
+            render_svg(&source, &options).unwrap_err().code,
+            DiagnosticCode::ResourceLimit
+        );
+    }
+}

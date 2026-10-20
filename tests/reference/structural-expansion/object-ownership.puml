@@ -1,0 +1,10 @@
+@startuml
+object Car
+object Engine
+object Wheel
+object Driver
+Car "1" *-- "1" Engine : powers
+Car "1" o-- "4" Wheel : rolls
+Driver --> Car : drives
+Wheel ..> Engine : spins
+@enduml

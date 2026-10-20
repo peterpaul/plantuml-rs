@@ -1,0 +1,10 @@
+@startuml
+actor Customer
+actor Member
+usecase Checkout
+usecase Pay
+Member --|> Customer
+Customer --> Checkout
+Checkout ..> Pay : include
+Pay <-- Member : direct
+@enduml

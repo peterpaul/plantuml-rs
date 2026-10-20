@@ -1,0 +1,10 @@
+@startuml
+object "order : Order" as Order {
+  id = 42
+  status = "open"
+}
+object Item
+Item : sku = A-1
+Item : qty = 2
+Order --> Item : contains
+@enduml

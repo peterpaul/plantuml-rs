@@ -27,6 +27,17 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("S99", labels)
         self.assertIn("b90", labels)
 
+    def test_structural_manifest_lists_four_cases_with_exact_copies(self):
+        root = Path(__file__).resolve().parents[1] / "benches/fixtures"
+        cases = tool.load_manifest(root / "structural-expansion")
+        self.assertEqual(list(cases), ["state-100", "component-100", "object-100", "usecase-100"])
+        for name in ("state-100", "component-100"):
+            self.assertEqual((root / "structural-expansion" / f"{name}.puml").read_bytes(),
+                             (root / "graph-families" / f"{name}.puml").read_bytes())
+        self.assertIn("id = 99", cases["object-100"][1])
+        self.assertIn("A1", cases["usecase-100"][1])
+        self.assertIn("b90", cases["usecase-100"][1])
+
     def test_invalid_manifests_are_rejected(self):
         bad = [
             [{"name": "a", "file": "a.puml", "expected_labels": ["S0"]},

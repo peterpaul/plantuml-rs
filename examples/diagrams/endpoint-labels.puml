@@ -1,0 +1,12 @@
+@startuml
+title Endpoint label stress
+class Parent
+class ChildA
+class ChildB
+class ChildC
+Parent "many many many many" *-- "1" ChildA
+Parent "many many many many" *-- "1" ChildB
+Parent "zero or more items" o-- "1..*" ChildC
+Parent "self" --> "loop" Parent : itself
+ChildC "back" --> "up" Parent : returns
+@enduml

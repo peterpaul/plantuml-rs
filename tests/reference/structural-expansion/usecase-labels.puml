@@ -1,0 +1,7 @@
+@startuml
+actor User
+usecase "Long running\nreport generation" as Report
+(Check status)
+User --> Report : start
+User --> (Check status) : poll
+@enduml

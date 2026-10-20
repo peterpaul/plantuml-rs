@@ -1,0 +1,14 @@
+{
+ "object-aliases": ["customer : Customer", "Order", "line item", "places"],
+ "object-fields": ["order : Order", "id = 42", "status = \"open\"", "Item", "sku = A-1", "qty = 2", "contains"],
+ "object-escapes": ["a & <b>", "B", "x < y & z", "uses & <needs>"],
+ "object-ownership": ["Car", "Engine", "Wheel", "Driver", "powers", "rolls", "drives", "spins", "4"],
+ "object-self-parallel": ["Node", "Peer", "self", "first", "second", "reply"],
+ "object-topology": ["North", "East", "South", "Island", "ne", "es", "sn", "near"],
+ "usecase-aliases": ["Customer", "Clerk", "Place order", "Validate payment"],
+ "usecase-labels": ["User", "Long running", "report generation", "Check status", "start", "poll"],
+ "usecase-escapes": ["Ops & <Admin>", "Rotate keys", "when a < b & c"],
+ "usecase-direction": ["Customer", "Member", "Checkout", "Pay", "include", "direct"],
+ "usecase-self-parallel": ["User", "Search", "first", "second", "refine"],
+ "usecase-topology": ["Lonely", "Alpha", "Beta", "Gamma", "ab", "bg", "ga"]
+}

@@ -1,0 +1,28 @@
+{
+ "object-100": {
+  "nodes": 100,
+  "fields": 200,
+  "links": 108,
+  "input_bytes": 4957
+ },
+ "object-1000": {
+  "nodes": 1000,
+  "fields": 2000,
+  "links": 1098,
+  "input_bytes": 55944
+ },
+ "usecase-100": {
+  "nodes": 102,
+  "use_cases": 100,
+  "actors": 2,
+  "links": 208,
+  "input_bytes": 4230
+ },
+ "usecase-1000": {
+  "nodes": 1002,
+  "use_cases": 1000,
+  "actors": 2,
+  "links": 2098,
+  "input_bytes": 47517
+ }
+}
