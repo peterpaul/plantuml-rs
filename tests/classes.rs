@@ -506,3 +506,115 @@ fn endpoint_labels_clear_decorations_and_each_other() {
         }
     }
 }
+fn distinct_rows(nodes: &[Bounds]) -> usize {
+    let mut ys: Vec<i64> = nodes.iter().map(|b| (b.y * 100.0) as i64).collect();
+    ys.sort();
+    ys.dedup();
+    ys.len()
+}
+#[test]
+fn simple_cycle_uses_ten_distinct_ranks() {
+    let mut body: String = (0..10).map(|i| format!("class N{i}\n")).collect();
+    for i in 0..10 {
+        body.push_str(&format!("N{i} --> N{}\n", (i + 1) % 10));
+    }
+    let (p, _) = class_scene(&body, 14.0);
+    let nodes = common::rects_with_role(&p.scenes()[0], &["class"]);
+    assert_eq!(distinct_rows(&nodes), 10);
+    let mut big: String = (0..100).map(|i| format!("class N{i}\n")).collect();
+    for i in 0..100 {
+        big.push_str(&format!("N{i} --> N{}\n", (i + 1) % 100));
+    }
+    let (p, _) = class_scene(&big, 14.0);
+    assert_eq!(
+        distinct_rows(&common::rects_with_role(&p.scenes()[0], &["class"])),
+        100
+    );
+}
+#[test]
+fn ranking_does_not_reverse_semantic_edges() {
+    let body = "class A\nclass B\nclass C\nclass Alone\nA \"1\" *-- \"many\" B : owns\nB --> C : next\nC --> A : back\nC --|> A\nA --> A : self\nB --> C : again\nC ..> B : opposite";
+    let source = format!("@startuml\n{body}\n@enduml");
+    assert_eq!(
+        render_svg(&source, &Options::default()).unwrap()[0].bytes,
+        render_svg(&source, &Options::default()).unwrap()[0].bytes
+    );
+    let (p, ends) = class_scene(body, 14.0);
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    assert_eq!(distinct_rows(&nodes[..3]), 3, "cycle spread across ranks");
+    let routes = common::polylines(scene);
+    for (route, (from, to)) in routes.iter().zip(&ends) {
+        common::assert_route(&nodes, route, *from, *to);
+    }
+    // Heads sit at semantic targets: B->C twice, C->A, C-|>A, A->A, C..>B.
+    let mut tips: Vec<_> = common::arrow_tips(scene)
+        .into_iter()
+        .map(|t| (0..4).find(|i| common::on_boundary(&nodes[*i], t)).unwrap())
+        .collect();
+    tips.sort();
+    assert_eq!(tips, vec![0, 0, 0, 1, 2, 2]);
+    // The composition diamond stays at owner A, cardinality "1" near A and "many" near B.
+    let diamond = scene
+        .primitives()
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Polygon { points, .. } if points.len() == 4 => Some(points[0]),
+            _ => None,
+        })
+        .unwrap();
+    assert!(common::on_boundary(&nodes[0], diamond));
+    let near = |label: &str, node: &Bounds| {
+        let b = common::text_bounds(scene, label)[0];
+        let dy = (b.y - (node.y + node.height))
+            .abs()
+            .min((b.y + b.height - node.y).abs());
+        dy < 60.0
+    };
+    assert!(near("1", &nodes[0]) && near("many", &nodes[1]));
+    common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+}
+#[test]
+fn feedback_edges_exercise_upward_adjacent_and_skip_routes() {
+    let cases = [
+        // Two-node cycle: B -> A is an upward adjacent route; parallel feedback edges.
+        "class A\nclass B\nA \"1\\nx\" --> \"2\" B : down\\nlabel\nB \"3\" --> \"4\\ny\" A : up one\nB --> A : up two",
+        // Three-node cycle: C -> A skips B upward.
+        "class A\nclass B\nclass C\nA --> B : ab\nB --> C : bc\nC \"c\" *-- \"a\" A : skip up\nC --> A : parallel",
+    ];
+    for (case, body) in cases.iter().enumerate() {
+        for font in [4.0, 14.0, 48.0, 256.0] {
+            let (p, ends) = class_scene(body, font);
+            let scene = &p.scenes()[0];
+            let nodes = common::rects_with_role(scene, &["class"]);
+            let routes: Vec<_> = common::polylines(scene)
+                .into_iter()
+                .take(ends.len())
+                .collect();
+            let mut upward = 0;
+            for (route, (from, to)) in routes.iter().zip(&ends) {
+                common::assert_route(&nodes, route, *from, *to);
+                let rows = (nodes[*from].y - nodes[*to].y).abs() > 1.0;
+                if nodes[*from].y > nodes[*to].y && rows {
+                    upward += 1;
+                }
+            }
+            assert!(upward >= 2, "case {case} font {font}: no upward routes");
+            for (i, a) in routes.iter().enumerate() {
+                for b in &routes[i + 1..] {
+                    assert_ne!(a, b);
+                }
+            }
+            if case == 1 {
+                let skipped = ends.iter().any(|(f, t)| {
+                    nodes[*f].y > nodes[*t].y && {
+                        let (lo, hi) = (nodes[*t].y, nodes[*f].y);
+                        nodes.iter().any(|n| n.y > lo + 1.0 && n.y < hi - 1.0)
+                    }
+                });
+                assert!(skipped, "font {font}: no upward skip route");
+            }
+            common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+        }
+    }
+}

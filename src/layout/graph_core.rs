@@ -4,7 +4,6 @@
 //! adapters own glyphs, line styles, decorations and text emission.
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, Limits, Point};
-use std::collections::VecDeque;
 pub(crate) struct GraphEdgeSpec {
     pub from: usize,
     pub to: usize,
@@ -23,51 +22,6 @@ pub(crate) struct EdgeGeometry {
 pub(crate) struct GraphGeometry {
     pub nodes: Vec<Bounds>,
     pub edges: Vec<EdgeGeometry>,
-}
-/// Iterative Kosaraju decomposition keeps deep user graphs off the native call stack.
-fn components(adj: &[Vec<usize>], rev: &[Vec<usize>]) -> (Vec<usize>, usize) {
-    let n = adj.len();
-    let mut seen = vec![false; n];
-    let mut order = Vec::with_capacity(n);
-    for root in 0..n {
-        if seen[root] {
-            continue;
-        }
-        seen[root] = true;
-        let mut stack = vec![(root, 0)];
-        while let Some((v, index)) = stack.last_mut() {
-            if *index < adj[*v].len() {
-                let next = adj[*v][*index];
-                *index += 1;
-                if !seen[next] {
-                    seen[next] = true;
-                    stack.push((next, 0));
-                }
-            } else {
-                let (v, _) = stack.pop().expect("nonempty");
-                order.push(v);
-            }
-        }
-    }
-    let mut component = vec![usize::MAX; n];
-    let mut count = 0;
-    for &root in order.iter().rev() {
-        if component[root] != usize::MAX {
-            continue;
-        }
-        component[root] = count;
-        let mut stack = vec![root];
-        while let Some(v) = stack.pop() {
-            for &next in &rev[v] {
-                if component[next] == usize::MAX {
-                    component[next] = count;
-                    stack.push(next);
-                }
-            }
-        }
-        count += 1;
-    }
-    (component, count)
 }
 fn valid_size(size: (f64, f64)) -> bool {
     size.0.is_finite() && size.1.is_finite() && size.0 >= 0.0 && size.1 >= 0.0
@@ -98,58 +52,6 @@ fn check_inputs(sizes: &[(f64, f64)], edges: &[GraphEdgeSpec]) -> Result<(), Dia
         }
     }
     Ok(())
-}
-/// Rows from the strongly connected component condensation, ordered by bounded barycenter sweeps.
-fn rows(n: usize, edges: &[GraphEdgeSpec]) -> Vec<Vec<usize>> {
-    let mut adj = vec![Vec::new(); n];
-    let mut rev = adj.clone();
-    for e in edges {
-        adj[e.from].push(e.to);
-        rev[e.to].push(e.from);
-    }
-    let (comp, count) = components(&adj, &rev);
-    let mut dag = vec![Vec::new(); count];
-    let mut indegree = vec![0usize; count];
-    for e in edges {
-        let a = comp[e.from];
-        let b = comp[e.to];
-        if a != b {
-            dag[a].push(b);
-            indegree[b] += 1;
-        }
-    }
-    let mut queue: VecDeque<_> = (0..count).filter(|i| indegree[*i] == 0).collect();
-    let mut rank = vec![0usize; count];
-    while let Some(v) = queue.pop_front() {
-        for &next in &dag[v] {
-            rank[next] = rank[next].max(rank[v] + 1);
-            indegree[next] -= 1;
-            if indegree[next] == 0 {
-                queue.push_back(next);
-            }
-        }
-    }
-    let mut rows = vec![Vec::new(); rank.iter().copied().max().unwrap_or(0) + 1];
-    for id in 0..n {
-        rows[rank[comp[id]]].push(id);
-    }
-    let mut position = vec![0usize; n];
-    for _ in 0..4 {
-        for row in &mut rows {
-            for (i, id) in row.iter().enumerate() {
-                position[*id] = i;
-            }
-            row.sort_by_key(|id| {
-                let sum = rev[*id].iter().map(|v| position[*v]).sum::<usize>();
-                if rev[*id].is_empty() {
-                    position[*id] * 1024
-                } else {
-                    sum * 1024 / rev[*id].len()
-                }
-            });
-        }
-    }
-    rows
 }
 /// Vertical spacing between unlabeled tracks in one gap.
 const TRACK: f64 = 12.0;
@@ -205,7 +107,7 @@ pub(crate) fn layout_geometry(
 ) -> Result<GraphGeometry, Diagnostic> {
     check_inputs(sizes, edges)?;
     let n = sizes.len();
-    let rows = rows(n, edges);
+    let rows = super::graph_rank::rank_rows(n, edges);
     let mut row_of = vec![0usize; n];
     let mut position = vec![0.0f64; n];
     for (r, row) in rows.iter().enumerate() {
@@ -731,5 +633,15 @@ mod tests {
         };
         let err = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &tiny).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+    }
+    #[test]
+    fn huge_cycles_render_or_report_resource_limit() {
+        let n = 40_000;
+        let sizes = vec![(50.0, 20.0); n];
+        let specs: Vec<_> = (0..n).map(|i| edge(i, (i + 1) % n)).collect();
+        match layout_geometry(&sizes, &specs, pt(0.0, 0.0), &Limits::default()) {
+            Ok(g) => assert!(g.nodes.iter().all(|b| b.y.is_finite())),
+            Err(e) => assert_eq!(e.code, DiagnosticCode::ResourceLimit),
+        }
     }
 }

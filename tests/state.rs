@@ -397,3 +397,31 @@ fn interface_conflict_reports_first_conflicting_statement() {
     assert_eq!(err.code, DiagnosticCode::AmbiguousFamily);
     assert_eq!(err.span.unwrap().line, 3);
 }
+#[test]
+fn state_cycles_spread_with_upward_routes_and_clear_labels() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        let mut options = Options::default();
+        options.presentation.font_size = font;
+        let p = parse_with(
+            "[*] --> A\nA --> B : go\nB --> C : on\nC --> A : back\\nhome\nC --> A : again\nB --> A : retry\nC --> [*]",
+            options,
+        )
+        .unwrap();
+        let ends: Vec<_> = states(&p)
+            .transitions
+            .iter()
+            .map(|t| (t.from, t.to))
+            .collect();
+        let laid = p.layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let nodes = envelopes(scene);
+        let routes = common::polylines(scene);
+        let mut upward = 0;
+        for (route, (from, to)) in routes.iter().zip(&ends) {
+            common::assert_route(&nodes, route, *from, *to);
+            upward += usize::from(nodes[*from].y > nodes[*to].y + 1.0);
+        }
+        assert!(upward >= 3, "font {font}");
+        common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+    }
+}

@@ -107,3 +107,57 @@ pub fn loop_area(points: &[Point]) -> f64 {
     let y1 = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
     (x1 - x0) * (y1 - y0)
 }
+/// Text outside every node envelope: edge labels and endpoint labels.
+pub fn edge_texts(scene: &Scene, nodes: &[Bounds]) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter(|p| matches!(p, Primitive::Text { .. }))
+        .map(Primitive::bounds)
+        .filter(|t| {
+            !nodes.iter().any(|n| {
+                t.x >= n.x
+                    && t.x + t.width <= n.x + n.width
+                    && t.y >= n.y
+                    && t.y + t.height <= n.y + n.height
+            })
+        })
+        .collect()
+}
+/// All edge labels are pairwise disjoint, clear nodes by 4 units, and cover no decoration.
+pub fn assert_labels_disjoint_and_clear(scene: &Scene, nodes: &[Bounds], title: Option<&str>) {
+    let title_bounds: Vec<_> = title.map(|t| text_bounds(scene, t)).unwrap_or_default();
+    let labels: Vec<_> = edge_texts(scene, nodes)
+        .into_iter()
+        .filter(|b| !title_bounds.contains(b))
+        .collect();
+    let decorations: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter(|p| matches!(p, Primitive::Polygon { .. }))
+        .map(Primitive::bounds)
+        .collect();
+    for (i, l) in labels.iter().enumerate() {
+        assert_label_clear(nodes, l, 4.0);
+        for d in &decorations {
+            assert!(
+                rect_gap_at_least(l, d, 0.0),
+                "label {l:?} covers decoration {d:?}"
+            );
+        }
+        for o in &labels[i + 1..] {
+            assert!(rect_gap_at_least(l, o, 0.0), "labels overlap {l:?} {o:?}");
+        }
+    }
+}
+/// Arrowhead tips (first point of three-point polygons).
+pub fn arrow_tips(scene: &Scene) -> Vec<Point> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polygon { points, .. } if points.len() == 3 => Some(points[0]),
+            _ => None,
+        })
+        .collect()
+}
