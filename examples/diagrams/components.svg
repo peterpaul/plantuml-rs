@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375.27" height="508.41" viewBox="0 0 375.27 508.41" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
+<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order processing components</text>
+<polyline fill="none" points="198.48,119.28 198.48,143.28 101.37,143.28 101.37,262.20 "/>
+<polygon fill="#334155" points="101.37,262.20 96.87,253.20 105.87,253.20 "/>
+<text x="107.37" y="159.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit</text>
+<polyline fill="none" points="133.74,301.84 133.74,325.84 210.13,325.84 210.13,444.77 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="210.13,444.77 205.63,435.77 214.63,435.77 "/>
+<text x="139.74" y="342.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">persist</text>
+<polyline fill="none" points="221.79,119.28 221.79,170.92 133.74,170.92 133.74,262.20 "/>
+<polygon fill="#334155" points="133.74,262.20 129.24,253.20 138.24,253.20 "/>
+<text x="139.74" y="187.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
+<polyline fill="none" points="166.11,282.02 182.11,282.02 182.11,353.48 101.37,353.48 101.37,301.84 "/>
+<polygon fill="#334155" points="101.37,301.84 105.87,310.84 96.87,310.84 "/>
+<text x="107.37" y="370.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">poll</text>
+<polyline fill="none" points="295.69,301.84 295.69,381.12 232.63,381.12 232.63,444.77 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="232.63,444.77 228.13,435.77 237.13,435.77 "/>
+<text x="238.63" y="397.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reads</text>
+<polyline fill="none" points="245.11,119.28 245.11,198.56 295.69,198.56 295.69,262.20 "/>
+<polyline fill="none" points="175.16,119.28 175.16,210.56 42.00,210.56 42.00,408.77 187.63,408.77 187.63,444.77 " stroke-dasharray="6 4"/>
+<text x="48.00" y="227.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">health</text>
+<rect x="151.84" y="79.64" width="116.59" height="39.64" fill="#eff6ff" data-role="component"/>
+<text x="165.84" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Public API</text>
+<rect x="246.43" y="89.64" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
+<rect x="242.43" y="92.64" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="242.43" y="99.14" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="69.00" y="262.20" width="97.11" height="39.64" fill="#eff6ff" data-role="component"/>
+<text x="83.00" y="284.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Worker</text>
+<rect x="144.11" y="272.20" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
+<rect x="140.11" y="275.20" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="140.11" y="281.70" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="165.13" y="444.77" width="90.00" height="39.64" fill="#eff6ff" data-role="component"/>
+<text x="179.13" y="467.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<rect x="233.13" y="454.77" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
+<rect x="229.13" y="457.77" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="229.13" y="464.27" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="240.11" y="262.20" width="111.16" height="39.64" fill="#eff6ff" data-role="component"/>
+<text x="254.11" y="284.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Audit Log</text>
+<rect x="329.27" y="272.20" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
+<rect x="325.27" y="275.20" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="325.27" y="281.70" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+</g>
+</svg>

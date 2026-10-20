@@ -1,0 +1,25 @@
+@startuml
+title Class routing stress
+class Gateway {
++route(request)
++retry()
+}
+class Service
+class Repository {
++find(id)
++save(entity)
++delete(id)
+}
+class Cache
+class Audit
+Gateway --> Service : dispatch
+Service --> Repository : load
+Gateway --> Repository : bypass
+Gateway --> Cache : warm
+Cache ..> Repository : fill
+Repository "1" *-- "many" Audit : records
+Cache --> Audit : log
+Service --> Service : self check
+Service --> Cache : first
+Service --> Cache : second
+@enduml
