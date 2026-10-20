@@ -235,3 +235,105 @@ fn cardinalities_reserve_measured_vertical_space() {
         }
     }
 }
+fn class_rects(scene: &Scene) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "class" => Some(*bounds),
+            _ => None,
+        })
+        .collect()
+}
+fn on_boundary(b: &Bounds, p: Point) -> bool {
+    let e = 0.01;
+    let inside_x = p.x >= b.x - e && p.x <= b.x + b.width + e;
+    let inside_y = p.y >= b.y - e && p.y <= b.y + b.height + e;
+    (inside_x && ((p.y - b.y).abs() < e || (p.y - b.y - b.height).abs() < e))
+        || (inside_y && ((p.x - b.x).abs() < e || (p.x - b.x - b.width).abs() < e))
+}
+fn touched(rects: &[Bounds], p: Point) -> Vec<usize> {
+    (0..rects.len())
+        .filter(|i| on_boundary(&rects[*i], p))
+        .collect()
+}
+#[test]
+fn class_geometry_extraction_preserves_semantics() {
+    let body = "class A\nclass B\nclass C\nclass Alone\nA --> B: assoc\nA ..> C: dep\nB <|-- C: inherit\nA <|.. C: realize\nA \"1\" -- \"2\" C: plain\nA \"one\" *-- \"many\" B: owns\nA o-- C: holds\nC --> A: back";
+    let p = parse(body).unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert_eq!(c.nodes.len(), 4);
+    let expected = [
+        (0, 1, RelationKind::Association),
+        (0, 2, RelationKind::Dependency),
+        (2, 1, RelationKind::Inheritance),
+        (2, 0, RelationKind::Realization),
+        (0, 2, RelationKind::Undirected),
+        (0, 1, RelationKind::Composition),
+        (0, 2, RelationKind::Aggregation),
+        (2, 0, RelationKind::Association),
+    ];
+    for (r, (from, to, kind)) in c.relations.iter().zip(expected) {
+        assert_eq!((r.from, r.to, r.kind), (from, to, kind));
+    }
+    assert_eq!(
+        (
+            c.relations[4].from_cardinality.as_deref(),
+            c.relations[4].to_cardinality.as_deref()
+        ),
+        (Some("1"), Some("2"))
+    );
+    let laid = p.layout(&BundledFont).unwrap();
+    let scene = &laid.scenes()[0];
+    let rects = class_rects(scene);
+    assert_eq!(rects.len(), 4);
+    let palette = Presentation::default();
+    let mut filled_heads = Vec::new();
+    let mut hollow_heads = Vec::new();
+    let mut diamonds = Vec::new();
+    let mut dashed = 0;
+    for primitive in scene.primitives() {
+        match primitive {
+            Primitive::Polygon { points, fill } if points.len() == 3 => {
+                let nodes = touched(&rects, points[0]);
+                assert_eq!(nodes.len(), 1, "arrow tip must touch one node");
+                if *fill == palette.line_color {
+                    filled_heads.push(nodes[0]);
+                } else {
+                    hollow_heads.push(nodes[0]);
+                }
+            }
+            Primitive::Polygon { points, fill } if points.len() == 4 => {
+                diamonds.push((touched(&rects, points[0]), *fill == palette.line_color));
+            }
+            Primitive::Polyline { dashed: true, .. } => dashed += 1,
+            _ => {}
+        }
+    }
+    filled_heads.sort();
+    hollow_heads.sort();
+    assert_eq!(filled_heads, vec![0, 1, 2]);
+    assert_eq!(hollow_heads, vec![0, 1]);
+    diamonds.sort_by_key(|d| !d.1);
+    assert_eq!(diamonds, vec![(vec![0], true), (vec![0], false)]);
+    assert_eq!(dashed, 2);
+    for text in [
+        "assoc", "dep", "inherit", "realize", "plain", "owns", "holds", "back", "one", "many", "1",
+        "2", "Alone",
+    ] {
+        assert!(
+            scene
+                .primitives()
+                .iter()
+                .any(|p| matches!(p, Primitive::Text { text: t, .. } if t == text)),
+            "{text}"
+        );
+    }
+    let source = format!("@startuml\n{body}\n@enduml");
+    assert_eq!(
+        render_svg(&source, &Options::default()).unwrap()[0].bytes,
+        render_svg(&source, &Options::default()).unwrap()[0].bytes
+    );
+}
