@@ -2,7 +2,7 @@
 
 An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. The renderer uses no JVM, Graphviz process, browser, or network renderer. Optional development benchmarks can invoke the official Java implementation.
 
-**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map and activity subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
+**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map, activity, flat state and flat component subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
 
 ## CLI
 
@@ -11,6 +11,8 @@ cargo run --release --features cli -- examples/diagrams/mindmap.puml -o mindmap.
 cargo run --release --features cli -- examples/diagrams/activity.puml -o activity.svg
 cargo run --release --features cli -- examples/diagrams/sequence.puml -o sequence.svg
 cargo run --release --features cli -- examples/diagrams/classes.puml -o classes.svg
+cargo run --release --features cli -- examples/diagrams/state.puml -o state.svg
+cargo run --release --features cli -- examples/diagrams/components.puml -o components.svg
 printf '@startuml\nAlice -> Bob: hello\n@enduml\n' | cargo run --release --features cli
 cargo run --release --features cli -- input.puml --output-dir diagrams
 cargo run --release --features cli -- input.puml --include-root ./includes --diagnostics json
@@ -55,7 +57,7 @@ Transitions consume their previous state. Invalid stage ordering does not compil
 
 The application defines ports, domain types carry diagram meaning, and outer adapters implement I/O and SVG. Only the optional CLI accesses files and process streams. No dependency injection framework or async runtime is required.
 
-See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities.
+See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities. [Graph families](docs/graph-families.md) covers node-avoiding class routing, flat states, components, reference checks and measurements.
 
 ## Verify and measure
 
@@ -69,7 +71,7 @@ cargo build --release --features cli
 python3 tools/bench_cli.py target/release/plantuml-rs
 ```
 
-[Benchmark results and limitations](docs/benchmarks.md) include raw samples, cold process timing, stage timing, and a measured scaling fix. An [official Java comparison](docs/java-benchmark-comparison.md) covers the same sequence and cyclic-class fixtures.
+[Benchmark results and limitations](docs/benchmarks.md) include raw samples, cold process timing, stage timing, and a measured scaling fix. An [official Java comparison](docs/java-benchmark-comparison.md) covers the same sequence and cyclic-class fixtures; [graph-family results](docs/graph-families.md#performance) refresh it at a later revision and add state/component cases.
 
 [Design](docs/superpowers/specs/2026-10-20-native-plantuml-design.md) and [first milestone plan](docs/superpowers/plans/2026-10-20-native-plantuml-foundation.md) explain the target architecture and remaining scope. [Dependency notes](docs/dependencies.md) cover CLI selection and font licensing.
 

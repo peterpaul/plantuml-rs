@@ -68,3 +68,5 @@ python3 tools/bench_java_compare.py --jar /path/to/plantuml-gplv2-1.2026.8.jar
 The harness compiles `tools/java/PlantUmlBench.java` in a temporary directory, runs all paired cases, reruns the existing native warm benchmark, validates outputs, and writes `docs/benchmark-data/java-comparison.jsonl`. The native warm rerun uses Cargo offline mode; cache dependencies first. `--samples` adjusts Java warm and paired cold sample counts; the existing Rust warm harness remains fixed at 30 samples. `--java-warmups` defaults to 50. This recorded run uses 30 samples everywhere.
 
 [Raw comparison data](benchmark-data/java-comparison.jsonl) includes the full version output, JVM flags, hashes and sample arrays. [Earlier native measurements](benchmarks.md) are retained separately.
+
+A later run at the graph-families implementation revision, with additional state and component cases, is recorded separately in [graph families](graph-families.md#java-comparison-at-the-implementation-revision). The results above remain tied to their recorded revision.

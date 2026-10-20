@@ -1,0 +1,135 @@
+# Graph layout hardening, flat states and components
+
+This records the slice specified in [the graph-families design](superpowers/specs/2026-10-20-graph-families-design.md) and its [plan](superpowers/plans/2026-10-20-graph-families.md). These are bounded native subsets. They are not complete PlantUML state or component support, and no pixel or coordinate parity with Java PlantUML is claimed.
+
+Implementation revision for all measurements: `22f61f5` (source). Evidence commits after it change documentation and data only.
+
+## Shared graph geometry
+
+`src/layout/graph_core.rs` holds family-independent geometry. Inputs are measured rectangular node envelopes, directed endpoint indexes and optional measured label sizes. The core knows no class, state or component semantics. Family adapters (`layout/graph.rs`, `layout/state.rs`, `layout/component.rs`) own node sizing, glyphs, line styles, endpoint decorations and text emission. Invalid endpoint indexes return `UnknownIdentifier`; non-finite or negative sizes return `InvalidMetrics`.
+
+Ranking is unchanged: the iterative strongly connected component decomposition places each component in one row, and four bounded barycenter sweeps order rows with source-order tie breaks. Cyclic groups therefore still form one wide row.
+
+Routing reserves all space before node placement:
+
+- Each route segment gets its own track in a row gap. Labeled tracks get a band of measured label height plus clearance.
+- Gap margins hold measured endpoint labels (cardinalities) and a 24-unit terminal corridor, which fits 14-unit diamonds and 9-unit arrowheads.
+- Each node with self loops reserves a column to its right for nested loops and their endpoint labels.
+- Ports are spread along the top or bottom side, ordered by the direction of the first segment. Nodes narrower than 36 units, such as pseudostates, attach at the side midpoint.
+
+Routes are orthogonal. Adjacent-row and same-row edges use one track. Rank-skipping edges run straight down when the target column is clear of intermediate rows. Otherwise they use a dedicated exterior lane on the nearer side and approach the target through its own gap. Self loops leave the right side and return through the bottom gap. Main labels sit below their first track; endpoint labels sit in gap margins. Every label rectangle is at least 4 units from every node envelope. Layouts beyond `Limits::dimension` return `ResourceLimit`.
+
+Geometry is checked directly, not by painting nodes over routes. Tests cover distinct node envelopes, terminal points on the correct boundaries, orthogonal segments, no segment entering a node interior, no nonterminal segment touching a node, loop area, distinct parallel/opposite routes, label clearance, and a pseudo-random 40-node/90-edge internal stress graph. Edge-edge crossings, route length and label-label overlap of endpoint labels are not optimized.
+
+Class syntax and semantics are unchanged; class SVG coordinates changed. Task 1 kept output byte-identical for all examples before task 2 changed routing.
+
+## Flat state diagrams
+
+| Statement | Meaning |
+| --- | --- |
+| `state Id` | Simple state |
+| `state "Display name" as Id` | Named state |
+| `Id : description` | One plain description line (blank allowed) |
+| `Id --> Id : label`, `Id -> Id` | Directed transition, optional label |
+| `[*] --> Id` | Transition from the block's initial pseudostate |
+| `Id --> [*]` | Transition to the block's final pseudostate |
+
+Compact arrows work. `->` and `-->` both mean a solid transition; upstream length hints are ignored. Labels such as `event [guard] / action` stay plain text. References create implicit states; one later declaration may replace the display label without changing the node index or charging again. A second declaration is `DuplicateAlias`. Cycles, self and repeated transitions, disconnected states and missing initial/final pseudostates are valid; no activity reachability rules apply. At most one initial and one final node exist per block.
+
+Composite braces, regions, history `[H]`/`[H*]`, stereotypes (choice, fork, join, entry, exit), colors, notes, other arrow forms and `[*] --> [*]` return `UnsupportedFeature`. Validation rejects out-of-range indexes, transitions into an initial or out of a final node, and duplicate pseudostates.
+
+States draw as rounded rectangles, with a separator only when descriptions exist. The initial node is a filled circle; the final node is an outer ring with a filled center. Element budget: nodes + description lines + transitions, charged before each insertion.
+
+[Source](../examples/diagrams/state.puml) · [SVG](../examples/diagrams/state.svg)
+
+## Component diagrams
+
+| Statement | Meaning |
+| --- | --- |
+| `component Id`, `component "Name" as Id` | Declared component |
+| `[Name]`, `component [Name]` | Unaliased component; key is the decoded name |
+| `[Name] as Id`, `component [Name] as Id` | Aliased component; key is `Id` |
+| `A --> B`, `A <-- B` | Solid directed link |
+| `A ..> B`, `A <.. B` | Dashed directed dependency |
+| `A -- B`, `A .. B` | Solid or dashed undirected link |
+
+Links take an optional `: label`. Endpoints are bare keys or bracket expressions. Bracket endpoints create implicit components; bare unknown keys are `UnknownIdentifier`. Keys may be declared after the links that use them. One explicit declaration may upgrade an implicit bracket component; a bare bracket declaration counts as explicit. Reversed arrows are normalized so the arrowhead is at `to`. Quote and bracket scopes are tokenized: arrows and colons inside them stay text. Bracket names decode `\n` once while parsing; quoted names use string escapes. Empty, unterminated or nested bracket names are diagnosed.
+
+Interfaces, lollipops, ports, packages, nodes, nesting, stereotypes, colors, notes, `->` and direction arrows return `UnsupportedFeature`. Components draw as rectangles with the standard component symbol in a reserved header corner. Element budget: nodes + links.
+
+[Source](../examples/diagrams/components.puml) · [SVG](../examples/diagrams/components.svg) · [Class routing source](../examples/diagrams/class-routing.puml) · [SVG](../examples/diagrams/class-routing.svg)
+
+## Family selection
+
+Family selection uses the first structural marker of each family across all statements, outside literal class bodies, multiline notes and actions. Markers: `class`, `interface`, `participant`/`actor`, activity statements, `state` declarations or `[*]`/`[H]`/`[H*]` endpoints, and `component` declarations or other bracket endpoints and declarations. Text after a label colon, in quotes or inside brackets is not rescanned. Two families give `AmbiguousFamily` at the first statement of the second family. `interface` counts as a class marker except in a component block, where it is `UnsupportedFeature`. Message-only `A -> B` remains a sequence.
+
+## API impact
+
+`Diagram` gained `State(StateDiagram)` and `Component(ComponentDiagram)`. External exhaustive matches over `Diagram` must add these arms. New public types: `StateDiagram`, `StateNode`, `StateNodeKind`, `StateDescription`, `StateTransition`, `ComponentDiagram`, `ComponentNode`, `ComponentLink` and `ComponentLinkKind`. New scene roles: `state`, `component` and `component-icon`. Typestate transitions and adapter signatures are unchanged. No runtime dependency was added.
+
+## Verification
+
+Commands, run with `RUSTC_WRAPPER=` on this host:
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check` | pass |
+| `cargo test --offline --all-features` | 118 pass: 109 integration, 5 unit, 4 doctests |
+| `cargo test --offline --no-default-features` | 111 pass (CLI tests need the `cli` feature) |
+| `CARGO_TARGET_DIR=target/consumer cargo check --offline --manifest-path tests/consumer/Cargo.toml` | pass; the consumer also renders both new families |
+| `cargo clippy --offline --all-targets --all-features -- -D warnings` | pass |
+| `cargo build --offline --release --features cli` | pass |
+| `git diff --check` | pass |
+| `python3 tools/test_bench_java_compare.py` | 4 pass |
+
+Failing-first evidence: class route tests failed against extracted routing (rank skip entering a node, uneven rows entering a node, overlapping parallel labels). State and component suites failed to compile before their models existed; component geometry tests then failed against a stub renderer. Integration, 1,000-node stress and cumulative-limit tests passed when first added because the earlier slices already covered that behavior. Internal geometry unit tests were written with the core extraction, so their failing-first state is a missing-module compile failure only.
+
+Native resvg 0.45.1 rasterizations (temporary development project, bundled font) of the class, class-routing, state and component examples were inspected. Findings: routes and labels avoid nodes; cyclic class groups collapse into one wide row; dense rank-skipping produces long lane detours and edge-edge crossings. No visual regression needing a fix was found.
+
+## Official Java reference checks
+
+PlantUML 1.2026.8 GPLv2 JAR, SHA-256 `b9cb75509d9048c9832e48b678cef7b4fec3367151c42043f21d1769128886ff`, OpenJDK 27, Graphviz 16.1.0. The language target remains 1.2026.9, which was not executed.
+
+`tools/java_reference_check.py` feeds identical bytes from [twelve fixtures](../tests/reference/graph-families/) (six per family: aliases, labels and escaping, self/parallel edges, reverse links or implicit states, disconnected/cyclic topology, pseudostates or bracket endpoints) to both engines. All twelve are accepted by Java and native, both produce well-formed SVG, and all selected labels are present. [Records](benchmark-data/graph-families-reference-checks.jsonl).
+
+One deviation was found and the fixture adjusted: Java renders the link label `enqueue "job"` as text runs `enqueue` and `job`, so it interprets quotes in labels. The native renderer keeps the quotes literally. Rich label markup is a known gap.
+
+This is acceptance and label presence only. It does not prove semantic or visual equivalence.
+
+## Performance
+
+Native warm library stage timings use five warmups and 30 samples ([raw](benchmark-data/graph-families-native.jsonl); the environment record notes that only an untracked evidence file was dirty). Medians on Intel i7-10750H, Rust 1.98.1, release with thin LTO, shared machine without pinning:
+
+| Fixture | Source bytes | SVG bytes | Parse | Layout | Full render | Full p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| state-100 | 2922 | 56920 | 0.124 ms | 0.204 ms | 0.991 ms | 1.021 ms |
+| state-1000 | 33609 | 586189 | 1.674 ms | 2.027 ms | 10.851 ms | 11.331 ms |
+| component-100 | 3322 | 86375 | 0.148 ms | 0.221 ms | 1.344 ms | 1.357 ms |
+| component-1000 | 37609 | 883683 | 1.668 ms | 2.226 ms | 14.317 ms | 14.941 ms |
+
+Fixtures are committed in `benches/fixtures/graph-families/`: a chain plus a back edge from every tenth node to five nodes earlier, with short ASCII labels.
+
+A fresh pre-change baseline at `f2c3765` ([raw](benchmark-data/graph-families-baseline.jsonl)) was compared with unchanged fixtures. The first post-change run showed sequence parse medians 22-27% slower, because family selection scanned every statement for arrows. `22f61f5` skips that scan for statements without `[`. In the final run no unchanged fixture stage is more than 20% slower than baseline. Example: sequence-100 parse 0.059 ms vs 0.054 ms baseline (+9%), full render 0.801 ms vs 0.770 ms (+4%). Cycle-100 full render went from 1.202 ms to 0.968 ms; its layout is now a different routing algorithm.
+
+### Java comparison at the implementation revision
+
+`tools/bench_java_compare.py` ran twice on source `22f61f5` (recorded HEAD `4064ba4`, evidence-only): the four default cases, then the two committed 100-node cases with `--fixture-dir benches/fixtures/graph-families`. Java uses 50 warmups and 30 warm library samples. Cold CLI uses 30 alternating pairs with identical stdin bytes. Native warm values come from the harness rerun of the native benchmark during each run. The second run's `git_dirty` flag is set only by the first run's untracked output file. Native binary SHA-256 `9badd42fbef6218ef3e7aa1dfe42acc53cf5cb6527fb281af1232fd4343e9aa8`. Raw data: [default cases](benchmark-data/graph-families-java-comparison-default.jsonl), [graph cases](benchmark-data/graph-families-java-comparison-graphs.jsonl).
+
+| Case | Rust warm | Java warm | Rust cold CLI | Java cold CLI | Rust SVG bytes | Java SVG bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sequence-10 | 0.178 ms | 4.491 ms | 1.208 ms | 582.0 ms | 3681 | 5322 |
+| sequence-100 | 0.718 ms | 11.529 ms | 1.954 ms | 694.8 ms | 29645 | 38859 |
+| sequence-1000 | 7.101 ms | 64.815 ms | 8.844 ms | 1141.5 ms | 295406 | 381183 |
+| cycle-100 | 1.036 ms | 54.774 ms | 2.537 ms | 1198.3 ms | 55019 | 195822 |
+| state-100 | 1.105 ms | 55.351 ms | 2.426 ms | 975.2 ms | 56920 | 98559 |
+| component-100 | 1.346 ms | 47.261 ms | 2.913 ms | 960.6 ms | 86375 | 126796 |
+
+Medians shown; p95 and all samples are in the raw files. Outputs of both engines were validated for SVG structure and every expected node and edge label before timing. The engines produce different layouts and feature sets: Java is the full implementation with Graphviz, the native renderer is a subset. These numbers are fixture-specific observations, not a general speedup or parity claim. Earlier comparison files remain historical and are not replaced.
+
+## Remaining gaps
+
+- States: hierarchy, regions, history, choice/fork/join/entry/exit, notes, colors, direction and dashed arrows, concurrent states.
+- Components: interfaces, ports, packages and other containers, deployment shapes, stereotypes, notes, `->` and direction hints, C4/macros.
+- Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length or label-label optimization, no direction syntax. Endpoint labels on one side may overlap each other.
+- Text: plain labels only; Java interprets some markup (for example quotes in link labels).
+- All other gaps in [compatibility](compatibility.md) remain.

@@ -1,6 +1,6 @@
 # Ordered diagram expansion
 
-Implemented the user's requested order: mind maps, shared presentation, deeper sequence/class notation, then activity diagrams. These remain explicit subsets of PlantUML. The project still does not implement every diagram family or full visual parity.
+Implemented the user's requested order: mind maps, shared presentation, deeper sequence/class notation, then activity diagrams. These remain explicit subsets of PlantUML. Later slices are recorded separately; see [graph families](graph-families.md) for node-avoiding class routing, flat states and components. The project still does not implement every diagram family or full visual parity.
 
 ## Mind maps
 
