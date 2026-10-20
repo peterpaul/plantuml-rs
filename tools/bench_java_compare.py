@@ -89,6 +89,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "docs/benchmark-data/java-comparison.jsonl")
     parser.add_argument("--samples", type=int, default=30, help="Java warm and paired cold samples; existing native warm harness uses 30")
     parser.add_argument("--java-warmups", type=int, default=50)
+    parser.add_argument("--java-timeout", type=int, default=900,
+                        help="seconds allowed for the whole warm Java library run")
     parser.add_argument("--fixture-dir", type=Path,
                         help="compare the cases listed in PATH/manifest.json instead of the default cases")
     args = parser.parse_args()
@@ -112,6 +114,7 @@ def main():
         "native_binary_sha256": hashlib.sha256(native.read_bytes()).hexdigest(),
         "fontconfig_sans": command_output(["fc-match", "-f", "%{file}", "SansSerif"]),
         "samples": args.samples, "java_warmups": args.java_warmups,
+        "java_warm_timeout_s": args.java_timeout,
         "git_dirty": command_output(["git", "status", "--porcelain"], cwd=ROOT) != "",
         "fixture_source": str(args.fixture_dir) if args.fixture_dir else "generated default cases",
         "cold_method": "alternating engine order, identical stdin bytes, SVG to discarded stdout; fresh process, filesystem/OS caches not flushed",
@@ -132,7 +135,8 @@ def main():
         print("Measuring warm Java library renders...", file=sys.stderr, flush=True)
         warm = subprocess.run(java + ["-cp", os.pathsep.join([str(directory), str(jar)]),
             "PlantUmlBench", str(args.java_warmups), str(args.samples), str(directory)]
-            + [str(p) for p in paths], capture_output=True, text=True, check=True, timeout=900)
+            + [str(p) for p in paths], capture_output=True, text=True, check=True,
+            timeout=args.java_timeout)
         for line in warm.stdout.splitlines():
             row = json.loads(line)
             validate_svg((directory / f"{row['case']}-java.svg").read_bytes(), row["case"],
