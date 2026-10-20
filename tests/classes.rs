@@ -64,10 +64,9 @@ fn cycles_disconnected_and_long_labels_layout_deterministically() {
     );
 }
 #[test]
-fn packages_cardinalities_and_duplicate_classes_are_rejected() {
+fn packages_and_duplicate_classes_are_rejected() {
     for text in [
         "class A\npackage P {",
-        "class A\nA \"1\" --> \"*\" B",
         "class A\nclass A",
         "class A {\n+member",
     ] {
@@ -122,4 +121,70 @@ fn member_budget_stops_before_later_invalid_class_line() {
     .parse()
     .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}
+#[test]
+fn richer_relations_retain_directions_cardinalities_and_diamonds() {
+    let p=parse("class A {}\nclass B\nA \"1\" *-- \"many\" B: owns\nA o-- B\nA --|> B\nA <.. B\nA -- B\nA --* B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert_eq!(c.nodes.len(), 2);
+    let first = &c.relations[0];
+    assert_eq!(
+        (
+            first.from,
+            first.to,
+            first.from_cardinality.as_deref(),
+            first.to_cardinality.as_deref()
+        ),
+        (0, 1, Some("1"), Some("many"))
+    );
+    assert_eq!(first.kind, RelationKind::Composition);
+    assert_eq!(c.relations[1].kind, RelationKind::Aggregation);
+    assert_eq!(
+        (c.relations[2].from, c.relations[2].to, c.relations[2].kind),
+        (0, 1, RelationKind::Inheritance)
+    );
+    assert_eq!((c.relations[3].from, c.relations[3].to), (1, 0));
+    let svg = render_svg(
+        "@startuml\nclass A\nA \"1\" *-- \"many\" B\n@enduml",
+        &Options::default(),
+    )
+    .unwrap();
+    let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+    assert!(xml.contains(">many</text>"));
+    assert!(
+        roxmltree::Document::parse(xml)
+            .unwrap()
+            .descendants()
+            .any(|n| n.has_tag_name("polygon")
+                && n.attribute("points").unwrap().split_whitespace().count() == 4)
+    );
+}
+#[test]
+fn class_output_is_deterministic_and_self_edge_bounds_are_visible() {
+    let source = "@startuml\nclass A\nclass B\nA --> A: self edge\nA --> B: relation\n@enduml";
+    let a = render_svg(source, &Options::default()).unwrap();
+    let b = render_svg(source, &Options::default()).unwrap();
+    assert_eq!(a[0].bytes, b[0].bytes);
+    let p = parse("class A\nA --> A: self edge")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    assert!(
+        scene
+            .primitives()
+            .iter()
+            .any(|p| matches!(p,Primitive::Polyline{points,..}if points.len()==5))
+    );
+    for p in scene.primitives() {
+        let b = p.bounds();
+        assert!(
+            b.x >= 0.0
+                && b.y >= 0.0
+                && b.x + b.width <= scene.bounds().width
+                && b.y + b.height <= scene.bounds().height
+        );
+    }
 }

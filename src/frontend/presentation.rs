@@ -34,7 +34,7 @@ impl LiteralScope {
         }
         if text.starts_with("note over ")
             && super::syntax::split_label(text).1.is_empty()
-            && !text.contains(':')
+            && super::syntax::split_label(text).0.len() == text.len()
         {
             self.note = true;
         }

@@ -10,9 +10,63 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut aliases = BTreeMap::new();
     let mut events = Vec::new();
     let mut title = None;
+    let mut numbering: Option<(u64, u64)> = None;
+    let mut note: Option<(usize, String, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
+        if let Some((over, label, origin)) = &mut note {
+            if text == "end note" {
+                budget
+                    .charge()
+                    .map_err(|error| line.error(error.code, error.message))?;
+                events.push(SequenceEvent {
+                    kind: Event::Note {
+                        over: *over,
+                        label: std::mem::take(label),
+                    },
+                    span: origin.span.clone(),
+                    context: origin.context.clone(),
+                });
+                note = None;
+            } else {
+                if !label.is_empty() {
+                    label.push('\n');
+                }
+                label.push_str(text);
+            }
+            continue;
+        }
         let parsed = (|| -> Result<(), Diagnostic> {
+            if text == "autonumber" || text.starts_with("autonumber ") {
+                let values: Vec<_> = text.split_whitespace().skip(1).collect();
+                let parse_number = |s: &str| {
+                    s.parse::<u64>().map_err(|_| {
+                        Diagnostic::new(
+                            DiagnosticCode::Syntax,
+                            "autonumber expects unsigned integers",
+                        )
+                    })
+                };
+                let (start, increment) = match values.as_slice() {
+                    [] => (1, 1),
+                    [start] => (parse_number(start)?, 1),
+                    [start, step] => (parse_number(start)?, parse_number(step)?),
+                    _ => {
+                        return Err(Diagnostic::new(
+                            DiagnosticCode::UnsupportedFeature,
+                            "unsupported autonumber format",
+                        ));
+                    }
+                };
+                if increment == 0 {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::Syntax,
+                        "autonumber increment must be positive",
+                    ));
+                }
+                numbering = Some((start, increment));
+                return Ok(());
+            }
             if let Some(label) = text.strip_prefix("title ") {
                 if title.is_some() {
                     return Err(Diagnostic::new(DiagnosticCode::Syntax, "duplicate title"));
@@ -68,8 +122,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 Event::Deactivate(ensure(name)?)
             } else if let Some(rest) = text.strip_prefix("note over ") {
                 let (name, label) = syntax::split_label(rest);
+                let over = ensure(name)?;
+                if name.len() == rest.len() {
+                    note = Some((over, String::new(), line.clone()));
+                    return Ok(());
+                }
                 Event::Note {
-                    over: ensure(name)?,
+                    over,
                     label: label.into(),
                 }
             } else if text == "end" {
@@ -100,7 +159,17 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 } else {
                     (a, b)
                 };
+                let number = numbering.map(|(value, _)| value);
+                if let Some((value, step)) = numbering {
+                    numbering = Some((
+                        value.checked_add(step).ok_or_else(|| {
+                            Diagnostic::new(DiagnosticCode::ResourceLimit, "autonumber overflow")
+                        })?,
+                        step,
+                    ));
+                }
                 Event::Message {
+                    number,
                     from,
                     to,
                     dashed: arrow.len() == 3,
@@ -120,6 +189,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             err.context = line.context;
             return Err(err);
         }
+    }
+    if let Some((_, _, origin)) = note {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed note"));
     }
     if participants.is_empty() {
         return Err(Diagnostic::new(

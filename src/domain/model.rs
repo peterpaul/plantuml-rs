@@ -36,6 +36,7 @@ pub enum SequenceEventKind {
         to: usize,
         dashed: bool,
         label: String,
+        number: Option<u64>,
     },
     Activate(usize),
     Deactivate(usize),
@@ -68,9 +69,14 @@ pub enum RelationKind {
     Dependency,
     Inheritance,
     Realization,
+    Undirected,
+    Aggregation,
+    Composition,
 }
 #[derive(Debug)]
 pub struct ClassRelation {
+    pub from_cardinality: Option<String>,
+    pub to_cardinality: Option<String>,
     pub from: usize,
     pub to: usize,
     pub kind: RelationKind,

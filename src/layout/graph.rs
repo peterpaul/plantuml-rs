@@ -197,15 +197,60 @@ pub(crate) fn layout(
         };
         let dashed = matches!(e.kind, RelationKind::Dependency | RelationKind::Realization);
         scene.line(points.clone(), dashed)?;
-        head(
-            &mut scene,
-            points[points.len() - 2],
-            points[points.len() - 1],
-            matches!(
-                e.kind,
-                RelationKind::Inheritance | RelationKind::Realization
+        match e.kind {
+            RelationKind::Composition | RelationKind::Aggregation => {
+                let tip = points[0];
+                let next = points[1];
+                let dx = next.x - tip.x;
+                let dy = next.y - tip.y;
+                let length = dx.hypot(dy);
+                if length > 0.0 {
+                    let ux = dx / length;
+                    let uy = dy / length;
+                    scene.push(crate::Primitive::Polygon {
+                        points: vec![
+                            tip,
+                            pt(tip.x + ux * 7.0 - uy * 4.0, tip.y + uy * 7.0 + ux * 4.0),
+                            pt(tip.x + ux * 14.0, tip.y + uy * 14.0),
+                            pt(tip.x + ux * 7.0 + uy * 4.0, tip.y + uy * 7.0 - ux * 4.0),
+                        ],
+                        fill: if e.kind == RelationKind::Composition {
+                            m.presentation.line_color.clone()
+                        } else {
+                            m.presentation.background_color.clone()
+                        },
+                    })?;
+                }
+            }
+            RelationKind::Undirected => {}
+            _ => head(
+                &mut scene,
+                points[points.len() - 2],
+                points[points.len() - 1],
+                matches!(
+                    e.kind,
+                    RelationKind::Inheritance | RelationKind::Realization
+                ),
+            )?,
+        }
+        for (card, endpoint, next) in [
+            (e.from_cardinality.as_deref(), points[0], points[1]),
+            (
+                e.to_cardinality.as_deref(),
+                points[points.len() - 1],
+                points[points.len() - 2],
             ),
-        )?;
+        ] {
+            if let Some(card) = card {
+                let (_, height) = text::dimensions(m, card)?;
+                let y = if next.y < endpoint.y {
+                    (endpoint.y - height - 5.0).max(5.0)
+                } else {
+                    endpoint.y + 5.0
+                };
+                text::draw(&mut scene, m, card, endpoint.x + 10.0, y)?;
+            }
+        }
         if !e.label.is_empty() {
             let anchor = points[1];
             text::draw(&mut scene, m, &e.label, anchor.x + 8.0, anchor.y + 5.0)?;

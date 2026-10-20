@@ -93,3 +93,65 @@ fn nonfinite_custom_metrics_are_rejected() {
         DiagnosticCode::InvalidMetrics
     );
 }
+#[test]
+fn actors_use_glyphs_and_nested_activations_have_distinct_lanes() {
+    let p=layout("actor A\nparticipant B\nA -> B: call\nactivate B\nB -> B: nested\nactivate B\nB -> B: deeper\ndeactivate B\ndeactivate B").unwrap();
+    let scene = &p.scenes()[0];
+    assert!(
+        scene
+            .primitives()
+            .iter()
+            .any(|p| matches!(p, Primitive::Ellipse { .. }))
+    );
+    let active: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| {
+            if let Primitive::Rect { bounds, role, .. } = p {
+                (role == "activation").then_some(*bounds)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(active.len(), 2);
+    assert_ne!(active[0].x, active[1].x);
+    let first_message = scene
+        .primitives()
+        .iter()
+        .position(|p| matches!(p,Primitive::Text{text,..}if text=="call"))
+        .unwrap();
+    assert!(
+        scene.primitives()[..first_message]
+            .iter()
+            .any(|p| matches!(p,Primitive::Rect{role,..}if role=="activation"))
+    );
+}
+#[test]
+fn consecutive_self_loops_leave_room_for_next_labels() {
+    let p = layout("A -> A: first\nA -> A: second").unwrap();
+    let scene = &p.scenes()[0];
+    let loops: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| {
+            if let Primitive::Polyline { points, .. } = p {
+                (points.len() == 4).then_some(points)
+            } else {
+                None
+            }
+        })
+        .collect();
+    let next = scene
+        .primitives()
+        .iter()
+        .find_map(|p| {
+            if let Primitive::Text { text, .. } = p {
+                (text == "second").then_some(p.bounds())
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    assert!(loops[0].iter().map(|p| p.y).fold(0.0, f64::max) < next.y);
+}

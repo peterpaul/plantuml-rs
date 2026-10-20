@@ -27,8 +27,14 @@ impl SourceLine {
 pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> {
     let mut blocks = Vec::new();
     let mut current: Option<Block> = None;
+    let mut literal = super::presentation::LiteralScope::default();
     for line in lines {
         let text = line.text.trim();
+        if current.is_some() && !matches!(text, "@enduml" | "@endmindmap") && literal.consume(text)
+        {
+            current.as_mut().expect("active block").lines.push(line);
+            continue;
+        }
         let directive = text.split_whitespace().next().unwrap_or("");
         if matches!(directive, "@startuml" | "@startmindmap") {
             if current.is_some() {
@@ -60,6 +66,7 @@ pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> 
                 return Err(line.error(DiagnosticCode::Syntax, format!("expected {expected}")));
             }
             blocks.push(block);
+            literal = super::presentation::LiteralScope::default();
         } else if text.starts_with('@') {
             return Err(line.error(
                 DiagnosticCode::UnsupportedFeature,

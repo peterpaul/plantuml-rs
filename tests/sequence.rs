@@ -28,6 +28,7 @@ fn aliases_arrows_and_fragments_preserve_meaning() {
                 to,
                 dashed,
                 label,
+                ..
             } = &e.kind
             {
                 Some((*from, *to, *dashed, label.as_str()))
@@ -150,4 +151,40 @@ fn model_budget_is_cumulative_across_blocks() {
         .parse()
         .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}
+#[test]
+fn numbering_and_multiline_notes_preserve_original_content() {
+    let p=parse("autonumber 10 5\nparticipant A\nparticipant B\nA -> B: first\nnote over B\nclass literal\nskinparam defaultFontSize 99\nend note\nB --> A: second").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    let numbers: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| {
+            if let SequenceEventKind::Message { number, label, .. } = &e.kind {
+                Some((*number, label.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(numbers, vec![(Some(10), "first"), (Some(15), "second")]);
+    assert!(s.events.iter().any(|e|matches!(&e.kind,SequenceEventKind::Note{label,..}if label=="class literal\nskinparam defaultFontSize 99")));
+    let svg = render_svg(
+        "@startuml\nautonumber\nA -> B: first\n@enduml",
+        &Options::default(),
+    )
+    .unwrap();
+    assert!(String::from_utf8_lossy(&svg[0].bytes).contains("1. first"));
+}
+#[test]
+fn invalid_numbering_and_unclosed_notes_fail() {
+    for text in [
+        "autonumber 0 0\nA -> B: x",
+        "autonumber 18446744073709551615 1\nA -> B: x\nA -> B: overflow",
+        "note over A\nunclosed",
+    ] {
+        assert!(parse(text).is_err(), "{text}");
+    }
 }

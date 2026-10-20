@@ -34,7 +34,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             }
             for (prefix, interface) in [("class ", false), ("interface ", true)] {
                 if let Some(rest) = text.strip_prefix(prefix) {
-                    let (has_body, rest) = if let Some(rest) = rest.strip_suffix('{') {
+                    let (has_body, rest) = if let Some(rest) = rest.strip_suffix("{}") {
+                        (false, rest.trim())
+                    } else if let Some(rest) = rest.strip_suffix('{') {
                         (true, rest.trim())
                     } else {
                         (false, rest)
@@ -72,47 +74,64 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 }
             }
             let (head, label) = syntax::split_label(text);
-            let (left, arrow, right) = syntax::relation(head, &["<|--", "<|..", "-->", "..>"])
-                .ok_or_else(|| {
-                    Diagnostic::new(
-                        DiagnosticCode::UnsupportedFeature,
-                        format!("unsupported class statement: {text}"),
-                    )
-                })?;
-            let mut ensure = |name: &str| -> Result<usize, Diagnostic> {
-                let t = syntax::tokens(name)?;
-                if t.len() != 1 || (!t[0].quoted && !syntax::identifier(&t[0].value)) {
+            let (left, arrow, right) = syntax::relation(
+                head,
+                &[
+                    "<|--", "<|..", "--|>", "..|>", "-->", "<--", "..>", "<..", "*--", "o--",
+                    "--*", "--o", "--",
+                ],
+            )
+            .ok_or_else(|| {
+                Diagnostic::new(
+                    DiagnosticCode::UnsupportedFeature,
+                    format!("unsupported class statement: {text}"),
+                )
+            })?;
+            let (a_name, a_card) = endpoint(left, false)?;
+            let (b_name, b_card) = endpoint(right, true)?;
+            let mut ensure = |token: syntax::Token| -> Result<usize, Diagnostic> {
+                if !token.quoted && !syntax::identifier(&token.value) {
                     return Err(Diagnostic::new(
                         DiagnosticCode::UnsupportedFeature,
-                        "unsupported class identifier, relationship, or cardinality",
+                        "unsupported class identifier or relationship",
                     ));
                 }
-                let name = &t[0].value;
-                if let Some(id) = aliases.get(name) {
+                if let Some(id) = aliases.get(&token.value) {
                     return Ok(*id);
                 }
-                let id = nodes.len();
-                aliases.insert(name.clone(), id);
                 budget.charge()?;
+                let id = nodes.len();
+                aliases.insert(token.value.clone(), id);
                 nodes.push(ClassNode {
-                    alias: name.clone(),
-                    label: name.clone(),
+                    alias: token.value.clone(),
+                    label: token.value,
                     interface: false,
                     members: Vec::new(),
                 });
                 declared.push(false);
                 Ok(id)
             };
-            let a = ensure(left)?;
-            let b = ensure(right)?;
-            let (from, to, kind) = match arrow {
-                "<|--" => (b, a, RelationKind::Inheritance),
-                "<|.." => (b, a, RelationKind::Realization),
-                "..>" => (a, b, RelationKind::Dependency),
-                _ => (a, b, RelationKind::Association),
+            let a = ensure(a_name)?;
+            let b = ensure(b_name)?;
+            let reverse = matches!(arrow, "<|--" | "<|.." | "<--" | "<.." | "--*" | "--o");
+            let kind = match arrow {
+                "<|--" | "--|>" => RelationKind::Inheritance,
+                "<|.." | "..|>" => RelationKind::Realization,
+                "..>" | "<.." => RelationKind::Dependency,
+                "*--" | "--*" => RelationKind::Composition,
+                "o--" | "--o" => RelationKind::Aggregation,
+                "--" => RelationKind::Undirected,
+                _ => RelationKind::Association,
+            };
+            let (from, to, from_cardinality, to_cardinality) = if reverse {
+                (b, a, b_card, a_card)
+            } else {
+                (a, b, a_card, b_card)
             };
             budget.charge()?;
             relations.push(ClassRelation {
+                from_cardinality,
+                to_cardinality,
                 from,
                 to,
                 kind,
@@ -137,4 +156,25 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         title,
         model: Diagram::Class(ClassDiagram { nodes, relations }),
     })
+}
+
+fn endpoint(
+    input: &str,
+    cardinality_first: bool,
+) -> Result<(syntax::Token, Option<String>), Diagnostic> {
+    let mut tokens = syntax::tokens(input)?;
+    if tokens.len() == 1 {
+        return Ok((tokens.remove(0), None));
+    }
+    if tokens.len() == 2 {
+        let index = if cardinality_first { 0 } else { 1 };
+        if tokens[index].quoted {
+            let card = tokens.remove(index).value;
+            return Ok((tokens.remove(0), Some(card)));
+        }
+    }
+    Err(Diagnostic::new(
+        DiagnosticCode::UnsupportedFeature,
+        "expected class identifier with optional quoted cardinality",
+    ))
 }

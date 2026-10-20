@@ -1,8 +1,12 @@
 use super::{arrow, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Scene, Sequence, SequenceEventKind as Event, TextMeasurer,
+    Bounds, Diagnostic, Limits, Primitive, Scene, Sequence, SequenceEventKind as Event,
+    TextMeasurer,
 };
+fn message_label(label: &str, number: Option<u64>) -> String {
+    number.map_or_else(|| label.to_owned(), |n| format!("{n}. {label}"))
+}
 pub(crate) fn layout(
     s: &Sequence,
     title: Option<&str>,
@@ -15,7 +19,7 @@ pub(crate) fn layout(
     for p in &s.participants {
         let (w, h) = text::dimensions(m, &p.label)?;
         widths.push((w + 24.0).max(70.0));
-        heights.push(h + 20.0);
+        heights.push(h + if p.actor { 65.0 } else { 20.0 });
     }
     for e in &s.events {
         if let Event::Note { over, label } = &e.kind {
@@ -23,19 +27,32 @@ pub(crate) fn layout(
         }
     }
     let mut constraints = vec![Vec::new(); n];
+    let mut max_depth = vec![0usize; n];
+    let mut depth = vec![0usize; n];
     for e in &s.events {
-        if let Event::Message {
-            from, to, label, ..
-        } = &e.kind
-        {
-            let (w, _) = text::dimensions(m, label)?;
-            let left = (*from).min(*to);
-            let right = (*from).max(*to);
-            if left != right {
-                constraints[right].push((left, w + 36.0));
-            } else if right + 1 < n {
-                constraints[right + 1].push((right, w + 65.0));
+        match &e.kind {
+            Event::Activate(id) => {
+                depth[*id] += 1;
+                max_depth[*id] = max_depth[*id].max(depth[*id]);
             }
+            Event::Deactivate(id) => depth[*id] -= 1,
+            Event::Message {
+                from,
+                to,
+                label,
+                number,
+                ..
+            } => {
+                let (w, _) = text::dimensions(m, &message_label(label, *number))?;
+                let left = (*from).min(*to);
+                let right = (*from).max(*to);
+                if left != right {
+                    constraints[right].push((left, w + 36.0));
+                } else if right + 1 < n {
+                    constraints[right + 1].push((right, w + 65.0));
+                }
+            }
+            _ => {}
         }
     }
     let mut x = vec![0.0; n];
@@ -43,7 +60,7 @@ pub(crate) fn layout(
         x[i] = if i == 0 {
             widths[i] / 2.0 + 55.0
         } else {
-            x[i - 1] + widths[i - 1] / 2.0 + widths[i] / 2.0 + 50.0
+            x[i - 1] + widths[i - 1] / 2.0 + widths[i] / 2.0 + 50.0 + max_depth[i - 1] as f64 * 5.0
         };
         for &(left, gap) in &constraints[i] {
             x[i] = x[i].max(x[left] + gap);
@@ -61,10 +78,20 @@ pub(crate) fn layout(
     let mut events = Vec::new();
     for e in &s.events {
         let h = match &e.kind {
-            Event::Message { label, .. }
-            | Event::Note { label, .. }
-            | Event::FragmentStart { label, .. }
-            | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
+            Event::Message {
+                label,
+                number,
+                from,
+                to,
+                ..
+            } => {
+                text::dimensions(m, &message_label(label, *number))?.1
+                    + 28.0
+                    + if from == to { 18.0 } else { 0.0 }
+            }
+            Event::Note { label, .. } | Event::FragmentStart { label, .. } | Event::Else(label) => {
+                text::dimensions(m, label)?.1 + 28.0
+            }
             _ => 24.0,
         };
         events.push((e, y, h));
@@ -78,14 +105,79 @@ pub(crate) fn layout(
             width: widths[i],
             height: header_height,
         };
-        scene.node(b, if p.actor { "actor" } else { "participant" })?;
-        text::draw(&mut scene, m, &p.label, b.x + 12.0, b.y + 10.0)?;
+        if p.actor {
+            scene.push(Primitive::Ellipse {
+                bounds: Bounds {
+                    x: x[i] - 8.0,
+                    y: top + 2.0,
+                    width: 16.0,
+                    height: 16.0,
+                },
+                fill: m.presentation.background_color.clone(),
+            })?;
+            scene.line(vec![pt(x[i], top + 18.0), pt(x[i], top + 36.0)], false)?;
+            scene.line(
+                vec![pt(x[i] - 13.0, top + 24.0), pt(x[i] + 13.0, top + 24.0)],
+                false,
+            )?;
+            scene.line(
+                vec![
+                    pt(x[i] - 12.0, top + 50.0),
+                    pt(x[i], top + 36.0),
+                    pt(x[i] + 12.0, top + 50.0),
+                ],
+                false,
+            )?;
+            text::draw(&mut scene, m, &p.label, b.x + 12.0, top + 55.0)?;
+        } else {
+            scene.node(b, "participant")?;
+            text::draw(&mut scene, m, &p.label, b.x + 12.0, b.y + 10.0)?;
+        }
         scene.line(vec![pt(x[i], lifeline_top), pt(x[i], bottom)], true)?;
     }
+    // Paint all activation intervals before messages so boxes never cover arrowheads.
+    let mut active: Vec<Vec<f64>> = vec![Vec::new(); n];
+    let mut intervals = Vec::new();
+    for (e, y, _) in &events {
+        match &e.kind {
+            Event::Activate(id) => active[*id].push(*y),
+            Event::Deactivate(id) => {
+                let level = active[*id].len() - 1;
+                let start = active[*id].pop().expect("validated activation");
+                intervals.push((*id, level, start, *y + 8.0));
+            }
+            _ => {}
+        }
+    }
+    for (id, stack) in active.iter().enumerate() {
+        for (level, start) in stack.iter().enumerate() {
+            intervals.push((id, level, *start, bottom));
+        }
+    }
+    intervals.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)));
+    for (id, level, start, end) in intervals {
+        scene.rect(
+            Bounds {
+                x: x[id] - 5.0 + level as f64 * 5.0,
+                y: start,
+                width: 10.0,
+                height: end - start,
+            },
+            "#dbeafe",
+            "activation",
+        )?;
+    }
+    let mut depths = vec![0usize; n];
     let left = 25.0;
-    let right = x[n - 1] + widths[n - 1] / 2.0 + 30.0;
+    let right = x[n - 1] + widths[n - 1] / 2.0 + 30.0 + max_depth[n - 1] as f64 * 5.0;
     let mut fragments = Vec::new();
-    let mut activations = vec![Vec::new(); n];
+    let endpoint = |id: usize, side: f64, depths: &[usize]| {
+        if depths[id] == 0 {
+            x[id]
+        } else {
+            x[id] + (depths[id] - 1) as f64 * 5.0 + side * 5.0
+        }
+    };
     for (e, y, h) in events {
         match &e.kind {
             Event::Message {
@@ -93,36 +185,33 @@ pub(crate) fn layout(
                 to,
                 dashed,
                 label,
+                number,
             } => {
-                let yy = y + h - 8.0;
+                let label = message_label(label, *number);
+                let yy = y + h - 8.0 - if from == to { 18.0 } else { 0.0 };
                 if from == to {
-                    let width = text::dimensions(m, label)?.0.max(30.0) + 22.0;
-                    let a = pt(x[*from], yy);
-                    let b = pt(a.x + width, yy);
+                    let width = text::dimensions(m, &label)?.0.max(30.0) + 22.0;
+                    let xx = endpoint(*from, 1.0, &depths);
+                    let a = pt(xx, yy);
+                    let b = pt(xx + width, yy);
                     let c = pt(b.x, yy + 15.0);
-                    let d = pt(a.x, yy + 15.0);
+                    let d = pt(xx, yy + 15.0);
                     scene.line(vec![a, b, c, d], *dashed)?;
                     head(&mut scene, c, d, false)?;
-                    text::draw(&mut scene, m, label, a.x + 10.0, y)?;
+                    text::draw(&mut scene, m, &label, xx + 10.0, y)?;
                 } else {
-                    arrow(&mut scene, pt(x[*from], yy), pt(x[*to], yy), *dashed)?;
-                    text::draw(&mut scene, m, label, x[*from].min(x[*to]) + 12.0, y)?;
+                    let side = if from < to { 1.0 } else { -1.0 };
+                    arrow(
+                        &mut scene,
+                        pt(endpoint(*from, side, &depths), yy),
+                        pt(endpoint(*to, -side, &depths), yy),
+                        *dashed,
+                    )?;
+                    text::draw(&mut scene, m, &label, x[*from].min(x[*to]) + 12.0, y)?;
                 }
             }
-            Event::Activate(id) => activations[*id].push(y),
-            Event::Deactivate(id) => {
-                let start = activations[*id].pop().expect("validated activation");
-                scene.rect(
-                    Bounds {
-                        x: x[*id] - 5.0,
-                        y: start,
-                        width: 10.0,
-                        height: y - start + 8.0,
-                    },
-                    "#dbeafe",
-                    "activation",
-                )?;
-            }
+            Event::Activate(id) => depths[*id] += 1,
+            Event::Deactivate(id) => depths[*id] -= 1,
             Event::Note { over, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
                 let xx = x[*over] - (w + 24.0) / 2.0;
@@ -154,7 +243,7 @@ pub(crate) fn layout(
             }
             Event::FragmentEnd => {
                 let (start, depth) = fragments.pop().expect("validated fragment");
-                let inset = depth as f64 * 4.0;
+                let inset = (depth as f64 * 4.0).min((right - left) / 4.0);
                 scene.rect(
                     Bounds {
                         x: left + inset,
@@ -168,20 +257,5 @@ pub(crate) fn layout(
             }
         }
     }
-    for (id, stack) in activations.iter().enumerate() {
-        for start in stack {
-            scene.rect(
-                Bounds {
-                    x: x[id] - 5.0,
-                    y: *start,
-                    width: 10.0,
-                    height: bottom - start,
-                },
-                "#dbeafe",
-                "activation",
-            )?;
-        }
-    }
-    // All geometry is bounds checked by Scene::push, including text and arrowheads.
     Ok(scene)
 }
