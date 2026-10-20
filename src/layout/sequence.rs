@@ -1,4 +1,4 @@
-use crate::{Sequence,SequenceEventKind as Event,Scene,Limits,TextMeasurer,Diagnostic,Bounds,Primitive};
+use crate::{Sequence,SequenceEventKind as Event,Scene,Limits,TextMeasurer,Diagnostic,Bounds};
 use crate::domain::scene::pt;
 use super::{text,arrow,head};
 pub(crate) fn layout(s:&Sequence,title:Option<&str>,m:&impl TextMeasurer,limits:&Limits)->Result<Scene,Diagnostic>{
@@ -36,6 +36,5 @@ pub(crate) fn layout(s:&Sequence,title:Option<&str>,m:&impl TextMeasurer,limits:
  }}
  for (id,stack) in activations.iter().enumerate(){for start in stack{scene.rect(Bounds{x:x[id]-5.0,y:*start,width:10.0,height:bottom-start},"#dbeafe","activation")?;}}
  // All geometry is bounds checked by Scene::push, including text and arrowheads.
- let _=std::mem::size_of::<Primitive>();
  Ok(scene)
 }

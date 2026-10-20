@@ -9,3 +9,4 @@ pub(crate) fn head(scene:&mut Scene,from:Point,to:Point,hollow:bool)->Result<(),
  let ux=dx/length;let uy=dy/length;
  scene.push(Primitive::Polygon{points:vec![to,Point{x:to.x-ux*9.0-uy*4.5,y:to.y-uy*9.0+ux*4.5},Point{x:to.x-ux*9.0+uy*4.5,y:to.y-uy*9.0-ux*4.5}],fill:if hollow{"#ffffff"}else{"#334155"}.into()})
 }
+pub(crate) mod graph;

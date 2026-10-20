@@ -33,12 +33,12 @@ impl Pipeline<Expanded> {
   let mut diagrams=Vec::new();let mut count=0usize;
   for block in self.state.blocks{
    let structural=block.lines.iter().find(|l|l.text.trim().starts_with("class ")||l.text.trim().starts_with("interface "));
-   if let Some(line)=structural{
+   let d=if let Some(line)=structural{
     let mixed=block.lines.iter().any(|l|l.text.trim().starts_with("participant ")||l.text.trim().starts_with("actor "));
-    return Err(Diagnostic::new(if mixed{DiagnosticCode::AmbiguousFamily}else{DiagnosticCode::UnsupportedFeature},"structural declarations require the class parser").at(line.span.clone()));
-   }
-   let d=crate::frontend::sequence::parse(block)?;
-   let crate::Diagram::Sequence(s)=&d.model;count=count.saturating_add(s.participants.len()+s.events.len());
+    if mixed{return Err(Diagnostic::new(DiagnosticCode::AmbiguousFamily,"mixed sequence and class declarations").at(line.span.clone()));}
+    crate::frontend::classes::parse(block)?
+   }else{crate::frontend::sequence::parse(block)?};
+   count=count.saturating_add(match &d.model{crate::Diagram::Sequence(s)=>s.participants.len()+s.events.len(),crate::Diagram::Class(c)=>c.nodes.len()+c.relations.len()+c.nodes.iter().map(|n|n.members.len()).sum::<usize>()});
    if count>self.options.limits.elements{return Err(Diagnostic::new(DiagnosticCode::ResourceLimit,"model element limit exceeded"));}
    diagrams.push(d);
   }
@@ -48,7 +48,7 @@ impl Pipeline<Expanded> {
 impl Pipeline<Parsed>{
  pub fn diagrams(&self)->&[crate::CompiledDiagram]{&self.state.diagrams}
  pub fn validate(self)->Result<Pipeline<Validated>,Diagnostic>{
-  for d in &self.state.diagrams{let crate::Diagram::Sequence(s)=&d.model;crate::frontend::sequence::validate(s)?;}
+  for d in &self.state.diagrams{if let crate::Diagram::Sequence(s)=&d.model{crate::frontend::sequence::validate(s)?;}}
   Ok(Pipeline{state:Validated{diagrams:self.state.diagrams},options:self.options})
  }
 }
@@ -58,7 +58,7 @@ pub struct LaidOut {pub(crate) scenes: Vec<crate::Scene>,pub(crate) names:Vec<Op
 impl Pipeline<Validated>{
  pub fn layout(self,measurer:&impl crate::TextMeasurer)->Result<Pipeline<LaidOut>,Diagnostic>{
   let mut scenes=Vec::new();let mut names=Vec::new();
-  for d in self.state.diagrams{let crate::Diagram::Sequence(s)=d.model;scenes.push(crate::layout::sequence::layout(&s,d.title.as_deref(),measurer,&self.options.limits)?);names.push(d.name);}
+  for d in self.state.diagrams{let scene=match d.model{crate::Diagram::Sequence(s)=>crate::layout::sequence::layout(&s,d.title.as_deref(),measurer,&self.options.limits)?,crate::Diagram::Class(c)=>crate::layout::graph::layout(&c,d.title.as_deref(),measurer,&self.options.limits)?};scenes.push(scene);names.push(d.name);}
   Ok(Pipeline{state:LaidOut{scenes,names},options:self.options})
  }
 }
