@@ -1,6 +1,6 @@
 use crate::{Diagnostic, DiagnosticCode, SourceSpan};
 #[derive(Clone, Debug)]
-pub struct SourceLine { pub text: String, pub span: SourceSpan }
+pub struct SourceLine { pub text: String, pub span: SourceSpan, pub context: Vec<crate::DiagnosticContext> }
 #[derive(Debug)]
 pub struct Block { pub name: Option<String>, pub lines: Vec<SourceLine> }
 pub(crate) fn extract(lines: Vec<SourceLine>) -> Result<Vec<Block>, Diagnostic> {

@@ -34,10 +34,12 @@ fn visit(doc: &SourceDocument, resolver: &impl IncludeResolver, options: &Option
         if let Some(target)=trimmed.strip_prefix("!include ") {
             let target=target.trim().trim_matches('"');
             let include_span=span.clone();
+            let first_line=lines.len();
             let result=resolver.resolve(doc,target).and_then(|child|visit(&child,resolver,options,stack,budget,lines));
             if let Err(mut error)=result { error.context.push(DiagnosticContext{message: format!("included {target}"),span:Some(include_span)}); stack.pop(); return Err(error); }
+            for line in &mut lines[first_line..] { line.context.push(DiagnosticContext{message:format!("included {target}"),span:Some(span.clone())}); }
         } else if trimmed.starts_with('!') { return Err(Diagnostic::new(DiagnosticCode::UnsupportedFeature,format!("unsupported preprocessor directive: {trimmed}")).at(span)); }
-        else { lines.push(SourceLine {text:clean,span}); }
+        else { lines.push(SourceLine {text:clean,span,context:Vec::new()}); }
     }
     stack.pop();
     if in_comment { return Err(Diagnostic::new(DiagnosticCode::Syntax,"unterminated block comment").at(doc.span(doc.text.len(),doc.text.len()))); }

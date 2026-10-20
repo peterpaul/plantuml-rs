@@ -24,3 +24,32 @@ impl Pipeline<Loaded> {
     }
 }
 impl Pipeline<Expanded> { pub fn blocks(&self)->&[crate::frontend::blocks::Block] {&self.state.blocks} }
+#[derive(Debug)]
+pub struct Parsed { pub(crate) diagrams: Vec<crate::CompiledDiagram> }
+#[derive(Debug)]
+pub struct Validated { pub(crate) diagrams: Vec<crate::CompiledDiagram> }
+impl Pipeline<Expanded> {
+ pub fn parse(self)->Result<Pipeline<Parsed>,Diagnostic>{
+  let mut diagrams=Vec::new();let mut count=0usize;
+  for block in self.state.blocks{
+   let structural=block.lines.iter().find(|l|l.text.trim().starts_with("class ")||l.text.trim().starts_with("interface "));
+   if let Some(line)=structural{
+    let mixed=block.lines.iter().any(|l|l.text.trim().starts_with("participant ")||l.text.trim().starts_with("actor "));
+    return Err(Diagnostic::new(if mixed{DiagnosticCode::AmbiguousFamily}else{DiagnosticCode::UnsupportedFeature},"structural declarations require the class parser").at(line.span.clone()));
+   }
+   let d=crate::frontend::sequence::parse(block)?;
+   let crate::Diagram::Sequence(s)=&d.model;count=count.saturating_add(s.participants.len()+s.events.len());
+   if count>self.options.limits.elements{return Err(Diagnostic::new(DiagnosticCode::ResourceLimit,"model element limit exceeded"));}
+   diagrams.push(d);
+  }
+  Ok(Pipeline{state:Parsed{diagrams},options:self.options})
+ }
+}
+impl Pipeline<Parsed>{
+ pub fn diagrams(&self)->&[crate::CompiledDiagram]{&self.state.diagrams}
+ pub fn validate(self)->Result<Pipeline<Validated>,Diagnostic>{
+  for d in &self.state.diagrams{let crate::Diagram::Sequence(s)=&d.model;crate::frontend::sequence::validate(s)?;}
+  Ok(Pipeline{state:Validated{diagrams:self.state.diagrams},options:self.options})
+ }
+}
+impl Pipeline<Validated>{pub fn diagrams(&self)->&[crate::CompiledDiagram]{&self.state.diagrams}}
