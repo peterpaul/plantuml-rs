@@ -1,0 +1,18 @@
+@startuml
+ title Order service
+ actor "Web client" as Client
+ participant API
+ participant Store
+ Client -> API: POST /orders
+ activate API
+ alt valid request
+ API -> Store: Save order
+ activate Store
+ Store --> API: Order ID
+ deactivate Store
+ API --> Client: 201 Created
+ else invalid
+ API --> Client: 400 Bad Request
+ end
+ deactivate API
+@enduml

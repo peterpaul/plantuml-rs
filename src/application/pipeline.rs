@@ -63,3 +63,8 @@ impl Pipeline<Validated>{
  }
 }
 impl Pipeline<LaidOut>{pub fn scenes(&self)->&[crate::Scene]{&self.state.scenes} pub fn suggested_names(&self)->&[Option<String>]{&self.state.names}}
+impl Pipeline<LaidOut>{
+ pub fn generate(self,generator:&impl crate::Generator)->Result<Vec<crate::Artifact>,Diagnostic>{
+  self.state.scenes.into_iter().zip(self.state.names).enumerate().map(|(index,(scene,name))|{let mut artifact=generator.generate(&scene,index)?;artifact.diagram_index=index;artifact.suggested_name=name;Ok(artifact)}).collect()
+ }
+}

@@ -1,0 +1,14 @@
+@startuml
+title Order domain
+interface "Order repository" as Repository
+class Order {
++id: String
++total: Decimal
++submit()
+}
+class SqlRepository {
++save(order: Order)
+}
+Repository <|.. SqlRepository
+SqlRepository --> Order: persists
+@enduml
