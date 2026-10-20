@@ -337,3 +337,130 @@ fn class_geometry_extraction_preserves_semantics() {
         render_svg(&source, &Options::default()).unwrap()[0].bytes
     );
 }
+mod common;
+fn class_scene(body: &str, font: f64) -> (Pipeline<LaidOut>, Vec<(usize, usize)>) {
+    let mut options = Options::default();
+    options.presentation.font_size = font;
+    let p = Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{body}\n@enduml"),
+        )],
+        options,
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    let ends = c.relations.iter().map(|r| (r.from, r.to)).collect();
+    (p.layout(&BundledFont).unwrap(), ends)
+}
+/// Assert every relation route and listed label against all class envelopes.
+fn check_class_geometry(body: &str, font: f64, labels: &[&str]) -> Vec<Vec<Point>> {
+    let (p, ends) = class_scene(body, font);
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    common::assert_nodes_disjoint(&nodes);
+    let routes: Vec<_> = common::polylines(scene)
+        .into_iter()
+        .take(ends.len())
+        .collect();
+    for (route, (from, to)) in routes.iter().zip(&ends) {
+        common::assert_route(&nodes, route, *from, *to);
+    }
+    for label in labels {
+        let found = common::text_bounds(scene, label);
+        assert!(!found.is_empty(), "missing {label}");
+        for b in found {
+            common::assert_label_clear(&nodes, &b, 4.0);
+        }
+    }
+    routes
+}
+#[test]
+fn rank_skipping_routes_avoid_intermediate_nodes() {
+    for font in [4.0, 14.0, 48.0] {
+        check_class_geometry(
+            "class A\nclass B\nclass C\nclass Wide {\n+a very wide member that spans the row\n}\nA --> B: ab\nB --> C: bc\nA --> C: skip\nA --> Wide\nWide --> C",
+            font,
+            &["ab", "bc", "skip"],
+        );
+    }
+}
+#[test]
+fn uneven_rows_keep_routes_in_reserved_gaps() {
+    check_class_geometry(
+        "class A {\n+one\n+two\n+three\n+four\n+five\n+six\n}\nclass B\nclass C\nclass D\nA --> D: tall\nB --> C: short\nB --> D: across",
+        14.0,
+        &["tall", "short", "across"],
+    );
+}
+#[test]
+fn parallel_and_reverse_edges_have_distinct_tracks() {
+    let routes = check_class_geometry(
+        "class A\nclass B\nA --> B: first\nA --> B: second\nA --> B: third\nB --> A: reverse\nA --> A: self",
+        14.0,
+        &["first", "second", "third", "reverse", "self"],
+    );
+    for (i, a) in routes.iter().enumerate() {
+        for b in &routes[i + 1..] {
+            assert_ne!(a, b, "parallel routes coincide");
+        }
+    }
+    assert!(common::loop_area(&routes[4]) > 100.0);
+    let (p, _) = class_scene(
+        "class A\nclass B\nA --> B: first\nA --> B: second\nA --> B: third\nB --> A: reverse",
+        14.0,
+    );
+    let labels: Vec<_> = ["first", "second", "third", "reverse"]
+        .iter()
+        .flat_map(|l| common::text_bounds(&p.scenes()[0], l))
+        .collect();
+    for (i, a) in labels.iter().enumerate() {
+        for b in &labels[i + 1..] {
+            assert!(common::rect_gap_at_least(a, b, 0.0), "labels overlap");
+        }
+    }
+}
+#[test]
+fn large_labels_and_cardinalities_stay_outside_nodes() {
+    for font in [4.0, 14.0, 48.0, 256.0] {
+        check_class_geometry(
+            "class A {\n+member\n}\nclass B\nclass C\nA \"1\\nfirst\" --> \"many\\nrows\" B: owns\\nitems\nB \"x\" *-- \"y\" C: holds\nC --> A: back\\nlink\nA \"s\" --> \"t\" A: self",
+            font,
+            &[
+                "owns", "items", "holds", "back", "link", "first", "rows", "x", "y", "s", "t",
+            ],
+        );
+    }
+}
+#[test]
+fn oversized_graph_labels_report_resource_limit() {
+    let mut options = Options::default();
+    options.presentation.font_size = 256.0;
+    options.limits.dimension = 2000.0;
+    let label = "wide ".repeat(20);
+    let err = Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\nclass A\nclass B\nA --> B: {label}\n@enduml"),
+        )],
+        options,
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}

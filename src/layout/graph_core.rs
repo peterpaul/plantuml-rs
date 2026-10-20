@@ -151,6 +151,46 @@ fn rows(n: usize, edges: &[GraphEdgeSpec]) -> Vec<Vec<usize>> {
     }
     rows
 }
+/// Vertical spacing between unlabeled tracks in one gap.
+const TRACK: f64 = 12.0;
+/// Horizontal spacing between exterior lanes.
+const LANE: f64 = 14.0;
+/// Horizontal gap between neighboring nodes in one row.
+const COLUMN_GAP: f64 = 40.0;
+/// Terminal corridor: holds 14-unit diamonds and 9-unit arrowheads before the first track.
+const CORRIDOR: f64 = 24.0;
+/// Minimum height of a gap between two rows.
+const MIN_ROW_GAP: f64 = 50.0;
+/// Clearance between labels and the nodes or tracks they follow.
+const CLEAR: f64 = 4.0;
+/// Nodes narrower than this attach all routes at their side midpoints.
+const MIN_PORTED_WIDTH: f64 = 36.0;
+#[derive(Clone, Copy, PartialEq)]
+enum Shape {
+    SelfLoop,
+    SameRow,
+    Adjacent,
+    Skip,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    Top,
+    Bottom,
+    Right,
+}
+/// One horizontal route segment allocated to a gap before placement.
+struct Track {
+    edge: usize,
+    labelled: bool,
+    offset: f64,
+}
+struct Gap {
+    tracks: Vec<Track>,
+    top_margin: f64,
+    bottom_margin: f64,
+    height: f64,
+    y: f64,
+}
 pub(crate) fn layout_geometry(
     sizes: &[(f64, f64)],
     edges: &[GraphEdgeSpec],
@@ -160,24 +200,135 @@ pub(crate) fn layout_geometry(
     check_inputs(sizes, edges)?;
     let n = sizes.len();
     let rows = rows(n, edges);
-    let mut max_card_height: f64 = 0.0;
-    let mut max_card_width: f64 = 0.0;
-    let mut max_label_width: f64 = 70.0;
-    for e in edges {
-        max_label_width = max_label_width.max(e.label_size.map_or(0.0, |s| s.0));
-        for (w, h) in [e.from_label_size, e.to_label_size].into_iter().flatten() {
-            max_card_height = max_card_height.max(h);
-            max_card_width = max_card_width.max(w);
+    let mut row_of = vec![0usize; n];
+    let mut position = vec![0.0f64; n];
+    for (r, row) in rows.iter().enumerate() {
+        for (i, id) in row.iter().enumerate() {
+            row_of[*id] = r;
+            position[*id] = (i as f64 + 0.5) / row.len() as f64;
         }
     }
-    let label_gap = max_label_width.max(max_card_width) + 40.0;
-    let row_gap = (max_card_height * 2.0 + 30.0).max(110.0);
-    let mut y = origin.y;
+    // Classify routes and reserve every track, lane and label band before placing nodes.
+    let mut gaps: Vec<Gap> = (0..=rows.len())
+        .map(|_| Gap {
+            tracks: Vec::new(),
+            top_margin: CORRIDOR,
+            bottom_margin: CORRIDOR,
+            height: 0.0,
+            y: 0.0,
+        })
+        .collect();
+    let mut shapes = Vec::with_capacity(edges.len());
+    let mut sides = Vec::with_capacity(edges.len());
+    let mut edge_gaps = Vec::with_capacity(edges.len());
+    let mut self_loops = vec![0usize; n];
+    let mut self_index = Vec::with_capacity(edges.len());
+    let mut self_label_width = vec![0.0f64; n];
+    for (index, e) in edges.iter().enumerate() {
+        let (a, b) = (row_of[e.from], row_of[e.to]);
+        let shape = if e.from == e.to {
+            Shape::SelfLoop
+        } else if a == b {
+            Shape::SameRow
+        } else if a.abs_diff(b) == 1 {
+            Shape::Adjacent
+        } else {
+            Shape::Skip
+        };
+        let down = b > a;
+        // Gap index g lies above row g; the last gap lies below the last row.
+        let (from_side, to_side, first, second) = match shape {
+            Shape::SelfLoop => (Side::Right, Side::Bottom, a + 1, None),
+            Shape::SameRow => (Side::Bottom, Side::Bottom, a + 1, None),
+            Shape::Adjacent if down => (Side::Bottom, Side::Top, a + 1, None),
+            Shape::Adjacent => (Side::Top, Side::Bottom, a, None),
+            Shape::Skip if down => (Side::Bottom, Side::Top, a + 1, Some(b)),
+            Shape::Skip => (Side::Top, Side::Bottom, a, Some(b + 1)),
+        };
+        gaps[first].tracks.push(Track {
+            edge: index,
+            labelled: true,
+            offset: 0.0,
+        });
+        if let Some(second) = second {
+            gaps[second].tracks.push(Track {
+                edge: index,
+                labelled: false,
+                offset: 0.0,
+            });
+        }
+        if shape == Shape::SelfLoop {
+            self_index.push(self_loops[e.from]);
+            self_loops[e.from] += 1;
+            if let Some((w, _)) = e.from_label_size {
+                self_label_width[e.from] = self_label_width[e.from].max(w);
+            }
+        } else {
+            self_index.push(0);
+        }
+        for (side, node, size) in [
+            (from_side, e.from, e.from_label_size),
+            (to_side, e.to, e.to_label_size),
+        ] {
+            let Some((_, h)) = size else { continue };
+            let needed = h + 2.0 * CLEAR + 2.0;
+            match side {
+                Side::Bottom | Side::Right => {
+                    let gap = &mut gaps[row_of[node] + 1];
+                    gap.top_margin = gap.top_margin.max(needed);
+                }
+                Side::Top => {
+                    let gap = &mut gaps[row_of[node]];
+                    gap.bottom_margin = gap.bottom_margin.max(needed);
+                }
+            }
+        }
+        shapes.push(shape);
+        sides.push((from_side, to_side));
+        edge_gaps.push((first, second));
+    }
+    let last_gap = gaps.len() - 1;
+    for (g, gap) in gaps.iter_mut().enumerate() {
+        let mut offset = gap.top_margin;
+        for track in &mut gap.tracks {
+            track.offset = offset;
+            let label = edges[track.edge].label_size.filter(|_| track.labelled);
+            offset += label.map_or(TRACK, |(_, h)| (h + 2.0 * CLEAR).max(TRACK));
+        }
+        gap.height = if gap.tracks.is_empty() {
+            if g == 0 || g == last_gap {
+                0.0
+            } else {
+                MIN_ROW_GAP
+            }
+        } else {
+            (offset + gap.bottom_margin).max(MIN_ROW_GAP)
+        };
+    }
+    // Horizontal placement: exterior lanes, then centered rows with self-loop reserves.
+    let reserve = |id: usize| {
+        if self_loops[id] == 0 {
+            0.0
+        } else {
+            16.0 + LANE * self_loops[id] as f64 + self_label_width[id] + CLEAR
+        }
+    };
+    let left_start = origin.x;
+    let row_width = |row: &[usize]| {
+        row.iter()
+            .map(|id| sizes[*id].0 + reserve(*id))
+            .sum::<f64>()
+            + COLUMN_GAP * row.len().saturating_sub(1) as f64
+    };
+    let max_width = rows.iter().map(|r| row_width(r)).fold(0.0, f64::max);
     let mut bounds = vec![Bounds::default(); n];
-    for row in rows {
-        let mut x = origin.x;
+    let mut y = origin.y;
+    for (r, row) in rows.iter().enumerate() {
+        gaps[r].y = y;
+        y += gaps[r].height;
+        let mut x = left_start + (max_width - row_width(row)) / 2.0;
         let mut row_h: f64 = 0.0;
-        for id in row {
+        for &id in row {
             let (w, h) = sizes[id];
             bounds[id] = Bounds {
                 x,
@@ -185,81 +336,233 @@ pub(crate) fn layout_geometry(
                 width: w,
                 height: h,
             };
-            x += w + label_gap;
+            x += w + reserve(id) + COLUMN_GAP;
             row_h = row_h.max(h);
         }
-        y += row_h + row_gap;
+        y += row_h;
     }
+    gaps[last_gap].y = y;
+    // Rank-skipping routes stay local when the target column is clear of intermediate rows;
+    // otherwise they use a dedicated exterior lane. Left lanes shift the placed nodes right.
+    let mut lanes: Vec<Option<(bool, usize)>> = vec![None; edges.len()];
+    let (mut left_lanes, mut right_lanes) = (0usize, 0usize);
+    for (index, e) in edges.iter().enumerate() {
+        if shapes[index] != Shape::Skip {
+            continue;
+        }
+        let target = bounds[e.to];
+        let (low, high) = (
+            row_of[e.from].min(row_of[e.to]),
+            row_of[e.from].max(row_of[e.to]),
+        );
+        let blocked = rows[low + 1..high].iter().flatten().any(|id| {
+            let b = bounds[*id];
+            b.x < target.x + target.width + CLEAR && target.x < b.x + b.width + reserve(*id) + CLEAR
+        });
+        if blocked {
+            let left = position[e.from] + position[e.to] <= 1.0;
+            let lane = if left {
+                &mut left_lanes
+            } else {
+                &mut right_lanes
+            };
+            lanes[index] = Some((left, *lane));
+            *lane += 1;
+        }
+    }
+    if left_lanes > 0 {
+        let shift = LANE * left_lanes as f64 + 20.0;
+        for b in &mut bounds {
+            b.x += shift;
+        }
+    }
+    let left_start = left_start
+        + if left_lanes > 0 {
+            LANE * left_lanes as f64 + 20.0
+        } else {
+            0.0
+        };
+    let lane_x = |(left, k): (bool, usize)| {
+        if left {
+            origin.x + LANE * (left_lanes - k) as f64 - LANE / 2.0
+        } else {
+            left_start + max_width + 20.0 + LANE * k as f64
+        }
+    };
+    let track_y = |g: usize, edge: usize, labelled: bool| {
+        let gap = &gaps[g];
+        let track = gap
+            .tracks
+            .iter()
+            .find(|t| t.edge == edge && t.labelled == labelled)
+            .expect("track reserved for every route segment");
+        gap.y + track.offset
+    };
+    // Loop exits, ports ordered by the horizontal destination of their first segment.
+    let loop_geometry = |index: usize| {
+        let e = &edges[index];
+        let b = bounds[e.from];
+        let j = self_index[index];
+        let count = self_loops[e.from];
+        (
+            b.y + b.height * (j + 1) as f64 / (count + 1) as f64,
+            b.x + b.width + 16.0 + LANE * j as f64,
+        )
+    };
+    let center = |id: usize| bounds[id].x + bounds[id].width / 2.0;
+    let mut attachments: Vec<Vec<(f64, usize, bool)>> = vec![Vec::new(); 2 * n];
+    for (index, e) in edges.iter().enumerate() {
+        let toward = |other: usize| match (shapes[index], lanes[index]) {
+            (Shape::SelfLoop, _) => loop_geometry(index).1,
+            (_, Some(lane)) => lane_x(lane),
+            _ => center(other),
+        };
+        for (is_from, side, own, other) in [
+            (true, sides[index].0, e.from, e.to),
+            (false, sides[index].1, e.to, e.from),
+        ] {
+            let slot = match side {
+                Side::Top => 2 * own,
+                Side::Bottom => 2 * own + 1,
+                Side::Right => continue,
+            };
+            attachments[slot].push((toward(other), index, is_from));
+        }
+    }
+    let mut ports = vec![(0.0f64, 0.0f64); edges.len()];
+    for (slot, list) in attachments.iter_mut().enumerate() {
+        list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)));
+        let b = bounds[slot / 2];
+        let count = list.len();
+        for (k, (_, index, is_from)) in list.iter().enumerate() {
+            let x = if b.width < MIN_PORTED_WIDTH {
+                b.x + b.width / 2.0
+            } else {
+                b.x + b.width * (k + 1) as f64 / (count + 1) as f64
+            };
+            if *is_from {
+                ports[*index].0 = x;
+            } else {
+                ports[*index].1 = x;
+            }
+        }
+    }
+    let side_y = |id: usize, side: Side| match side {
+        Side::Top => bounds[id].y,
+        _ => bounds[id].y + bounds[id].height,
+    };
     let mut result = Vec::with_capacity(edges.len());
     for (index, e) in edges.iter().enumerate() {
-        let a = bounds[e.from];
-        let b = bounds[e.to];
-        let ax = a.x + a.width / 2.0;
-        let bx = b.x + b.width / 2.0;
-        let lane = 24.0 + (index % 5) as f64 * 12.0;
-        let points = if e.from == e.to {
-            vec![
-                pt(a.x + a.width, a.y + a.height * 0.35),
-                pt(a.x + a.width + lane, a.y + a.height * 0.35),
-                pt(a.x + a.width + lane, a.y + a.height + lane),
-                pt(ax, a.y + a.height + lane),
-                pt(ax, a.y + a.height),
-            ]
-        } else if (a.y - b.y).abs() < 1.0 {
-            let route_y = (a.y + a.height).max(b.y + b.height) + lane;
-            vec![
-                pt(ax, a.y + a.height),
-                pt(ax, route_y),
-                pt(bx, route_y),
-                pt(bx, b.y + b.height),
-            ]
-        } else if a.y < b.y {
-            let mid = (a.y + a.height + b.y) / 2.0;
-            vec![
-                pt(ax, a.y + a.height),
-                pt(ax, mid),
-                pt(bx, mid),
-                pt(bx, b.y),
-            ]
-        } else {
-            let mid = (b.y + b.height + a.y) / 2.0;
-            vec![
-                pt(ax, a.y),
-                pt(ax, mid),
-                pt(bx, mid),
-                pt(bx, b.y + b.height),
-            ]
+        let (from_side, to_side) = sides[index];
+        let (px, qx) = ports[index];
+        let (first, second) = edge_gaps[index];
+        let t1 = track_y(first, index, true);
+        let end = pt(qx, side_y(e.to, to_side));
+        let mut points = match (shapes[index], second, lanes[index]) {
+            (Shape::SelfLoop, ..) => {
+                let (y0, x0) = loop_geometry(index);
+                let right = bounds[e.from].x + bounds[e.from].width;
+                vec![pt(right, y0), pt(x0, y0), pt(x0, t1), pt(qx, t1), end]
+            }
+            (_, Some(second), Some(lane)) => {
+                let lx = lane_x(lane);
+                let t2 = track_y(second, index, false);
+                vec![
+                    pt(px, side_y(e.from, from_side)),
+                    pt(px, t1),
+                    pt(lx, t1),
+                    pt(lx, t2),
+                    pt(qx, t2),
+                    end,
+                ]
+            }
+            _ => vec![
+                pt(px, side_y(e.from, from_side)),
+                pt(px, t1),
+                pt(qx, t1),
+                end,
+            ],
         };
-        let end_label = |size: Option<(f64, f64)>, endpoint: Point, next: Point| {
-            size.map(|(width, height)| Bounds {
-                x: endpoint.x + 10.0,
-                y: if next.y < endpoint.y {
-                    (endpoint.y - height - 5.0).max(5.0)
-                } else {
-                    endpoint.y + 5.0
-                },
+        simplify(&mut points);
+        let label = e.label_size.map(|(width, height)| {
+            let left = match shapes[index] {
+                Shape::SelfLoop => qx,
+                _ => px.min(lanes[index].map_or(qx, lane_x)),
+            };
+            Bounds {
+                x: left + 6.0,
+                y: t1 + CLEAR,
                 width,
                 height,
+            }
+        });
+        let end_label = |size: Option<(f64, f64)>, side: Side, node: usize, x: f64| {
+            size.map(|(width, height)| {
+                let y = match side {
+                    Side::Top => gaps[row_of[node]].y + gaps[row_of[node]].height - CLEAR - height,
+                    Side::Bottom => gaps[row_of[node] + 1].y + CLEAR,
+                    Side::Right => loop_geometry(index).0 + CLEAR,
+                };
+                let x = if side == Side::Right {
+                    bounds[node].x + bounds[node].width + CLEAR
+                } else {
+                    x + 6.0
+                };
+                Bounds {
+                    x,
+                    y,
+                    width,
+                    height,
+                }
             })
         };
-        let last = points.len() - 1;
         result.push(EdgeGeometry {
-            label: e.label_size.map(|(width, height)| Bounds {
-                x: points[1].x + 8.0,
-                y: points[1].y + 5.0,
-                width,
-                height,
-            }),
-            from_label: end_label(e.from_label_size, points[0], points[1]),
-            to_label: end_label(e.to_label_size, points[last], points[last - 1]),
             points,
+            label,
+            from_label: end_label(e.from_label_size, from_side, e.from, px),
+            to_label: end_label(e.to_label_size, to_side, e.to, qx),
         });
     }
-    let _ = limits;
+    let extents = bounds
+        .iter()
+        .copied()
+        .chain(
+            result
+                .iter()
+                .flat_map(|e| [e.label, e.from_label, e.to_label].into_iter().flatten()),
+        )
+        .map(|b| (b.x + b.width).max(b.y + b.height))
+        .chain(
+            result
+                .iter()
+                .flat_map(|e| e.points.iter().map(|p| p.x.max(p.y))),
+        )
+        .fold(0.0, f64::max);
+    if !extents.is_finite() || extents > limits.dimension {
+        return Err(Diagnostic::new(
+            DiagnosticCode::ResourceLimit,
+            "graph layout exceeds the dimension limit",
+        ));
+    }
     Ok(GraphGeometry {
         nodes: bounds,
         edges: result,
     })
+}
+/// Remove repeated points and collinear interior points of an orthogonal route.
+fn simplify(points: &mut Vec<Point>) {
+    points.dedup_by(|b, a| (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9);
+    let mut i = 1;
+    while i + 1 < points.len() {
+        let (a, b, c) = (points[i - 1], points[i], points[i + 1]);
+        if ((a.x - b.x).abs() < 1e-9 && (b.x - c.x).abs() < 1e-9)
+            || ((a.y - b.y).abs() < 1e-9 && (b.y - c.y).abs() < 1e-9)
+        {
+            points.remove(i);
+        } else {
+            i += 1;
+        }
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -313,5 +616,91 @@ mod tests {
         labelled.to_label_size = Some((f64::NAN, 2.0));
         let err = layout_geometry(&sizes, &[labelled], pt(0.0, 0.0), &limits).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::InvalidMetrics);
+    }
+    fn interior_hit(b: &Bounds, a: Point, c: Point, pad: f64) -> bool {
+        a.x.max(c.x) > b.x - pad
+            && a.x.min(c.x) < b.x + b.width + pad
+            && a.y.max(c.y) > b.y - pad
+            && a.y.min(c.y) < b.y + b.height + pad
+    }
+    #[test]
+    fn routes_and_labels_clear_every_node() {
+        // Deterministic pseudo-random graph with uneven sizes, skips, cycles, self and parallel edges.
+        let mut seed = 7u64;
+        let mut next = |m: u64| {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 33) % m
+        };
+        let sizes: Vec<_> = (0..40)
+            .map(|_| (10.0 + next(200) as f64, 10.0 + next(150) as f64))
+            .collect();
+        let specs: Vec<_> = (0..90)
+            .map(|_| {
+                let from = next(40) as usize;
+                let to = if next(8) == 0 {
+                    from
+                } else {
+                    next(40) as usize
+                };
+                let label = |rand: &mut dyn FnMut(u64) -> u64| {
+                    (rand(3) > 0).then(|| (5.0 + rand(120) as f64, 8.0 + rand(60) as f64))
+                };
+                GraphEdgeSpec {
+                    from,
+                    to,
+                    label_size: label(&mut next),
+                    from_label_size: label(&mut next),
+                    to_label_size: label(&mut next),
+                }
+            })
+            .collect();
+        let g = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &Limits::default()).unwrap();
+        for (i, a) in g.nodes.iter().enumerate() {
+            for b in &g.nodes[i + 1..] {
+                assert!(!interior_hit(
+                    a,
+                    pt(b.x, b.y),
+                    pt(b.x + b.width, b.y + b.height),
+                    1.0
+                ));
+            }
+        }
+        for (e, spec) in g.edges.iter().zip(&specs) {
+            assert!(touches(&g.nodes[spec.from], e.points[0]));
+            assert!(touches(&g.nodes[spec.to], *e.points.last().unwrap()));
+            if spec.from == spec.to {
+                assert!(e.points.len() == 5);
+            }
+            let last = e.points.len() - 2;
+            for (i, s) in e.points.windows(2).enumerate() {
+                assert!(s[0].x == s[1].x || s[0].y == s[1].y, "diagonal");
+                for b in &g.nodes {
+                    assert!(!interior_hit(b, s[0], s[1], -0.01), "route enters node");
+                    if i != 0 && i != last {
+                        assert!(
+                            !interior_hit(b, s[0], s[1], 0.01),
+                            "nonterminal touches node"
+                        );
+                    }
+                }
+            }
+            for l in [e.label, e.from_label, e.to_label].into_iter().flatten() {
+                for b in &g.nodes {
+                    let corner = pt(l.x + l.width, l.y + l.height);
+                    assert!(
+                        !interior_hit(b, pt(l.x, l.y), corner, 4.0 - 0.01),
+                        "label near node"
+                    );
+                }
+            }
+        }
+        let tiny = Limits {
+            dimension: 300.0,
+            ..Limits::default()
+        };
+        let err = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &tiny).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
     }
 }

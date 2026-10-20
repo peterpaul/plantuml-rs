@@ -1,0 +1,109 @@
+//! Shared geometry assertions for graph-family integration tests.
+#![allow(dead_code)]
+use plantuml_rs::*;
+const E: f64 = 0.01;
+pub fn rects_with_role(scene: &Scene, wanted: &[&str]) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } | Primitive::RoundedRect { bounds, role, .. }
+                if wanted.contains(&role.as_str()) =>
+            {
+                Some(*bounds)
+            }
+            _ => None,
+        })
+        .collect()
+}
+pub fn on_boundary(b: &Bounds, p: Point) -> bool {
+    let in_x = p.x >= b.x - E && p.x <= b.x + b.width + E;
+    let in_y = p.y >= b.y - E && p.y <= b.y + b.height + E;
+    (in_x && ((p.y - b.y).abs() < E || (p.y - b.y - b.height).abs() < E))
+        || (in_y && ((p.x - b.x).abs() < E || (p.x - b.x - b.width).abs() < E))
+}
+/// Whether an axis-aligned segment intersects the rectangle grown by `pad` (negative shrinks).
+pub fn segment_hits(b: &Bounds, a: Point, c: Point, pad: f64) -> bool {
+    let (x0, x1) = (a.x.min(c.x), a.x.max(c.x));
+    let (y0, y1) = (a.y.min(c.y), a.y.max(c.y));
+    x1 > b.x - pad && x0 < b.x + b.width + pad && y1 > b.y - pad && y0 < b.y + b.height + pad
+}
+pub fn rect_gap_at_least(a: &Bounds, b: &Bounds, gap: f64) -> bool {
+    a.x + a.width + gap <= b.x + E
+        || b.x + b.width + gap <= a.x + E
+        || a.y + a.height + gap <= b.y + E
+        || b.y + b.height + gap <= a.y + E
+}
+pub fn assert_nodes_disjoint(nodes: &[Bounds]) {
+    for (i, a) in nodes.iter().enumerate() {
+        for b in &nodes[i + 1..] {
+            assert!(rect_gap_at_least(a, b, 1.0), "nodes overlap: {a:?} {b:?}");
+        }
+    }
+}
+/// Check an edge polyline: correct endpoints, orthogonal segments, no node interior entered,
+/// and nonterminal segments clear of every node envelope.
+pub fn assert_route(nodes: &[Bounds], points: &[Point], from: usize, to: usize) {
+    assert!(points.len() >= 2, "short route {points:?}");
+    assert!(
+        on_boundary(&nodes[from], points[0]),
+        "route does not start on node {from}: {points:?}"
+    );
+    assert!(
+        on_boundary(&nodes[to], *points.last().unwrap()),
+        "route does not end on node {to}: {points:?}"
+    );
+    let last = points.len() - 2;
+    for (i, pair) in points.windows(2).enumerate() {
+        let (a, c) = (pair[0], pair[1]);
+        assert!(
+            (a.x - c.x).abs() < E || (a.y - c.y).abs() < E,
+            "diagonal segment {a:?} {c:?}"
+        );
+        for (n, b) in nodes.iter().enumerate() {
+            assert!(
+                !segment_hits(b, a, c, -E),
+                "segment {i} {a:?}-{c:?} enters node {n} {b:?}"
+            );
+            if i != 0 && i != last {
+                assert!(
+                    !segment_hits(b, a, c, E),
+                    "nonterminal segment {i} {a:?}-{c:?} touches node {n} {b:?}"
+                );
+            }
+        }
+    }
+}
+pub fn text_bounds(scene: &Scene, text: &str) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter(|p| matches!(p, Primitive::Text { text: t, .. } if t == text))
+        .map(Primitive::bounds)
+        .collect()
+}
+pub fn assert_label_clear(nodes: &[Bounds], label: &Bounds, gap: f64) {
+    for n in nodes {
+        assert!(
+            rect_gap_at_least(label, n, gap),
+            "label {label:?} within {gap} of node {n:?}"
+        );
+    }
+}
+pub fn polylines(scene: &Scene) -> Vec<Vec<Point>> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline { points, .. } => Some(points.clone()),
+            _ => None,
+        })
+        .collect()
+}
+pub fn loop_area(points: &[Point]) -> f64 {
+    let x0 = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+    let x1 = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+    let y0 = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let y1 = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+    (x1 - x0) * (y1 - y0)
+}

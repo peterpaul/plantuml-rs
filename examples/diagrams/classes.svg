@@ -1,24 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="419.13" height="411.48" viewBox="0 0 419.13 411.48" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="349.13" height="389.12" viewBox="0 0 349.13 389.12" role="img">
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
 <text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order domain</text>
-<polyline fill="none" points="110.66,154.92 110.66,209.92 99.57,209.92 99.57,264.92 " stroke-dasharray="6 4"/>
-<polygon fill="#ffffff" points="99.57,264.92 95.07,255.92 104.07,255.92 "/>
-<polyline fill="none" points="110.66,154.92 110.66,209.92 334.64,209.92 334.64,264.92 "/>
-<polygon fill="#334155" points="334.64,264.92 330.14,255.92 339.14,255.92 "/>
-<text x="118.66" y="227.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">persists</text>
-<rect x="35.00" y="264.92" width="129.14" height="59.28" fill="#eff6ff" data-role="class"/>
-<text x="49.00" y="287.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">«interface»</text>
-<text x="49.00" y="307.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order repository</text>
-<rect x="274.14" y="264.92" width="120.98" height="122.56" fill="#eff6ff" data-role="class"/>
-<text x="288.14" y="287.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order</text>
-<polyline fill="none" points="274.14,304.56 395.13,304.56 "/>
-<text x="288.14" y="323.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+id: String</text>
-<text x="288.14" y="346.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+total: Decimal</text>
-<text x="288.14" y="370.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+submit()</text>
-<rect x="35.00" y="79.64" width="151.32" height="75.28" fill="#eff6ff" data-role="class"/>
-<text x="49.00" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">SqlRepository</text>
-<polyline fill="none" points="35.00,119.28 186.32,119.28 "/>
-<text x="49.00" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+save(order: Order)</text>
+<polyline fill="none" points="154.84,154.92 154.84,178.92 99.57,178.92 99.57,242.56 " stroke-dasharray="6 4"/>
+<polygon fill="white" points="99.57,242.56 95.07,233.56 104.07,233.56 "/>
+<polyline fill="none" points="205.28,154.92 205.28,190.92 264.64,190.92 264.64,242.56 "/>
+<polygon fill="#334155" points="264.64,242.56 260.14,233.56 269.14,233.56 "/>
+<text x="211.28" y="207.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">persists</text>
+<rect x="35.00" y="242.56" width="129.14" height="59.28" fill="#eff6ff" data-role="class"/>
+<text x="49.00" y="265.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">«interface»</text>
+<text x="49.00" y="284.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order repository</text>
+<rect x="204.14" y="242.56" width="120.98" height="122.56" fill="#eff6ff" data-role="class"/>
+<text x="218.14" y="265.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order</text>
+<polyline fill="none" points="204.14,282.20 325.13,282.20 "/>
+<text x="218.14" y="300.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+id: String</text>
+<text x="218.14" y="324.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+total: Decimal</text>
+<text x="218.14" y="348.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+submit()</text>
+<rect x="104.40" y="79.64" width="151.32" height="75.28" fill="#eff6ff" data-role="class"/>
+<text x="118.40" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">SqlRepository</text>
+<polyline fill="none" points="104.40,119.28 255.72,119.28 "/>
+<text x="118.40" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+save(order: Order)</text>
 </g>
 </svg>
