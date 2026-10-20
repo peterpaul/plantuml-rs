@@ -2,7 +2,7 @@
 
 ## Status and reference
 
-This project is incomplete relative to the request to render all PlantUML diagrams. It currently implements real sequence, class/interface, mind-map, activity, flat state and flat component subsets. See [the ordered expansion](family-expansion.md) and [graph families](graph-families.md) for the latest tested scope. It does not render unsupported families as generic graphs, screenshots, or panels of source code. No Java, external layout process, browser, or remote rendering fallback is used.
+This project is incomplete relative to the request to render all PlantUML diagrams. It currently implements real sequence, class/interface, mind-map, activity, flat state, flat component, object and flat use-case subsets. See [the ordered expansion](family-expansion.md), [graph families](graph-families.md) and [structural expansion](structural-expansion.md) for the latest tested scope. It does not render unsupported families as generic graphs, screenshots, or panels of source code. No Java, external layout process, browser, or remote rendering fallback is used.
 
 Reference target: PlantUML **v1.2026.9**, commit [`18d0aae311a4f1eb3723bb4b0ad939185e22f166`](https://github.com/plantuml/plantuml/commit/18d0aae311a4f1eb3723bb4b0ad939185e22f166), released October 17, 2026. The release page, home page, sitemap, and preprocessing documentation were inspected October 20, 2026. The exact commit was resolved through the release page. Fetching the tagged dispatcher source failed through the available network paths, so the documented taxonomy below is not an exhaustive audit of every upstream factory or special command.
 
@@ -17,11 +17,13 @@ A benchmark follow-up runs the locally available official Java PlantUML 1.2026.8
 - Mind maps: one root, `*` depth markers, plain nonempty labels, ordered children and iterative rightward tree layout.
 - States: `state` declarations and display names, single-line descriptions, `->`/`-->` transitions with plain labels, one initial and one final `[*]` per block. No hierarchy, history, stereotypes, notes or other arrows.
 - Components: `component` and bracket declarations with aliases, implicit bracket components, `-->`, `<--`, `..>`, `<..`, `--`, `..` links with labels and forward alias references. No interfaces, ports, containers, stereotypes or notes.
+- Objects: `object` declarations with display names, literal field bodies and `Id : field` lines, plain/directed/dashed links and composition/aggregation with quoted cardinalities. No maps, diamonds, inheritance, packages, notes or stereotypes.
+- Use cases: `usecase`, `(Name)` and contextual `actor` declarations, `--`, `->`, `-->`, `<-`, `<--`, `..>`, `<..`, `<|--`, `--|>` links with plain labels, ellipse nodes. No boundaries, business variants, notes, colors, stereotypes or include/extend semantics.
 - Activities: explicit start, single/multiline actions, stop, nested if/then/else/endif and while/is/endwhile with explicit joins/back edges. No forks, swimlanes or legacy syntax.
 - Shared presentation: escaped label newlines/backslashes, common API font size and palette; single-line `skinparam defaultFontSize`, `defaultFontColor`, `backgroundColor`. Literal member/note/action contents are preserved.
 - SVG with selectable plain text, XML escaping, deterministic ordering and bytes, finite checked bounds, and structured errors. Invalid XML control characters fail generation.
 
-Fixtures: `tests/sequence.rs`, `tests/classes.rs`, `tests/state.rs`, `tests/components.rs`, `tests/reference/graph-families/`, `tests/preprocess.rs`, `tests/layout.rs`, `tests/svg.rs`, and `examples/diagrams/`. Architecture contracts are exercised in `tests/embedding.rs`, doctests, and `tests/consumer/`. CLI behavior is covered by `tests/cli.rs`.
+Fixtures: `tests/sequence.rs`, `tests/classes.rs`, `tests/state.rs`, `tests/components.rs`, `tests/reference/graph-families/`, `tests/objects.rs`, `tests/usecase.rs`, `tests/reference/structural-expansion/`, `tests/preprocess.rs`, `tests/layout.rs`, `tests/svg.rs`, and `examples/diagrams/`. Architecture contracts are exercised in `tests/embedding.rs`, doctests, and `tests/consumer/`. CLI behavior is covered by `tests/cli.rs`.
 
 ## Deviations in implemented families
 
@@ -30,7 +32,7 @@ Fixtures: `tests/sequence.rs`, `tests/classes.rs`, `tests/state.rs`, `tests/comp
 | Sequence grammar is a small subset: no return shortcuts, creation/destruction, participant groups, delays, parallel messages, rich note placement, or decorated arrows | `frontend/sequence.rs`, sequence model and layout; add event types, grammar, constraints | Substantial; upstream corpus and interaction fixtures, especially nesting and concurrency |
 | Nested activations now offset and paint before messages; fragment labels/lines can still compete for space | `layout/sequence.rs`; broader event routing and constraint-based fragment headers | Substantial for broad parity; visual snapshots and geometry intersection tests |
 | Class packages, nesting, ports, generic notation, many arrow decorations and member formatting are absent | `frontend/classes.rs`, model and graph layout; compound graph and label semantics | Substantial; negative cases become positive incrementally with semantic fixtures |
-| Class/state/component routes and labels now avoid node envelopes, but edge-edge crossings, label-route crossings, long lane detours and one-row cycles remain; ordering and geometry differ from upstream | `layout/graph_core.rs`; crossing minimization, cycle-breaking ranks, cluster layout, label-label constraints | Substantial; dense/cyclic/compound graph corpus and visual comparison |
+| Class/state/component routes and labels now avoid node envelopes, cycles now spread over ranks and disjoint detours share lanes, but edge-edge crossings, label-route crossings, long lane detours and occasional collinear route overlap remain; ordering and geometry differ from upstream | `layout/graph_core.rs`; crossing minimization, cycle-breaking ranks, cluster layout, label-label constraints | Substantial; dense/cyclic/compound graph corpus and visual comparison |
 | Font measurement lacks shaping/kerning/fallback; missing font glyphs may display differently or not at all | `layout/text.rs`, text port and SVG adapter; Rust shaping, fallback font selection and consistent SVG font resources | Substantial for multilingual parity; script-specific references under pinned fonts |
 | Plain text labels preserve formatting markup literally; escaped newlines are supported, but Creole/rich text is not | Frontend text handling and shared rich-text model; parse Creole, escapes and inline runs | Substantial for full rich text; markup/escaping combination fixtures |
 | Repeated `!include` expands again; upstream duplicate suppression, selectors, `!include_once`, `!include_many`, and `!includesub` are not implemented | `frontend/preprocess.rs`; include modes, selection and dependency tracking | Substantial; versioned reference cases and correct expansion provenance |
@@ -45,7 +47,7 @@ Entries below are unimplemented or partial as identified. Support for one family
 
 | Family / capability | Required native work | Feasibility |
 | --- | --- | --- |
-| Object, deployment, use case; component beyond the flat subset | Dedicated syntax and models; interfaces, ports, containers, specialized node shapes and compound graph constraints | Substantial; shared graph geometry can be reused |
+| Deployment; object, use case and component beyond their flat subsets | Dedicated syntax and models; interfaces, ports, containers, specialized node shapes and compound graph constraints | Substantial; shared graph geometry can be reused |
 | State beyond the flat subset | Hierarchical state model, regions, history/junction/choice/fork pseudostates, notes | Substantial; flat model and graph geometry exist, hierarchy needs compound layout |
 | Activity, current and legacy | Current subset works for start/actions/stop, decisions and while loops; forks, repeats, swimlanes, richer labels and legacy grammar remain | Substantial for complete parity; dedicated control-flow model is now present |
 | Timing | Signal/state events, time-axis constraints, durations and waveform geometry | Substantial; separate time model/layout |

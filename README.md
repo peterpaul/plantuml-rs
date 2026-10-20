@@ -2,7 +2,7 @@
 
 An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. The renderer uses no JVM, Graphviz process, browser, or network renderer. Optional development benchmarks can invoke the official Java implementation.
 
-**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map, activity, flat state and flat component subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
+**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map, activity, flat state, flat component, object and flat use-case subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
 
 ## CLI
 
@@ -13,6 +13,8 @@ cargo run --release --features cli -- examples/diagrams/sequence.puml -o sequenc
 cargo run --release --features cli -- examples/diagrams/classes.puml -o classes.svg
 cargo run --release --features cli -- examples/diagrams/state.puml -o state.svg
 cargo run --release --features cli -- examples/diagrams/components.puml -o components.svg
+cargo run --release --features cli -- examples/diagrams/objects.puml -o objects.svg
+cargo run --release --features cli -- examples/diagrams/usecases.puml -o usecases.svg
 printf '@startuml\nAlice -> Bob: hello\n@enduml\n' | cargo run --release --features cli
 cargo run --release --features cli -- input.puml --output-dir diagrams
 cargo run --release --features cli -- input.puml --include-root ./includes --diagnostics json
@@ -57,7 +59,7 @@ Transitions consume their previous state. Invalid stage ordering does not compil
 
 The application defines ports, domain types carry diagram meaning, and outer adapters implement I/O and SVG. Only the optional CLI accesses files and process streams. No dependency injection framework or async runtime is required.
 
-See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities. [Graph families](docs/graph-families.md) covers node-avoiding class routing, flat states, components, reference checks and measurements.
+See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities. [Graph families](docs/graph-families.md) covers node-avoiding class routing, flat states, components, reference checks and measurements. [Structural expansion](docs/structural-expansion.md) covers cyclic ranks, lane reuse, objects and use cases.
 
 ## Verify and measure
 
