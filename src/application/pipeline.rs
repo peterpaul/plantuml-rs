@@ -15,3 +15,12 @@ impl Pipeline<Loaded> {
     pub fn documents(&self) -> &[SourceDocument] { &self.state.documents }
     pub fn options(&self) -> &Options { &self.options }
 }
+#[derive(Debug)]
+pub struct Expanded { pub(crate) blocks: Vec<crate::frontend::blocks::Block> }
+impl Pipeline<Loaded> {
+    pub fn preprocess(self, resolver: &impl crate::IncludeResolver)->Result<Pipeline<Expanded>,Diagnostic> {
+        let blocks=crate::frontend::preprocess::expand(self.state.documents,resolver,&self.options)?;
+        Ok(Pipeline {state: Expanded{blocks},options:self.options})
+    }
+}
+impl Pipeline<Expanded> { pub fn blocks(&self)->&[crate::frontend::blocks::Block] {&self.state.blocks} }

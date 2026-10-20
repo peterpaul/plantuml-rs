@@ -1,0 +1,40 @@
+use plantuml_rs::*;
+use plantuml_rs::adapters::memory::{MemoryResolver, DenyIncludes};
+fn expand(text: &str, resolver: &impl IncludeResolver) -> Result<Pipeline<Expanded>, Diagnostic> {
+    Pipeline::new(vec![SourceDocument::new("root", text)], Options::default())?.preprocess(resolver)
+}
+#[test]
+fn multiple_blocks_preserve_order() {
+ let p=expand("@startuml first\nA -> B: one\n@enduml\n@startuml second\nB -> A: two\n@enduml", &DenyIncludes).unwrap();
+ assert_eq!(p.blocks().len(),2); assert_eq!(p.blocks()[1].name.as_deref(), Some("second"));
+}
+#[test]
+fn comments_do_not_split_blocks() {
+ let p=expand("@startuml\n/'\n@enduml\n'/\nA -> B: yes\n@enduml",&DenyIncludes).unwrap();
+ assert_eq!(p.blocks()[0].lines.len(),1);
+}
+#[test]
+fn include_cycle_is_bounded() {
+ let resolver=MemoryResolver::new([("a", "!include b"),("b", "!include a")]);
+ assert_eq!(expand("@startuml\n!include a\n@enduml", &resolver).unwrap_err().code, DiagnosticCode::IncludeCycle);
+}
+#[test]
+fn nested_include_diagnostic_retains_origins() {
+ let resolver=MemoryResolver::new([("a", "!include b"),("b", "!procedure nope")]);
+ let err=expand("@startuml\n!include a\n@enduml", &resolver).unwrap_err();
+ assert_eq!(err.code,DiagnosticCode::UnsupportedFeature); assert_eq!(err.span.unwrap().source,"b"); assert_eq!(err.context.len(),2);
+}
+#[test]
+fn unimplemented_directive_is_not_ignored() {
+ assert_eq!(expand("@startuml\n!theme plain\n@enduml",&DenyIncludes).unwrap_err().code, DiagnosticCode::UnsupportedFeature);
+}
+#[test]
+fn malformed_blocks_and_include_budget_fail() {
+ for input in ["@startuml\nA -> B", "@startuml\n@startuml\n@enduml", "@startjson\n{}\n@endjson"] {
+  assert!(expand(input,&DenyIncludes).is_err());
+ }
+ let resolver=MemoryResolver::new([("a","long long long long long")]);
+ let mut options=Options::default(); options.limits.source_bytes=40;
+ let p=Pipeline::new(vec![SourceDocument::new("root","@startuml\n!include a\n@enduml")], options).unwrap();
+ assert_eq!(p.preprocess(&resolver).unwrap_err().code,DiagnosticCode::ResourceLimit);
+}
