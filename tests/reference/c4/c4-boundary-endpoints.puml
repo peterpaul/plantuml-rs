@@ -1,0 +1,18 @@
+@startuml
+!include <C4/C4_Container>
+Person(admin, "Admin")
+System_Boundary(core, "Core") {
+  Container(api, "Api", "Rust")
+  Container_Boundary(inner, "Workers") {
+    Container(worker, "Worker", "Rust")
+  }
+}
+System_Boundary(edge, "Edge") {
+  Container(proxy, "Proxy", "Nginx")
+}
+Rel(admin, core, "Operates")
+Rel(core, edge, "Exposes")
+Rel(worker, core, "Reports")
+Rel(proxy, inner, "Routes")
+Rel(api, worker, "Schedules")
+@enduml

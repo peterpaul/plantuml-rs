@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Context>
+System(shop, "Shop", "Storefront")
+SystemDb(ledger, "Ledger", "Accounts")
+SystemQueue(bus, "Bus", "Events")
+System_Ext(bank, "Bank", "Payments")
+SystemDb_Ext(registry, "Registry", "Records")
+SystemQueue_Ext(feed, "Feed", "Prices")
+Rel(shop, ledger, "Books")
+Rel(shop, bus, "Emits")
+Rel(shop, bank, "Charges", "ISO20022")
+Rel(registry, shop, "Lists")
+Rel(feed, shop, "Streams")
+@enduml

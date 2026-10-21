@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Container>
+Container(web, "Web", "Rust", "Pages")
+ContainerDb(db, "Store", "PostgreSQL", "Rows")
+ContainerQueue(queue, "Jobs", "Kafka", "Tasks")
+Container_Ext(cdn, "Edge", "Varnish", "Caches")
+ContainerDb_Ext(dw, "Warehouse", "Snowflake")
+ContainerQueue_Ext(hooks, "Hooks", "SQS")
+Rel(web, db, "Reads", "SQL")
+Rel(web, queue, "Enqueues")
+Rel(cdn, web, "Proxies", "HTTP")
+Rel(db, dw, "Exports")
+Rel(queue, hooks, "Forwards")
+@enduml

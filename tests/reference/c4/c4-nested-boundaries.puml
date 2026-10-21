@@ -1,0 +1,19 @@
+@startuml
+!include <C4/C4_Container>
+Person(user, "User")
+Enterprise_Boundary(corp, "Corporation") {
+  System_Boundary(sales, "Sales") {
+    Container(crm, "CRM", "Java")
+    ContainerDb(orders, "Orders", "MySQL")
+  }
+  System_Boundary(hr, "People") {
+    Container(payroll, "Payroll", "Go")
+  }
+  Boundary(lab, "Lab", "team") {
+    Container(proto, "Prototype", "Python")
+  }
+}
+Rel(user, crm, "Uses")
+Rel(crm, orders, "Stores")
+Rel(payroll, proto, "Feeds")
+@enduml

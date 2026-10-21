@@ -1,0 +1,15 @@
+{
+ "c4-person": ["Customer", "Shopper", "Courier", "Delivers", "[Van]"],
+ "c4-system": ["Shop", "Storefront", "Ledger", "Bus", "Bank", "Registry", "Feed", "Prices", "Charges", "[ISO20022]", "Streams"],
+ "c4-container": ["Web", "[Rust]", "Pages", "Store", "[PostgreSQL]", "Jobs", "[Kafka]", "Edge", "Warehouse", "Hooks", "Reads", "[SQL]", "Proxies", "[HTTP]"],
+ "c4-component": ["Controller", "[axum]", "Routes", "Repository", "Outbox", "[channel]", "Authenticator", "Cache", "[Redis]", "Broker", "Verifies", "[JWT]", "Relays"],
+ "c4-nested-boundaries": ["Corporation", "[enterprise]", "Sales", "People", "[system]", "Lab", "[team]", "CRM", "Orders", "Payroll", "Prototype", "Uses", "Feeds"],
+ "c4-boundary-endpoints": ["Core", "Workers", "[container]", "Edge", "Admin", "Api", "Worker", "Proxy", "Operates", "Exposes", "Reports", "Routes", "Schedules"],
+ "c4-back-birel": ["Alpha", "Beta", "Gamma", "Notifies", "[Webhook]", "Syncs", "[gRPC]", "Polls"],
+ "c4-direction-hints": ["Center", "North", "South", "East", "West", "Up", "Down", "Right", "Left", "Near", "Both"],
+ "c4-escapes": ["Escapes & <markup>", "A&B", "[x<y]", "it's", "<Gateway>", "[C++]", "a>b", "<xml>&amp;", "[TLS&mTLS]"],
+ "c4-legend": ["Legend", "person", "external system", "container", "system boundary", "Visitor", "Partner", "Platform", "Site", "Data", "[SQLite]", "Browses"],
+ "c4-probe-quote-escape": ["Quoter", "\"quoted\"", "Reader", "Says"],
+ "c4-probe-stereotype": ["Visitor", "Site", "Visits", "«person»", "«system»"],
+ "c4-probe-legend-kinds": ["Legend", "person", "container", "external person", "system boundary"]
+}

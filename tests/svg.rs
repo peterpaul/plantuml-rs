@@ -26,14 +26,14 @@ fn xml_control_characters_are_rejected() {
 #[test]
 fn graph_reference_fixtures_render_natively_with_escaped_labels() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reference");
-    let mut paths: Vec<_> = ["graph-families", "structural-expansion"]
+    let mut paths: Vec<_> = ["graph-families", "structural-expansion", "c4"]
         .iter()
         .flat_map(|d| std::fs::read_dir(root.join(d)).unwrap())
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "puml"))
         .collect();
     paths.sort();
-    assert_eq!(paths.len(), 24);
+    assert_eq!(paths.len(), 37);
     for path in paths {
         let source = std::fs::read_to_string(&path).unwrap();
         let svg = render_svg(&source, &Options::default())

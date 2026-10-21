@@ -1,0 +1,9 @@
+@startuml
+!include <C4/C4_Container>
+Person(p, "Visitor")
+System_Boundary(b, "Platform") {
+  Container(c, "Site", "Rust")
+}
+Rel(p, c, "Browses")
+LAYOUT_WITH_LEGEND()
+@enduml

@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Context>
+System(center, "Center")
+System(north, "North")
+System(south, "South")
+System(east, "East")
+System(west, "West")
+Rel_U(center, north, "Up")
+Rel_Down(center, south, "Down")
+Rel_R(center, east, "Right")
+Rel_Left(center, west, "Left")
+Rel_Neighbor(north, east, "Near")
+BiRel_D(west, south, "Both")
+@enduml

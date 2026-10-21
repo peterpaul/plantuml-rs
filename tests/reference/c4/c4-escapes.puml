@@ -1,0 +1,7 @@
+@startuml
+!include <C4/C4_Container>
+title Escapes & <markup>
+Container(a, "A&B", "x<y", "it's")
+Container(b, "<Gateway>", "C++", "a>b")
+Rel(a, b, "<xml>&amp;", "TLS&mTLS")
+@enduml
