@@ -2,6 +2,7 @@
 //!
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
+use super::graph_groups::{GapFrame, GroupGeometry, GroupPlan};
 use super::graph_lanes::{LaneInterval, assign_lanes};
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, Limits, Point};
@@ -12,22 +13,25 @@ pub(crate) struct GraphEdgeSpec {
     pub from_label_size: Option<(f64, f64)>,
     pub to_label_size: Option<(f64, f64)>,
 }
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct EdgeGeometry {
     pub points: Vec<Point>,
     pub label: Option<Bounds>,
     pub from_label: Option<Bounds>,
     pub to_label: Option<Bounds>,
 }
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(crate) struct GraphGeometry {
     pub nodes: Vec<Bounds>,
     pub edges: Vec<EdgeGeometry>,
 }
-fn valid_size(size: (f64, f64)) -> bool {
+pub(super) fn valid_size(size: (f64, f64)) -> bool {
     size.0.is_finite() && size.1.is_finite() && size.0 >= 0.0 && size.1 >= 0.0
 }
-fn check_inputs(sizes: &[(f64, f64)], edges: &[GraphEdgeSpec]) -> Result<(), Diagnostic> {
+pub(super) fn check_inputs(
+    sizes: &[(f64, f64)],
+    edges: &[GraphEdgeSpec],
+) -> Result<(), Diagnostic> {
     if !sizes.iter().copied().all(valid_size) {
         return Err(Diagnostic::new(
             DiagnosticCode::InvalidMetrics,
@@ -59,7 +63,7 @@ const TRACK: f64 = 12.0;
 /// Horizontal spacing between exterior lanes.
 const LANE: f64 = 14.0;
 /// Horizontal gap between neighboring nodes in one row.
-const COLUMN_GAP: f64 = 40.0;
+pub(super) const COLUMN_GAP: f64 = 40.0;
 /// Terminal corridor: holds 14-unit diamonds and 9-unit arrowheads before the first track.
 const CORRIDOR: f64 = 24.0;
 /// Endpoint labels start beyond this distance from a row so they never cover
@@ -129,6 +133,19 @@ pub(crate) fn layout_geometry_with_attachments(
     origin: Point,
     limits: &Limits,
 ) -> Result<GraphGeometry, Diagnostic> {
+    layout_core(sizes, edges, policies, None, origin, limits).map(|(geometry, _)| geometry)
+}
+/// Shared layout. Without a plan this is the flat layout; a [`GroupPlan`] reorders rows,
+/// reserves border and header space in the gaps and places nodes in group bands. Ranking,
+/// track allocation, lanes, ports and routing are the same in both cases.
+pub(super) fn layout_core(
+    sizes: &[(f64, f64)],
+    edges: &[GraphEdgeSpec],
+    policies: &[AttachmentPolicy],
+    mut plan: Option<&mut GroupPlan<'_>>,
+    origin: Point,
+    limits: &Limits,
+) -> Result<(GraphGeometry, Vec<GroupGeometry>), Diagnostic> {
     check_inputs(sizes, edges)?;
     if policies.len() != sizes.len() {
         return Err(Diagnostic::new(
@@ -137,7 +154,10 @@ pub(crate) fn layout_geometry_with_attachments(
         ));
     }
     let n = sizes.len();
-    let rows = super::graph_rank::rank_rows(n, edges);
+    let mut rows = super::graph_rank::rank_rows(n, edges);
+    if let Some(plan) = plan.as_deref_mut() {
+        plan.order_rows(&mut rows);
+    }
     let mut row_of = vec![0usize; n];
     let mut position = vec![0.0f64; n];
     for (r, row) in rows.iter().enumerate() {
@@ -227,7 +247,10 @@ pub(crate) fn layout_geometry_with_attachments(
         edge_gaps.push((first, second));
     }
     let last_gap = gaps.len() - 1;
+    // Group bottom borders follow the upper row's margin; headers precede the lower row's.
+    let reserves = plan.as_deref_mut().map(|p| p.reserves(gaps.len()));
     for (g, gap) in gaps.iter_mut().enumerate() {
+        let (borders, headers) = reserves.as_ref().map_or((0.0, 0.0), |r| r[g]);
         for (margin, stack) in [
             (&mut gap.top_margin, gap.top_stack),
             (&mut gap.bottom_margin, gap.bottom_stack),
@@ -236,20 +259,34 @@ pub(crate) fn layout_geometry_with_attachments(
                 *margin = margin.max(DECORATION_DEPTH + stack + CLEAR);
             }
         }
-        let mut offset = gap.top_margin;
+        let mut offset = gap.top_margin + borders;
         for track in &mut gap.tracks {
             track.offset = offset;
             let label = edges[track.edge].label_size.filter(|_| track.labelled);
             offset += label.map_or(TRACK, |(_, h)| (h + 2.0 * CLEAR).max(TRACK));
         }
-        gap.height = if gap.tracks.is_empty() {
+        let reserved = borders > 0.0 || headers > 0.0;
+        gap.height = if gap.tracks.is_empty() && !reserved {
             if g == 0 || g == last_gap {
                 0.0
             } else {
                 MIN_ROW_GAP
             }
+        } else if gap.tracks.is_empty() && (g == 0 || g == last_gap) {
+            // Outer gaps hold only the borders below or the headers above their one row.
+            let below = if borders > 0.0 {
+                gap.top_margin + borders
+            } else {
+                0.0
+            };
+            let above = if headers > 0.0 {
+                headers + gap.bottom_margin
+            } else {
+                0.0
+            };
+            below + above
         } else {
-            (offset + gap.bottom_margin).max(MIN_ROW_GAP)
+            (offset + headers + gap.bottom_margin).max(MIN_ROW_GAP)
         };
     }
     // Horizontal placement: exterior lanes, then centered rows with self-loop reserves.
@@ -267,7 +304,13 @@ pub(crate) fn layout_geometry_with_attachments(
             .sum::<f64>()
             + COLUMN_GAP * row.len().saturating_sub(1) as f64
     };
-    let max_width = rows.iter().map(|r| row_width(r)).fold(0.0, f64::max);
+    let (placed, max_width) = match plan.as_deref_mut() {
+        Some(plan) => {
+            let (xs, width) = plan.place(&rows, &|id| sizes[id].0 + reserve(id), left_start);
+            (Some(xs), width)
+        }
+        None => (None, rows.iter().map(|r| row_width(r)).fold(0.0, f64::max)),
+    };
     let mut bounds = vec![Bounds::default(); n];
     let mut y = origin.y;
     for (r, row) in rows.iter().enumerate() {
@@ -278,7 +321,7 @@ pub(crate) fn layout_geometry_with_attachments(
         for &id in row {
             let (w, h) = sizes[id];
             bounds[id] = Bounds {
-                x,
+                x: placed.as_ref().map_or(x, |xs| xs[id]),
                 y,
                 width: w,
                 height: h,
@@ -325,8 +368,9 @@ pub(crate) fn layout_geometry_with_attachments(
         }
     }
     let [left_lanes, _] = lane_counts;
+    let mut shift = 0.0;
     if left_lanes > 0 {
-        let shift = LANE * left_lanes as f64 + 20.0;
+        shift = LANE * left_lanes as f64 + 20.0;
         for b in &mut bounds {
             b.x += shift;
         }
@@ -503,9 +547,22 @@ pub(crate) fn layout_geometry_with_attachments(
             to_label: end_label(e.to_label_size, to_side, e.to, qx, 1),
         });
     }
+    let group_geometry = plan.as_deref().map_or_else(Vec::new, |plan| {
+        let frames: Vec<GapFrame> = gaps
+            .iter()
+            .map(|gap| GapFrame {
+                y: gap.y,
+                height: gap.height,
+                top_margin: gap.top_margin,
+                bottom_margin: gap.bottom_margin,
+            })
+            .collect();
+        plan.geometry(&frames, shift)
+    });
     let extents = bounds
         .iter()
         .copied()
+        .chain(group_geometry.iter().map(|g| g.bounds))
         .chain(
             result
                 .iter()
@@ -524,10 +581,13 @@ pub(crate) fn layout_geometry_with_attachments(
             "graph layout exceeds the dimension limit",
         ));
     }
-    Ok(GraphGeometry {
-        nodes: bounds,
-        edges: result,
-    })
+    Ok((
+        GraphGeometry {
+            nodes: bounds,
+            edges: result,
+        },
+        group_geometry,
+    ))
 }
 /// Remove repeated points and collinear interior points of an orthogonal route.
 fn simplify(points: &mut Vec<Point>) {
@@ -544,8 +604,131 @@ fn simplify(points: &mut Vec<Point>) {
         }
     }
 }
+/// Shared stress fixtures and guarantee checks for the core and grouped geometry tests.
+#[cfg(test)]
+pub(crate) mod test_support {
+    use super::{EdgeGeometry, GraphEdgeSpec, GraphGeometry};
+    use crate::domain::scene::pt;
+    use crate::{Bounds, Point};
+    /// Deterministic pseudo-random generator shared by the stress fixtures.
+    pub(crate) struct Lcg(pub u64);
+    impl Lcg {
+        pub(crate) fn next(&mut self, m: u64) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 33) % m
+        }
+    }
+    /// Pseudo-random graph with uneven sizes, skips, cycles, self and parallel edges.
+    pub(crate) fn stress_graph(
+        seed: u64,
+        nodes: u64,
+        edges: usize,
+    ) -> (Vec<(f64, f64)>, Vec<GraphEdgeSpec>) {
+        let mut rng = Lcg(seed);
+        let sizes: Vec<_> = (0..nodes)
+            .map(|_| (10.0 + rng.next(200) as f64, 10.0 + rng.next(150) as f64))
+            .collect();
+        let specs: Vec<_> = (0..edges)
+            .map(|_| {
+                let from = rng.next(nodes) as usize;
+                let to = if rng.next(8) == 0 {
+                    from
+                } else {
+                    rng.next(nodes) as usize
+                };
+                let label = |rng: &mut Lcg| {
+                    (rng.next(3) > 0)
+                        .then(|| (5.0 + rng.next(120) as f64, 8.0 + rng.next(60) as f64))
+                };
+                GraphEdgeSpec {
+                    from,
+                    to,
+                    label_size: label(&mut rng),
+                    from_label_size: label(&mut rng),
+                    to_label_size: label(&mut rng),
+                }
+            })
+            .collect();
+        (sizes, specs)
+    }
+    pub(crate) fn touches(b: &Bounds, p: Point) -> bool {
+        let e = 0.01;
+        let in_x = p.x >= b.x - e && p.x <= b.x + b.width + e;
+        let in_y = p.y >= b.y - e && p.y <= b.y + b.height + e;
+        (in_x && ((p.y - b.y).abs() < e || (p.y - b.y - b.height).abs() < e))
+            || (in_y && ((p.x - b.x).abs() < e || (p.x - b.x - b.width).abs() < e))
+    }
+    pub(crate) fn interior_hit(b: &Bounds, a: Point, c: Point, pad: f64) -> bool {
+        a.x.max(c.x) > b.x - pad
+            && a.x.min(c.x) < b.x + b.width + pad
+            && a.y.max(c.y) > b.y - pad
+            && a.y.min(c.y) < b.y + b.height + pad
+    }
+    pub(crate) fn labels(e: &EdgeGeometry) -> impl Iterator<Item = Bounds> {
+        [e.label, e.from_label, e.to_label].into_iter().flatten()
+    }
+    /// Nodes are disjoint, routes are orthogonal, end on their nodes and enter no node,
+    /// labels keep 4 units from nodes and are pairwise disjoint.
+    pub(crate) fn assert_core_guarantees(g: &GraphGeometry, specs: &[GraphEdgeSpec]) {
+        for (i, a) in g.nodes.iter().enumerate() {
+            for b in &g.nodes[i + 1..] {
+                assert!(!interior_hit(
+                    a,
+                    pt(b.x, b.y),
+                    pt(b.x + b.width, b.y + b.height),
+                    1.0
+                ));
+            }
+        }
+        for (e, spec) in g.edges.iter().zip(specs) {
+            assert!(touches(&g.nodes[spec.from], e.points[0]));
+            assert!(touches(&g.nodes[spec.to], *e.points.last().unwrap()));
+            if spec.from == spec.to {
+                assert!(e.points.len() == 5);
+            }
+            let last = e.points.len() - 2;
+            for (i, s) in e.points.windows(2).enumerate() {
+                // Same tolerance as `simplify`, which merges points closer than 1e-9.
+                let orthogonal = (s[0].x - s[1].x).abs() < 1e-9 || (s[0].y - s[1].y).abs() < 1e-9;
+                assert!(orthogonal, "diagonal {:?}", e.points);
+                for b in &g.nodes {
+                    assert!(!interior_hit(b, s[0], s[1], -0.01), "route enters node");
+                    if i != 0 && i != last {
+                        assert!(
+                            !interior_hit(b, s[0], s[1], 0.01),
+                            "nonterminal touches node"
+                        );
+                    }
+                }
+            }
+            for l in labels(e) {
+                for b in &g.nodes {
+                    let corner = pt(l.x + l.width, l.y + l.height);
+                    assert!(
+                        !interior_hit(b, pt(l.x, l.y), corner, 4.0 - 0.01),
+                        "label near node"
+                    );
+                }
+            }
+        }
+        let all: Vec<_> = g.edges.iter().flat_map(labels).collect();
+        for (i, a) in all.iter().enumerate() {
+            for b in &all[i + 1..] {
+                let corner = pt(b.x + b.width, b.y + b.height);
+                assert!(
+                    !interior_hit(a, pt(b.x, b.y), corner, -0.01),
+                    "labels overlap"
+                );
+            }
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
+    use super::test_support::touches;
     use super::*;
     fn edge(from: usize, to: usize) -> GraphEdgeSpec {
         GraphEdgeSpec {
@@ -555,13 +738,6 @@ mod tests {
             from_label_size: None,
             to_label_size: None,
         }
-    }
-    fn touches(b: &Bounds, p: Point) -> bool {
-        let e = 0.01;
-        let in_x = p.x >= b.x - e && p.x <= b.x + b.width + e;
-        let in_y = p.y >= b.y - e && p.y <= b.y + b.height + e;
-        (in_x && ((p.y - b.y).abs() < e || (p.y - b.y - b.height).abs() < e))
-            || (in_y && ((p.x - b.x).abs() < e || (p.x - b.x - b.width).abs() < e))
     }
     #[test]
     fn geometry_results_keep_input_indexes() {
@@ -597,99 +773,12 @@ mod tests {
         let err = layout_geometry(&sizes, &[labelled], pt(0.0, 0.0), &limits).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::InvalidMetrics);
     }
-    fn interior_hit(b: &Bounds, a: Point, c: Point, pad: f64) -> bool {
-        a.x.max(c.x) > b.x - pad
-            && a.x.min(c.x) < b.x + b.width + pad
-            && a.y.max(c.y) > b.y - pad
-            && a.y.min(c.y) < b.y + b.height + pad
-    }
     #[test]
     fn routes_and_labels_clear_every_node() {
         // Deterministic pseudo-random graph with uneven sizes, skips, cycles, self and parallel edges.
-        let mut seed = 7u64;
-        let mut next = |m: u64| {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (seed >> 33) % m
-        };
-        let sizes: Vec<_> = (0..40)
-            .map(|_| (10.0 + next(200) as f64, 10.0 + next(150) as f64))
-            .collect();
-        let specs: Vec<_> = (0..90)
-            .map(|_| {
-                let from = next(40) as usize;
-                let to = if next(8) == 0 {
-                    from
-                } else {
-                    next(40) as usize
-                };
-                let label = |rand: &mut dyn FnMut(u64) -> u64| {
-                    (rand(3) > 0).then(|| (5.0 + rand(120) as f64, 8.0 + rand(60) as f64))
-                };
-                GraphEdgeSpec {
-                    from,
-                    to,
-                    label_size: label(&mut next),
-                    from_label_size: label(&mut next),
-                    to_label_size: label(&mut next),
-                }
-            })
-            .collect();
+        let (sizes, specs) = test_support::stress_graph(7, 40, 90);
         let g = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &Limits::default()).unwrap();
-        for (i, a) in g.nodes.iter().enumerate() {
-            for b in &g.nodes[i + 1..] {
-                assert!(!interior_hit(
-                    a,
-                    pt(b.x, b.y),
-                    pt(b.x + b.width, b.y + b.height),
-                    1.0
-                ));
-            }
-        }
-        for (e, spec) in g.edges.iter().zip(&specs) {
-            assert!(touches(&g.nodes[spec.from], e.points[0]));
-            assert!(touches(&g.nodes[spec.to], *e.points.last().unwrap()));
-            if spec.from == spec.to {
-                assert!(e.points.len() == 5);
-            }
-            let last = e.points.len() - 2;
-            for (i, s) in e.points.windows(2).enumerate() {
-                assert!(s[0].x == s[1].x || s[0].y == s[1].y, "diagonal");
-                for b in &g.nodes {
-                    assert!(!interior_hit(b, s[0], s[1], -0.01), "route enters node");
-                    if i != 0 && i != last {
-                        assert!(
-                            !interior_hit(b, s[0], s[1], 0.01),
-                            "nonterminal touches node"
-                        );
-                    }
-                }
-            }
-            for l in [e.label, e.from_label, e.to_label].into_iter().flatten() {
-                for b in &g.nodes {
-                    let corner = pt(l.x + l.width, l.y + l.height);
-                    assert!(
-                        !interior_hit(b, pt(l.x, l.y), corner, 4.0 - 0.01),
-                        "label near node"
-                    );
-                }
-            }
-        }
-        let labels: Vec<_> = g
-            .edges
-            .iter()
-            .flat_map(|e| [e.label, e.from_label, e.to_label].into_iter().flatten())
-            .collect();
-        for (i, a) in labels.iter().enumerate() {
-            for b in &labels[i + 1..] {
-                let corner = pt(b.x + b.width, b.y + b.height);
-                assert!(
-                    !interior_hit(a, pt(b.x, b.y), corner, -0.01),
-                    "labels overlap"
-                );
-            }
-        }
+        test_support::assert_core_guarantees(&g, &specs);
         let tiny = Limits {
             dimension: 300.0,
             ..Limits::default()
