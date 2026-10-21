@@ -2,7 +2,7 @@
 //!
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
-use super::graph_groups::{GapFrame, GroupGeometry, GroupPlan};
+use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
 use super::graph_lanes::{LaneInterval, assign_lanes};
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, Limits, Point};
@@ -65,14 +65,14 @@ const LANE: f64 = 14.0;
 /// Horizontal gap between neighboring nodes in one row.
 pub(super) const COLUMN_GAP: f64 = 40.0;
 /// Terminal corridor: holds 14-unit diamonds and 9-unit arrowheads before the first track.
-const CORRIDOR: f64 = 24.0;
+pub(super) const CORRIDOR: f64 = 24.0;
 /// Endpoint labels start beyond this distance from a row so they never cover
 /// 14-unit diamonds or 9-unit arrowheads in the terminal corridor.
-const DECORATION_DEPTH: f64 = 16.0;
+pub(super) const DECORATION_DEPTH: f64 = 16.0;
 /// Minimum height of a gap between two rows.
 const MIN_ROW_GAP: f64 = 50.0;
 /// Clearance between labels and the nodes or tracks they follow.
-const CLEAR: f64 = 4.0;
+pub(super) const CLEAR: f64 = 4.0;
 /// Length of the final stub into a Cardinal side midpoint; holds a 9-unit arrowhead and
 /// stays inside the 24-unit terminal corridor.
 const STUB: f64 = 14.0;
@@ -90,6 +90,30 @@ enum Side {
     Top,
     Bottom,
     Right,
+}
+/// Route of an edge with a group end. Group borders lie in gaps, so every group end has a
+/// fixed gap and every node end exits toward it.
+#[derive(Clone, Copy)]
+enum BorderRoute {
+    /// One track, or two tracks joined by a local column or an exterior lane. The label
+    /// follows the second track when the route leaves a node straight to it.
+    Tracks {
+        first: usize,
+        second: Option<usize>,
+        label_second: bool,
+    },
+    /// From a descendant to the inside of an ancestor's bottom border: straight down, or
+    /// from the descendant's gap track through the ancestor's left padding when the
+    /// descendant's column is blocked. Without a track the label is stacked inside the
+    /// border.
+    Inner {
+        first: Option<usize>,
+        center: Option<f64>,
+    },
+}
+struct BorderEdge {
+    ends: [End; 2],
+    route: BorderRoute,
 }
 /// One horizontal route segment allocated to a gap before placement.
 struct Track {
@@ -184,7 +208,120 @@ pub(super) fn layout_core(
     let mut self_loops = vec![0usize; n];
     let mut self_index = Vec::with_capacity(edges.len());
     let mut label_offsets: Vec<[f64; 2]> = Vec::with_capacity(edges.len());
+    let mut borders: Vec<Option<BorderEdge>> = Vec::new();
+    if let Some(plan) = plan.as_deref() {
+        borders = edges
+            .iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let ends = plan.resolve(i, (e.from, e.to), &row_of)?;
+                // Placeholder route; classified below.
+                let route = BorderRoute::Inner {
+                    first: None,
+                    center: None,
+                };
+                Some(BorderEdge { ends, route })
+            })
+            .collect();
+    }
     for (index, e) in edges.iter().enumerate() {
+        if let Some(border) = borders.get_mut(index).and_then(Option::as_mut) {
+            let plan = plan.as_deref_mut().expect("group ends come with a plan");
+            let fixed = border.ends.map(|end| match end {
+                End::Node(_) => None,
+                End::Top(k) => Some(plan.span(k).0),
+                End::Bottom(k) | End::Inner(k) => Some(plan.span(k).1 + 1),
+            });
+            // A node end exits toward the group end's gap.
+            let exit = |slot: usize| match border.ends[slot] {
+                End::Node(id) => {
+                    let toward = fixed[1 - slot].expect("one end is a group");
+                    if toward > row_of[id] {
+                        (row_of[id] + 1, Side::Bottom)
+                    } else {
+                        (row_of[id], Side::Top)
+                    }
+                }
+                _ => (fixed[slot].expect("group end"), Side::Bottom),
+            };
+            let ((gx, from_side), (gy, to_side)) = (exit(0), exit(1));
+            let mut track = |gap: usize, labelled: bool| {
+                gaps[gap].tracks.push(Track {
+                    edge: index,
+                    labelled,
+                    offset: 0.0,
+                });
+            };
+            let inner = border.ends.iter().position(|e| matches!(e, End::Inner(_)));
+            border.route = if let Some(slot) = inner {
+                // The descendant's gap is above or equal to the ancestor's bottom gap.
+                let own = if slot == 0 { gy } else { gx };
+                let first = (own != fixed[slot].expect("group end")).then_some(own);
+                if let Some(first) = first {
+                    track(first, true);
+                }
+                BorderRoute::Inner {
+                    first,
+                    center: None,
+                }
+            } else if gx == gy {
+                track(gx, true);
+                BorderRoute::Tracks {
+                    first: gx,
+                    second: None,
+                    label_second: false,
+                }
+            } else {
+                let label_second = matches!(border.ends[0], End::Node(_))
+                    && !matches!(border.ends[1], End::Node(_));
+                track(gx, !label_second);
+                track(gy, label_second);
+                BorderRoute::Tracks {
+                    first: gx,
+                    second: Some(gy),
+                    label_second,
+                }
+            };
+            let mut offsets = [0.0; 2];
+            for (slot, (side, size)) in [(from_side, e.from_label_size), (to_side, e.to_label_size)]
+                .into_iter()
+                .enumerate()
+            {
+                let height = size.map(|(_, h)| h);
+                offsets[slot] = match border.ends[slot] {
+                    End::Node(node) => {
+                        let Some(h) = height else { continue };
+                        let gap = match side {
+                            Side::Top => &mut gaps[row_of[node]].bottom_stack,
+                            _ => &mut gaps[row_of[node] + 1].top_stack,
+                        };
+                        let offset = DECORATION_DEPTH + *gap;
+                        *gap += h + CLEAR;
+                        offset
+                    }
+                    End::Top(k) => plan.reserve_end(k, Region::Top, height),
+                    End::Bottom(k) => plan.reserve_end(k, Region::Below, height),
+                    End::Inner(k) => plan.reserve_end(k, Region::Above, height),
+                };
+            }
+            if let (
+                Some(slot),
+                BorderRoute::Inner {
+                    first: None,
+                    center,
+                },
+            ) = (inner, &mut border.route)
+                && let (End::Inner(k), Some((_, h))) = (border.ends[slot], e.label_size)
+            {
+                *center = Some(plan.reserve_end(k, Region::Above, Some(h)));
+            }
+            label_offsets.push(offsets);
+            shapes.push(Shape::Adjacent);
+            sides.push((from_side, to_side));
+            edge_gaps.push((gx, None));
+            self_index.push(0);
+            continue;
+        }
         let (a, b) = (row_of[e.from], row_of[e.to]);
         let shape = if e.from == e.to {
             Shape::SelfLoop
@@ -360,6 +497,66 @@ pub(super) fn layout_core(
             });
         }
     }
+    // Group-end routes cross rows through a local column only where it reaches the end
+    // from outside its border; inner routes drop straight when the descendant's column is
+    // clear, otherwise they use the ancestor's left padding.
+    let mut direct = vec![false; edges.len()];
+    if let Some(plan) = plan.as_deref() {
+        let column_blocked = |between: &[Vec<usize>], (x, width): (f64, f64)| {
+            between.iter().flatten().any(|id| {
+                let b = bounds[*id];
+                b.x < x + width + CLEAR && x < b.x + b.width + reserve(*id) + CLEAR
+            })
+        };
+        let envelope = |end: End| match end {
+            End::Node(id) => (bounds[id].x, bounds[id].width),
+            End::Top(k) | End::Bottom(k) | End::Inner(k) => plan.band(k),
+        };
+        let middle = |end: End| {
+            let (x, width) = envelope(end);
+            x + width / 2.0
+        };
+        for (index, border) in borders.iter().enumerate() {
+            let Some(border) = border else { continue };
+            match border.route {
+                BorderRoute::Tracks {
+                    first,
+                    second: Some(second),
+                    label_second,
+                } => {
+                    let between = &rows[first.min(second)..first.max(second)];
+                    // The column leaves a node straight to the second track, or reaches the
+                    // to end from the first track.
+                    let column = match border.ends {
+                        [from, _] if label_second => Some(envelope(from)),
+                        [_, to @ (End::Node(_) | End::Top(_))] => Some(envelope(to)),
+                        [_, to @ End::Bottom(_)] if first > second => Some(envelope(to)),
+                        _ => None,
+                    };
+                    if column.is_none_or(|c| column_blocked(between, c)) {
+                        let mid = (middle(border.ends[0]) + middle(border.ends[1])) / 2.0;
+                        let left = mid <= left_start + max_width / 2.0;
+                        sides_intervals[usize::from(!left)].push(LaneInterval {
+                            start_gap: first,
+                            end_gap: second,
+                            edge: index,
+                        });
+                    }
+                }
+                BorderRoute::Inner { first, .. } => {
+                    let slot = usize::from(matches!(border.ends[0], End::Inner(_)));
+                    let (End::Inner(k), own) = (border.ends[1 - slot], border.ends[slot]) else {
+                        unreachable!("inner routes have one inner end");
+                    };
+                    direct[index] = first.is_none_or(|first| {
+                        let between = &rows[first..plan.span(k).1 + 1];
+                        !column_blocked(between, envelope(own))
+                    });
+                }
+                BorderRoute::Tracks { .. } => {}
+            }
+        }
+    }
     let mut lane_counts = [0usize; 2];
     for (side, intervals) in sides_intervals.iter().enumerate() {
         for (edge, lane) in assign_lanes(intervals) {
@@ -381,6 +578,18 @@ pub(super) fn layout_core(
         } else {
             0.0
         };
+    let group_geometry = plan.as_deref().map_or_else(Vec::new, |plan| {
+        let frames: Vec<GapFrame> = gaps
+            .iter()
+            .map(|gap| GapFrame {
+                y: gap.y,
+                height: gap.height,
+                top_margin: gap.top_margin,
+                bottom_margin: gap.bottom_margin,
+            })
+            .collect();
+        plan.geometry(&frames, shift)
+    });
     let lane_x = |(left, k): (bool, usize)| {
         if left {
             origin.x + LANE * (left_lanes - k) as f64 - LANE / 2.0
@@ -412,7 +621,48 @@ pub(super) fn layout_core(
     };
     let center = |id: usize| bounds[id].x + bounds[id].width / 2.0;
     let mut attachments: Vec<Vec<(f64, usize, bool)>> = vec![Vec::new(); 2 * n];
+    // Group border ports: top and outside-bottom slots, and inner padding columns.
+    let mut border_slots: Vec<Vec<(f64, usize, bool)>> = vec![Vec::new(); 2 * group_geometry.len()];
+    let mut padding: Vec<Vec<(usize, bool)>> = vec![Vec::new(); group_geometry.len()];
+    let group_center = |k: usize| group_geometry[k].bounds.x + group_geometry[k].bounds.width / 2.0;
+    for (index, border) in borders.iter().enumerate() {
+        let Some(border) = border else { continue };
+        let inner = match border.ends {
+            [End::Inner(k), _] | [_, End::Inner(k)] => Some(k),
+            _ => None,
+        };
+        let toward = |own: End, other: End| match (lanes[index], inner) {
+            (Some(lane), _) => lane_x(lane),
+            (None, Some(k)) if !direct[index] => group_geometry[k].bounds.x,
+            (None, Some(_)) => match own {
+                End::Node(id) => center(id),
+                End::Top(k) | End::Bottom(k) | End::Inner(k) => group_center(k),
+            },
+            (None, None) => match other {
+                End::Node(id) => center(id),
+                End::Top(k) | End::Bottom(k) | End::Inner(k) => group_center(k),
+            },
+        };
+        for (is_from, side, own, other) in [
+            (true, sides[index].0, border.ends[0], border.ends[1]),
+            (false, sides[index].1, border.ends[1], border.ends[0]),
+        ] {
+            let entry = (toward(own, other), index, is_from);
+            match own {
+                End::Node(id) => {
+                    attachments[2 * id + usize::from(side != Side::Top)].push(entry);
+                }
+                End::Top(k) => border_slots[2 * k].push(entry),
+                End::Bottom(k) => border_slots[2 * k + 1].push(entry),
+                End::Inner(k) if !direct[index] => padding[k].push((index, is_from)),
+                End::Inner(_) => {}
+            }
+        }
+    }
     for (index, e) in edges.iter().enumerate() {
+        if borders.get(index).is_some_and(Option::is_some) {
+            continue;
+        }
         let toward = |other: usize| match (shapes[index], lanes[index]) {
             (Shape::SelfLoop, _) => loop_geometry(index).1,
             (_, Some(lane)) => lane_x(lane),
@@ -449,6 +699,44 @@ pub(super) fn layout_core(
             }
         }
     }
+    let mut set_port = |index: usize, is_from: bool, x: f64| {
+        if is_from {
+            ports[index].0 = x;
+        } else {
+            ports[index].1 = x;
+        }
+    };
+    for (slot, list) in border_slots.iter_mut().enumerate() {
+        list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(b.2.cmp(&a.2)));
+        let b = group_geometry[slot / 2].bounds;
+        let count = list.len();
+        for (k, (_, index, is_from)) in list.iter().enumerate() {
+            set_port(
+                *index,
+                *is_from,
+                b.x + b.width * (k + 1) as f64 / (count + 1) as f64,
+            );
+        }
+    }
+    for (k, list) in padding.iter().enumerate() {
+        let b = group_geometry[k].bounds;
+        let count = list.len();
+        for (j, (index, is_from)) in list.iter().enumerate() {
+            set_port(
+                *index,
+                *is_from,
+                b.x + GROUP_PAD * (j + 1) as f64 / (count + 1) as f64,
+            );
+        }
+    }
+    // A straight inner route shares the descendant's port.
+    for (index, border) in borders.iter().enumerate() {
+        match border.as_ref().map(|b| b.ends) {
+            Some([End::Inner(_), _]) if direct[index] => ports[index].0 = ports[index].1,
+            Some([_, End::Inner(_)]) if direct[index] => ports[index].1 = ports[index].0,
+            _ => {}
+        }
+    }
     let side_y = |id: usize, side: Side| match side {
         Side::Top => bounds[id].y,
         _ => bounds[id].y + bounds[id].height,
@@ -458,6 +746,26 @@ pub(super) fn layout_core(
         let (from_side, to_side) = sides[index];
         let (px, qx) = ports[index];
         let (first, second) = edge_gaps[index];
+        let border = borders.get(index).and_then(Option::as_ref);
+        if let Some(border) = border {
+            result.push(border_geometry(BorderInputs {
+                index,
+                e,
+                border,
+                ports: (px, qx),
+                sides: (from_side, to_side),
+                lane: lanes[index].map(lane_x),
+                direct: direct[index],
+                offsets: label_offsets[index],
+                groups: &group_geometry,
+                bounds: &bounds,
+                policies,
+                gaps: &gaps,
+                row_of: &row_of,
+                track_y: &track_y,
+            }));
+            continue;
+        }
         let t1 = track_y(first, index, true);
         let end = pt(qx, side_y(e.to, to_side));
         let mut points = match (shapes[index], second, lanes[index]) {
@@ -547,18 +855,6 @@ pub(super) fn layout_core(
             to_label: end_label(e.to_label_size, to_side, e.to, qx, 1),
         });
     }
-    let group_geometry = plan.as_deref().map_or_else(Vec::new, |plan| {
-        let frames: Vec<GapFrame> = gaps
-            .iter()
-            .map(|gap| GapFrame {
-                y: gap.y,
-                height: gap.height,
-                top_margin: gap.top_margin,
-                bottom_margin: gap.bottom_margin,
-            })
-            .collect();
-        plan.geometry(&frames, shift)
-    });
     let extents = bounds
         .iter()
         .copied()
@@ -588,6 +884,166 @@ pub(super) fn layout_core(
         },
         group_geometry,
     ))
+}
+/// Placed state needed to build one group-end route.
+struct BorderInputs<'a> {
+    index: usize,
+    e: &'a GraphEdgeSpec,
+    border: &'a BorderEdge,
+    ports: (f64, f64),
+    sides: (Side, Side),
+    lane: Option<f64>,
+    direct: bool,
+    offsets: [f64; 2],
+    groups: &'a [GroupGeometry],
+    bounds: &'a [Bounds],
+    policies: &'a [AttachmentPolicy],
+    gaps: &'a [Gap],
+    row_of: &'a [usize],
+    track_y: &'a dyn Fn(usize, usize, bool) -> f64,
+}
+/// Route and labels of an edge with a group end. Border ends are terminal points like
+/// node sides; node ends use the node attachment rules.
+fn border_geometry(input: BorderInputs<'_>) -> EdgeGeometry {
+    let BorderInputs {
+        index,
+        e,
+        border,
+        ports: (px, qx),
+        sides,
+        lane,
+        direct,
+        offsets,
+        groups,
+        bounds,
+        policies,
+        gaps,
+        row_of,
+        track_y,
+    } = input;
+    let side_y = |id: usize, side: Side| match side {
+        Side::Top => bounds[id].y,
+        _ => bounds[id].y + bounds[id].height,
+    };
+    let bottom = |k: usize| groups[k].bounds.y + groups[k].bounds.height;
+    let point = |end: End, side: Side, x: f64| match end {
+        End::Node(id) => pt(x, side_y(id, side)),
+        End::Top(k) => pt(x, groups[k].bounds.y),
+        End::Bottom(k) | End::Inner(k) => pt(x, bottom(k)),
+    };
+    let [from, to] = border.ends;
+    let start = point(from, sides.0, px);
+    let end = point(to, sides.1, qx);
+    let mut label_track = None;
+    let mut points = match border.route {
+        BorderRoute::Tracks {
+            first,
+            second,
+            label_second,
+        } => match second {
+            None => {
+                let t1 = track_y(first, index, true);
+                label_track = Some((t1, px.min(qx)));
+                vec![start, pt(px, t1), pt(qx, t1), end]
+            }
+            Some(second) => {
+                let t1 = track_y(first, index, !label_second);
+                let t2 = track_y(second, index, label_second);
+                label_track = Some(match (label_second, lane) {
+                    (true, l) => (t2, qx.min(l.unwrap_or(px))),
+                    (false, l) => (t1, px.min(l.unwrap_or(qx))),
+                });
+                match lane {
+                    Some(lx) => vec![start, pt(px, t1), pt(lx, t1), pt(lx, t2), pt(qx, t2), end],
+                    None if label_second => vec![start, pt(px, t2), pt(qx, t2), end],
+                    None => vec![start, pt(px, t1), pt(qx, t1), end],
+                }
+            }
+        },
+        BorderRoute::Inner { first, .. } => match first {
+            Some(first) => {
+                let t1 = track_y(first, index, true);
+                label_track = Some((t1, px.min(qx)));
+                if direct {
+                    vec![start, end]
+                } else {
+                    vec![start, pt(px, t1), pt(qx, t1), end]
+                }
+            }
+            None => vec![start, end],
+        },
+    };
+    // Cardinal node ends share the side midpoint only on a short final stub.
+    let stub = |node: usize, side: Side, x: f64| {
+        let b = bounds[node];
+        let (cx, y) = (b.x + b.width / 2.0, side_y(node, side));
+        let jog = if side == Side::Top {
+            y - STUB
+        } else {
+            y + STUB
+        };
+        [pt(cx, y), pt(cx, jog), pt(x, jog)]
+    };
+    if let End::Node(id) = from
+        && policies[id] == AttachmentPolicy::Cardinal
+    {
+        points.splice(0..1, stub(id, sides.0, px));
+    }
+    if let End::Node(id) = to
+        && policies[id] == AttachmentPolicy::Cardinal
+    {
+        let mut tail = stub(id, sides.1, qx);
+        tail.reverse();
+        let last = points.len() - 1;
+        points.splice(last.., tail);
+    }
+    simplify(&mut points);
+    let label = e.label_size.map(|(width, height)| {
+        let (x, y) = match (label_track, border.route) {
+            (Some((t, left)), _) => (left + 6.0, t + CLEAR),
+            (None, BorderRoute::Inner { center, .. }) => {
+                let k = match border.ends {
+                    [End::Inner(k), _] | [_, End::Inner(k)] => k,
+                    _ => unreachable!("inner routes have one inner end"),
+                };
+                let offset = center.expect("inner label reserved");
+                (px + 6.0, bottom(k) - offset - height)
+            }
+            (None, BorderRoute::Tracks { .. }) => unreachable!("track routes have a track"),
+        };
+        Bounds {
+            x,
+            y,
+            width,
+            height,
+        }
+    });
+    let end_label = |size: Option<(f64, f64)>, end: End, side: Side, x: f64, slot: usize| {
+        size.map(|(width, height)| {
+            let offset = offsets[slot];
+            let y = match end {
+                End::Node(node) => match side {
+                    Side::Top => gaps[row_of[node]].y + gaps[row_of[node]].height - offset - height,
+                    _ => gaps[row_of[node] + 1].y + offset,
+                },
+                End::Top(k) => groups[k].bounds.y - offset - height,
+                End::Bottom(k) => bottom(k) + offset,
+                End::Inner(k) => bottom(k) - offset - height,
+            };
+            Bounds {
+                x: x + 6.0,
+                y,
+                width,
+                height,
+            }
+        })
+    };
+    EdgeGeometry {
+        points,
+        label,
+        from_label: end_label(e.from_label_size, from, sides.0, px, 0),
+        to_label: end_label(e.to_label_size, to, sides.1, qx, 1),
+    }
 }
 /// Remove repeated points and collinear interior points of an orthogonal route.
 fn simplify(points: &mut Vec<Point>) {
