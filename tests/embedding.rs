@@ -345,3 +345,151 @@ fn sparse_object_and_usecase_graphs_are_deterministic_and_bounded() {
         );
     }
 }
+/// Virtual reader that hands out its documents once.
+struct OnceReader(Option<Vec<SourceDocument>>);
+impl SourceReader for OnceReader {
+    fn read(&mut self) -> Result<Vec<SourceDocument>, Diagnostic> {
+        self.0
+            .take()
+            .ok_or_else(|| Diagnostic::new(DiagnosticCode::Io, "documents already read"))
+    }
+}
+/// Bundled measurement that records every requested weight and slant.
+#[derive(Default)]
+struct StyleLog(std::cell::RefCell<Vec<(FontWeight, FontStyle)>>);
+impl TextMeasurer for StyleLog {
+    fn measure(&self, text: &str, style: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+        self.0.borrow_mut().push((style.weight, style.style));
+        BundledFont.measure(text, style)
+    }
+}
+#[test]
+fn nine_family_document_preserves_ports_and_artifact_order() {
+    let resolver = MemoryResolver::new([
+        ("objects", "object A {\nx = 1\n}\nA --> B : link\nobject B"),
+        ("usecases", "actor User\nUser --> (Login)"),
+        (
+            "c4",
+            "!include <C4/C4_Container>\nPerson(u, \"Customer\")\nSystem_Boundary(s, \"Shop\") {\nContainer(w, \"Web\", \"Rust\", \"Serves pages\")\n}\nRel(u, s, \"Buys\", \"HTTPS\")",
+        ),
+    ]);
+    let mut reader = OnceReader(Some(vec![SourceDocument::new(
+        "virtual",
+        "@startuml\nA -> B: message\n@enduml\n@startuml\nclass K\n@enduml\n@startmindmap\n* root\n@endmindmap\n@startuml\nstart\n:work;\nstop\n@enduml\n@startuml\n[*] --> Idle\n@enduml\n@startuml\n[Api] --> [Store]\n@enduml\n@startuml\n!include objects\n@enduml\n@startuml\n!include usecases\n@enduml\n@startuml\n!include c4\n@enduml",
+    )]));
+    let generator = Recording(Default::default());
+    let measurer = StyleLog::default();
+    let artifacts = Compiler::new(Options::default())
+        .compile(reader.read().unwrap(), &resolver, &measurer, &generator)
+        .unwrap();
+    assert!(reader.read().is_err(), "the reader port was consumed once");
+    assert_eq!(artifacts.len(), 9);
+    let calls = generator.0.into_inner();
+    assert_eq!(
+        calls.iter().map(|c| c.0).collect::<Vec<_>>(),
+        (0..9).collect::<Vec<_>>()
+    );
+    let has = |i: usize, t: &str| calls[i].2.iter().any(|x| x == t);
+    assert!(has(0, "message") && has(1, "K") && has(2, "root") && has(3, "work"));
+    assert!(has(4, "Idle") && has(5, "Api"));
+    assert!(has(6, "A") && has(6, "x = 1") && has(6, "link"));
+    assert!(has(7, "User") && has(7, "Login"));
+    assert!(has(8, "Customer") && has(8, "Web") && has(8, "Buys") && has(8, "[HTTPS]"));
+    assert!(has(8, "Shop") && has(8, "[Rust]") && has(8, "Serves pages"));
+    // The custom measurer received the C4 bold and italic faces it is drawn with.
+    let styles = measurer.0.into_inner();
+    assert!(styles.contains(&(FontWeight::Bold, FontStyle::Normal)));
+    assert!(styles.contains(&(FontWeight::Regular, FontStyle::Italic)));
+    for (i, a) in artifacts.iter().enumerate() {
+        assert_eq!(a.diagram_index, i);
+        assert_eq!(a.media_type, "image/svg+xml");
+        roxmltree::Document::parse(std::str::from_utf8(&a.bytes).unwrap()).unwrap();
+    }
+}
+#[test]
+fn cumulative_limits_span_c4_and_other_blocks() {
+    // Objects: 2 nodes + 1 link; C4: 1 person + 1 boundary + 1 container + 1 relation.
+    let objects = "@startuml\nobject A\nA --> B\nobject B\n@enduml\n";
+    let c4 = "@startuml\n!include <C4/C4_Container>\nPerson(a, \"A\")\nSystem_Boundary(b, \"B\") {\nContainer(c, \"C\")\n}\nRel(a, b, \"x\")\n@enduml\n";
+    // Each order: the source, the budget of the first block alone and the line of the
+    // first item of the second block, which is charged against the remaining budget.
+    for (source, first, line) in [
+        (format!("{objects}{c4}"), 3, 8),
+        (format!("{c4}{objects}"), 4, 10),
+    ] {
+        let mut options = Options::default();
+        options.limits.elements = 7;
+        assert_eq!(render_svg(&source, &options).unwrap().len(), 2);
+        for limit in [6, 4, 1] {
+            options.limits.elements = limit;
+            let err = render_svg(&source, &options).unwrap_err();
+            assert_eq!(err.code, DiagnosticCode::ResourceLimit, "limit {limit}");
+        }
+        options.limits.elements = first;
+        let err = render_svg(&source, &options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+        assert_eq!(err.span.unwrap().line, line, "{source}");
+    }
+}
+/// `n` containers in system boundaries of ten, five systems per enterprise boundary, with
+/// a relation chain, a back link every tenth element and a boundary end every twentieth.
+fn sparse_c4(n: usize) -> String {
+    let mut s = String::from("@startuml\n!include <C4/C4_Container>\n");
+    for i in 0..n {
+        if i % 50 == 0 {
+            s.push_str(&format!(
+                "Enterprise_Boundary(e{}, \"E{}\") {{\n",
+                i / 50,
+                i / 50
+            ));
+        }
+        if i % 10 == 0 {
+            s.push_str(&format!(
+                "System_Boundary(s{}, \"S{}\") {{\n",
+                i / 10,
+                i / 10
+            ));
+        }
+        s.push_str(&format!("Container(c{i}, \"C{i}\", \"T\")\n"));
+        if i % 10 == 9 || i + 1 == n {
+            s.push_str("}\n");
+        }
+        if i % 50 == 49 || i + 1 == n {
+            s.push_str("}\n");
+        }
+    }
+    for i in 0..n.saturating_sub(1) {
+        s.push_str(&format!("Rel(c{i}, c{}, \"e{i}\")\n", i + 1));
+        if i > 0 && i % 10 == 0 {
+            s.push_str(&format!("Rel(c{i}, c{}, \"b{i}\")\n", i - 5));
+        }
+        if i > 0 && i % 20 == 0 {
+            s.push_str(&format!(
+                "Rel(c{i}, s{}, \"g{i}\")\n",
+                (i / 10 + 3) % n.div_ceil(10)
+            ));
+        }
+    }
+    s + "@enduml\n"
+}
+#[test]
+fn thousand_element_c4_is_deterministic_and_bounded() {
+    let source = sparse_c4(1000);
+    let a = render_svg(&source, &Options::default()).unwrap();
+    assert_eq!(
+        a[0].bytes,
+        render_svg(&source, &Options::default()).unwrap()[0].bytes
+    );
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    for name in ["C0", "C999", "S99", "E19", "e998", "b990", "g980"] {
+        assert!(doc.descendants().any(|n| n.text() == Some(name)), "{name}");
+    }
+    for (dimension, primitives) in [(500.0, 1_000_000), (1_000_000.0, 50)] {
+        let mut options = Options::default();
+        options.limits.dimension = dimension;
+        options.limits.primitives = primitives;
+        let err = render_svg(&source, &options).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+    }
+}

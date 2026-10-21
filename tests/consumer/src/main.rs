@@ -16,7 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     assert_eq!(render_svg(source, &Options::default())?.len(), 4);
-    // The C4 model is public; its renderer is not implemented yet.
+    // The C4 model is public and C4 diagrams render without the CLI features.
     let c4 = "@startuml\n!include <C4/C4_Container>\nPerson(u, \"User\")\nSystem_Boundary(s, \"S\") {\nContainer(w, \"Web\", \"Rust\")\n}\nRel(u, s, \"Uses\")\n@enduml";
     let parsed = Pipeline::new(vec![SourceDocument::new("c4", c4)], Options::default())?
         .preprocess(&plantuml_rs::adapters::memory::DenyIncludes)?
@@ -29,5 +29,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         _ => return Err("unexpected family".into()),
     }
+    let svg = render_svg(c4, &Options::default())?;
+    let text = std::str::from_utf8(&svg[0].bytes)?;
+    assert!(text.contains(">Web</text>") && text.contains("font-weight=\"bold\""));
     Ok(())
 }
