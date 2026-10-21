@@ -559,7 +559,11 @@ impl<'a> GroupPlan<'a> {
             let depth = self.depth[k];
             ends[hi + 1].push(BorderLevel {
                 depth,
-                above: self.stack(hi + 1, depth, Region::Above).corridor(0.0),
+                // An inner end's arrowhead reaches up from the border, so even an
+                // unlabelled end keeps it clear of a deeper level's outside labels.
+                above: self
+                    .stack(hi + 1, depth, Region::Above)
+                    .corridor(DECORATION_DEPTH),
                 below: self.stack(hi + 1, depth, Region::Below).corridor(CORRIDOR),
                 offset: 0.0,
             });
@@ -911,7 +915,8 @@ mod tests {
         let mut all: Vec<_> = [4.0, 14.0, 48.0, 256.0].into_iter().map(nested).collect();
         all.extend((1..=6).map(random));
         all.extend([4.0, 14.0, 48.0, 256.0].into_iter().map(endpoints));
-        all.extend((1..=6).map(random_ends));
+        // Seed 76 puts an inner-end arrowhead under a nested group's outside end label.
+        all.extend((1..=6).chain([76]).map(random_ends));
         all
     }
     fn run(case: &Case) -> (GraphGeometry, Vec<GroupGeometry>) {
