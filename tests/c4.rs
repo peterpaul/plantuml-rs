@@ -1107,6 +1107,83 @@ fn relations_have_open_heads_two_line_labels_and_boundary_ends() {
     }
 }
 
+/// Nested, sibling and empty boundaries with element, boundary, back, self and rank-skipping
+/// relations, several of them ending under or inside headed boundaries.
+const RICH: &str = concat!(
+    "Person(user, \"Customer\", \"A customer of the bank with a very long description that wraps\")\n",
+    "Person_Ext(auditor, \"Auditor\")\n",
+    "System_Ext(mail, \"Mail system\", \"Sends e-mail\")\n",
+    "Enterprise_Boundary(ent, \"Bank Enterprise\") {\n",
+    "  System_Boundary(bank, \"Internet Banking\") {\n",
+    "    Container(web, \"Web App\", \"Java, Spring\", \"Delivers content\")\n",
+    "    ContainerDb(db, \"Database\", \"PostgreSQL\", \"Stores accounts\")\n",
+    "    ContainerQueue(q, \"Events\", \"Kafka\", \"Domain events\")\n",
+    "    Container_Boundary(api, \"API\") {\n",
+    "      Component(ctl, \"Controller\", \"Rust\", \"Handles requests\")\n",
+    "      ComponentDb_Ext(cache, \"Cache\", \"Redis\")\n",
+    "    }\n",
+    "  }\n",
+    "  System_Boundary(ops, \"Operations\") {\n",
+    "    SystemQueue(alerts, \"Alerts\")\n",
+    "  }\n",
+    "  Boundary(team, \"Empty\", \"team\") {\n",
+    "  }\n",
+    "}\n",
+    "Rel(user, web, \"Uses\", \"HTTPS\")\n",
+    "Rel_R(web, db, \"Reads/writes\", \"JDBC\")\n",
+    "Rel_Back(mail, web, \"Sends e-mail\")\n",
+    "BiRel(ctl, cache, \"Caches\")\n",
+    "Rel(web, ctl, \"Calls\", \"JSON\")\n",
+    "Rel(ctl, ctl, \"Retries\")\n",
+    "Rel(auditor, bank, \"Audits\")\n",
+    "Rel(bank, alerts, \"Raises\")\n",
+    "Rel(ctl, api, \"Reports\")\n",
+    "Rel(q, team, \"Feeds\")\n",
+    "Rel(db, q, \"Publishes\")\n",
+    "SHOW_LEGEND()",
+);
+
+#[test]
+fn routes_never_cross_boundary_header_text() {
+    let headers = [
+        "Bank Enterprise",
+        "Enterprise",
+        "[enterprise]",
+        "Internet Banking",
+        "[system]",
+        "API",
+        "[container]",
+        "Operations",
+        "Empty",
+        "[team]",
+    ];
+    for (body, count) in [(RICH, 10), (EXAMPLE, 6)] {
+        for font in FONTS {
+            let p = laid_out(body, font);
+            let scene = &p.scenes()[0];
+            let legend = common::rects_with_role(scene, &["c4-legend"]);
+            let texts: Vec<Bounds> = texts(scene)
+                .into_iter()
+                .filter(|(t, r, _)| {
+                    headers.contains(t) && !legend.iter().any(|l| inside(r, l, 0.0))
+                })
+                .map(|(_, r, _)| r)
+                .collect();
+            assert_eq!(texts.len(), count, "font {font}");
+            for route in routes(scene) {
+                for s in route.windows(2) {
+                    for t in &texts {
+                        assert!(
+                            !common::segment_hits(t, s[0], s[1], 0.0),
+                            "font {font}: route {route:?} crosses header {t:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn element_self_relations_render_as_loops() {
     let body = "System_Boundary(b, \"B\") {\n  Container(c, \"Poller\")\n}\nRel(c, c, \"Polls\")";

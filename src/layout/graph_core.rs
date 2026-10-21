@@ -128,6 +128,9 @@ struct Gap {
     /// Height of endpoint-label rows stacked below the upper row and above the lower row.
     top_stack: f64,
     bottom_stack: f64,
+    /// Distance from the gap top to the bottom of the group header levels, which lie
+    /// above the tracks so that no route between a track and the lower row crosses them.
+    head_base: f64,
     height: f64,
     y: f64,
 }
@@ -198,6 +201,7 @@ pub(super) fn layout_core(
             bottom_margin: CORRIDOR,
             top_stack: 0.0,
             bottom_stack: 0.0,
+            head_base: 0.0,
             height: 0.0,
             y: 0.0,
         })
@@ -209,6 +213,8 @@ pub(super) fn layout_core(
     let mut self_index = Vec::with_capacity(edges.len());
     let mut label_offsets: Vec<[f64; 2]> = Vec::with_capacity(edges.len());
     let mut borders: Vec<Option<BorderEdge>> = Vec::new();
+    // Per edge: the gap, group and corridor offset of a track in a group's top corridor.
+    let mut corridors: Vec<Option<(usize, usize, f64)>> = vec![None; edges.len()];
     if let Some(plan) = plan.as_deref() {
         borders = edges
             .iter()
@@ -245,12 +251,23 @@ pub(super) fn layout_core(
                 _ => (fixed[slot].expect("group end"), Side::Bottom),
             };
             let ((gx, from_side), (gy, to_side)) = (exit(0), exit(1));
-            let mut track = |gap: usize, labelled: bool| {
-                gaps[gap].tracks.push(Track {
+            // The track that turns into a top border lies in that group's top corridor, above
+            // its header level, so the final descent crosses no header.
+            let top = border.ends.iter().find_map(|end| match end {
+                End::Top(k) => Some(*k),
+                _ => None,
+            });
+            let mut track = |gap: usize, labelled: bool| match top {
+                Some(k) if plan.span(k).0 == gap => {
+                    let label = e.label_size.filter(|_| labelled);
+                    let height = label.map_or(TRACK, |(_, h)| (h + 2.0 * CLEAR).max(TRACK));
+                    corridors[index] = Some((gap, k, plan.reserve_track(k, height)));
+                }
+                _ => gaps[gap].tracks.push(Track {
                     edge: index,
                     labelled,
                     offset: 0.0,
-                });
+                }),
             };
             let inner = border.ends.iter().position(|e| matches!(e, End::Inner(_)));
             border.route = if let Some(slot) = inner {
@@ -396,7 +413,8 @@ pub(super) fn layout_core(
                 *margin = margin.max(DECORATION_DEPTH + stack + CLEAR);
             }
         }
-        let mut offset = gap.top_margin + borders;
+        let mut offset = gap.top_margin + borders + headers;
+        gap.head_base = offset;
         for track in &mut gap.tracks {
             track.offset = offset;
             let label = edges[track.edge].label_size.filter(|_| track.labelled);
@@ -421,9 +439,10 @@ pub(super) fn layout_core(
             } else {
                 0.0
             };
+            gap.head_base = below + headers;
             below + above
         } else {
-            (offset + headers + gap.bottom_margin).max(MIN_ROW_GAP)
+            (offset + gap.bottom_margin).max(MIN_ROW_GAP)
         };
     }
     // Horizontal placement: exterior lanes, then centered rows with self-loop reserves.
@@ -469,6 +488,52 @@ pub(super) fn layout_core(
         y += row_h;
     }
     gaps[last_gap].y = y;
+    let frames: Vec<GapFrame> = gaps
+        .iter()
+        .map(|gap| GapFrame {
+            y: gap.y,
+            top_margin: gap.top_margin,
+            head_base: gap.head_base,
+        })
+        .collect();
+    // Unshifted group rectangles: vertical positions are final, and headers are obstacles
+    // for local columns.
+    let placed_groups = plan
+        .as_deref()
+        .map_or_else(Vec::new, |plan| plan.geometry(&frames, 0.0));
+    let corridor_y: Vec<Option<(usize, f64)>> = corridors
+        .iter()
+        .map(|c| {
+            c.map(|(gap, k, offset)| {
+                let plan = plan.as_deref().expect("corridor tracks come with a plan");
+                (gap, plan.corridor_y(k, offset, &frames))
+            })
+        })
+        .collect();
+    let track_y = |g: usize, edge: usize, labelled: bool| {
+        if let Some((gap, y)) = corridor_y[edge]
+            && gap == g
+        {
+            return y;
+        }
+        let gap = &gaps[g];
+        let track = gap
+            .tracks
+            .iter()
+            .find(|t| t.edge == edge && t.labelled == labelled)
+            .expect("track reserved for every route segment");
+        gap.y + track.offset
+    };
+    // Whether a vertical column of this envelope between two heights crosses a header.
+    let header_blocked = |(x, width): (f64, f64), y0: f64, y1: f64| {
+        placed_groups.iter().any(|g| {
+            let h = g.header;
+            x < h.x + h.width + CLEAR
+                && h.x < x + width + CLEAR
+                && y0.min(y1) < h.y + h.height + CLEAR
+                && h.y - CLEAR < y0.max(y1)
+        })
+    };
     // Rank-skipping routes stay local when the target column is clear of intermediate rows;
     // otherwise they use an exterior lane on the preferred side. Lanes are shared only by
     // disjoint closed gap intervals. Left lanes shift the placed nodes right.
@@ -487,6 +552,14 @@ pub(super) fn layout_core(
             let b = bounds[*id];
             b.x < target.x + target.width + CLEAR && target.x < b.x + b.width + reserve(*id) + CLEAR
         });
+        // The local column runs from the first track to the target.
+        let end_y = if row_of[e.to] > row_of[e.from] {
+            target.y
+        } else {
+            target.y + target.height
+        };
+        let t1 = track_y(edge_gaps[index].0, index, true);
+        let blocked = blocked || header_blocked((target.x, target.width), t1, end_y);
         if blocked {
             let left = position[e.from] + position[e.to] <= 1.0;
             let (first, second) = edge_gaps[index];
@@ -516,6 +589,14 @@ pub(super) fn layout_core(
             let (x, width) = envelope(end);
             x + width / 2.0
         };
+        let end_y = |end: End, side: Side| match end {
+            End::Node(id) if side == Side::Top => bounds[id].y,
+            End::Node(id) => bounds[id].y + bounds[id].height,
+            End::Top(k) => placed_groups[k].bounds.y,
+            End::Bottom(k) | End::Inner(k) => {
+                placed_groups[k].bounds.y + placed_groups[k].bounds.height
+            }
+        };
         for (index, border) in borders.iter().enumerate() {
             let Some(border) = border else { continue };
             match border.route {
@@ -525,15 +606,30 @@ pub(super) fn layout_core(
                     label_second,
                 } => {
                     let between = &rows[first.min(second)..first.max(second)];
+                    let (from_side, to_side) = sides[index];
                     // The column leaves a node straight to the second track, or reaches the
                     // to end from the first track.
                     let column = match border.ends {
-                        [from, _] if label_second => Some(envelope(from)),
-                        [_, to @ (End::Node(_) | End::Top(_))] => Some(envelope(to)),
-                        [_, to @ End::Bottom(_)] if first > second => Some(envelope(to)),
+                        [from, _] if label_second => Some((
+                            envelope(from),
+                            end_y(from, from_side),
+                            track_y(second, index, true),
+                        )),
+                        [_, to @ (End::Node(_) | End::Top(_))] => Some((
+                            envelope(to),
+                            track_y(first, index, true),
+                            end_y(to, to_side),
+                        )),
+                        [_, to @ End::Bottom(_)] if first > second => Some((
+                            envelope(to),
+                            track_y(first, index, true),
+                            end_y(to, to_side),
+                        )),
                         _ => None,
                     };
-                    if column.is_none_or(|c| column_blocked(between, c)) {
+                    if column.is_none_or(|(c, y0, y1)| {
+                        column_blocked(between, c) || header_blocked(c, y0, y1)
+                    }) {
                         let mid = (middle(border.ends[0]) + middle(border.ends[1])) / 2.0;
                         let left = mid <= left_start + max_width / 2.0;
                         sides_intervals[usize::from(!left)].push(LaneInterval {
@@ -548,9 +644,16 @@ pub(super) fn layout_core(
                     let (End::Inner(k), own) = (border.ends[1 - slot], border.ends[slot]) else {
                         unreachable!("inner routes have one inner end");
                     };
+                    let side = if slot == 0 {
+                        sides[index].0
+                    } else {
+                        sides[index].1
+                    };
                     direct[index] = first.is_none_or(|first| {
                         let between = &rows[first..plan.span(k).1 + 1];
+                        let (y0, y1) = (end_y(own, side), end_y(End::Inner(k), Side::Bottom));
                         !column_blocked(between, envelope(own))
+                            && !header_blocked(envelope(own), y0, y1)
                     });
                 }
                 BorderRoute::Tracks { .. } => {}
@@ -578,33 +681,15 @@ pub(super) fn layout_core(
         } else {
             0.0
         };
-    let group_geometry = plan.as_deref().map_or_else(Vec::new, |plan| {
-        let frames: Vec<GapFrame> = gaps
-            .iter()
-            .map(|gap| GapFrame {
-                y: gap.y,
-                height: gap.height,
-                top_margin: gap.top_margin,
-                bottom_margin: gap.bottom_margin,
-            })
-            .collect();
-        plan.geometry(&frames, shift)
-    });
+    let group_geometry = plan
+        .as_deref()
+        .map_or_else(Vec::new, |plan| plan.geometry(&frames, shift));
     let lane_x = |(left, k): (bool, usize)| {
         if left {
             origin.x + LANE * (left_lanes - k) as f64 - LANE / 2.0
         } else {
             left_start + max_width + 20.0 + LANE * k as f64
         }
-    };
-    let track_y = |g: usize, edge: usize, labelled: bool| {
-        let gap = &gaps[g];
-        let track = gap
-            .tracks
-            .iter()
-            .find(|t| t.edge == edge && t.labelled == labelled)
-            .expect("track reserved for every route segment");
-        gap.y + track.offset
     };
     // Loop exits, ports ordered by the horizontal destination of their first segment.
     let loop_geometry = |index: usize| {

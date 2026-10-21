@@ -4,7 +4,9 @@
 //! sibling bands sit side by side inside their parent's band, so siblings are disjoint and
 //! members are contiguous in every row. Headers and bottom padding are reserved in the gap
 //! margins next to the existing label rows, and routing is the unchanged graph router:
-//! group borders are not obstacles.
+//! group borders are not obstacles. Header levels lie above a gap's tracks, so no route
+//! between a track and the lower row crosses them; tracks that turn into a top border lie
+//! in that border's corridor, and local columns that would cross a header use lanes.
 //!
 //! Edges may also end on a group. For ranking only, such an end stands for the group's
 //! earliest descendant; for geometry it attaches to the group's own border in a gap, where
@@ -68,16 +70,18 @@ pub(super) enum Region {
 struct Stack {
     used: bool,
     height: f64,
+    /// Height of the route tracks at the far side of a top corridor.
+    tracks: f64,
 }
 impl Stack {
-    /// Corridor height: room for decorations and the stacked labels.
+    /// Corridor height: route tracks, then room for decorations and the stacked labels.
     fn corridor(self, minimum: f64) -> f64 {
         if !self.used {
             0.0
         } else if self.height > 0.0 {
-            minimum.max(DECORATION_DEPTH + self.height + CLEAR)
+            self.tracks + minimum.max(DECORATION_DEPTH + self.height + CLEAR)
         } else {
-            minimum
+            self.tracks + minimum
         }
     }
 }
@@ -203,9 +207,9 @@ pub(crate) fn layout_grouped(
 /// Vertical frame of one gap after placement; gap `g` lies above row `g`.
 pub(super) struct GapFrame {
     pub y: f64,
-    pub height: f64,
     pub top_margin: f64,
-    pub bottom_margin: f64,
+    /// Distance from the gap top to the bottom of its header levels.
+    pub head_base: f64,
 }
 /// One reserved header level of a gap: depth, header height, the arrowhead corridor above
 /// the top border, and the height of deeper levels.
@@ -449,6 +453,33 @@ impl<'a> GroupPlan<'a> {
         }
         offset
     }
+    /// Reserve a route track of `height` in the top corridor of group `k`, above the end
+    /// labels and decorations. Returns the track's distance from the corridor top. Valid
+    /// after `order_rows`.
+    pub(super) fn reserve_track(&mut self, k: usize, height: f64) -> f64 {
+        let key = (self.spans[k].0, self.depth[k], Region::Top);
+        let stack = self.stacks.entry(key).or_default();
+        stack.used = true;
+        let offset = stack.tracks;
+        stack.tracks += height;
+        offset
+    }
+    /// Top of group `k` and the height of its top corridor; valid after `reserves`.
+    fn top(&self, k: usize, frames: &[GapFrame]) -> (f64, f64) {
+        let depth = self.depth[k];
+        let lo = self.spans[k].0;
+        let levels = &self.starts[lo];
+        let level = levels[levels
+            .binary_search_by(|l| depth.cmp(&l.depth))
+            .expect("header level reserved")];
+        let base = frames[lo].y + frames[lo].head_base;
+        (base - level.below - level.header, level.corridor)
+    }
+    /// Y of a track reserved with [`Self::reserve_track`].
+    pub(super) fn corridor_y(&self, k: usize, offset: f64, frames: &[GapFrame]) -> f64 {
+        let (top, corridor) = self.top(k, frames);
+        top - corridor + offset
+    }
     fn stack(&self, gap: usize, depth: usize, region: Region) -> Stack {
         self.stacks
             .get(&(gap, depth, region))
@@ -649,16 +680,10 @@ impl<'a> GroupPlan<'a> {
         self.spans
             .iter()
             .enumerate()
-            .map(|(k, &(lo, hi))| {
+            .map(|(k, &(_, hi))| {
                 let depth = self.depth[k];
                 let (x, width) = self.bands[k];
-                let top_frame = &frames[lo];
-                let levels = &self.starts[lo];
-                let level = levels[levels
-                    .binary_search_by(|l| depth.cmp(&l.depth))
-                    .expect("header level reserved")];
-                let base = top_frame.y + top_frame.height - top_frame.bottom_margin;
-                let top = base - level.below - level.header;
+                let (top, _) = self.top(k, frames);
                 let bottom_frame = &frames[hi + 1];
                 let ends = &self.ends[hi + 1];
                 let border = ends[ends
@@ -1131,6 +1156,16 @@ mod tests {
                 let corner = pt(h.x + h.width, h.y + h.height);
                 for b in g.nodes.iter().chain(&edge_labels) {
                     assert!(!interior_hit(b, pt(h.x, h.y), corner, -0.01), "header {k}");
+                }
+                // Header text stays readable: no route segment crosses it.
+                for (index, e) in g.edges.iter().enumerate() {
+                    for s in e.points.windows(2) {
+                        assert!(
+                            !interior_hit(&h, s[0], s[1], 1.0),
+                            "edge {index} crosses header {k}: {:?}",
+                            e.points
+                        );
+                    }
                 }
             }
         }
