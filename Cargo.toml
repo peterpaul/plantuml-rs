@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"
 description = "Native Rust PlantUML compiler with explicit compatibility diagnostics"
-license = "MIT"
+license = "MIT AND OFL-1.1"
 
 [features]
 default = []

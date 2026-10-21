@@ -42,3 +42,30 @@ fn graph_reference_fixtures_render_natively_with_escaped_labels() {
         roxmltree::Document::parse(xml).unwrap();
     }
 }
+#[test]
+fn existing_examples_keep_regular_text_without_style_attributes() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/diagrams");
+    let mut paths: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "puml"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty());
+    for path in paths {
+        let source = std::fs::read_to_string(&path).unwrap();
+        let svg = render_svg(&source, &Options::default())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let texts: Vec<_> = doc
+            .descendants()
+            .filter(|n| n.has_tag_name("text"))
+            .collect();
+        assert!(!texts.is_empty(), "{}", path.display());
+        for text in texts {
+            assert_eq!(text.attribute("font-weight"), None, "{}", path.display());
+            assert_eq!(text.attribute("font-style"), None, "{}", path.display());
+        }
+    }
+}

@@ -11,11 +11,36 @@ pub struct Point {
     pub x: f64,
     pub y: f64,
 }
+/// Font weight requested for a text run.
+///
+/// Added before 1.0; exhaustive matches must handle every variant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FontWeight {
+    #[default]
+    Regular,
+    Bold,
+}
+/// Font slant requested for a text run.
+///
+/// Added before 1.0; exhaustive matches must handle every variant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FontStyle {
+    #[default]
+    Normal,
+    Italic,
+}
+/// Effective style used both to measure and to draw a text run.
+///
+/// `weight` and `style` were added before 1.0. Code that builds a `TextStyle` with a struct
+/// literal must set them or use `..TextStyle::default()`. Custom [`crate::TextMeasurer`]s receive
+/// them and decide how to measure; [`crate::BundledFont`] picks the matching bundled face.
 #[derive(Clone, Debug)]
 pub struct TextStyle {
     pub size: f64,
     pub family: String,
     pub color: String,
+    pub weight: FontWeight,
+    pub style: FontStyle,
 }
 impl Default for TextStyle {
     fn default() -> Self {
@@ -23,6 +48,8 @@ impl Default for TextStyle {
             size: 14.0,
             family: "Liberation Sans".into(),
             color: "#0f172a".into(),
+            weight: FontWeight::Regular,
+            style: FontStyle::Normal,
         }
     }
 }

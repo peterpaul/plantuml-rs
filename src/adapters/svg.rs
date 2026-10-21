@@ -1,4 +1,6 @@
-use crate::{Artifact, Diagnostic, DiagnosticCode, Generator, Primitive, Scene};
+use crate::{
+    Artifact, Diagnostic, DiagnosticCode, FontStyle, FontWeight, Generator, Primitive, Scene,
+};
 use std::fmt::Write;
 pub struct SvgGenerator;
 fn xml(text: &str) -> Result<String, Diagnostic> {
@@ -73,7 +75,16 @@ impl Generator for SvgGenerator {
                     style,
                     ..
                 } => {
-                    writeln!(out,"<text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\" stroke=\"none\" xml:space=\"preserve\">{}</text>",p.x,p.y,xml(&style.family)?,style.size,xml(&style.color)?,xml(text)?).expect("String write");
+                    // Regular upright text carries no weight/style attributes, keeping its bytes stable.
+                    let weight = match style.weight {
+                        FontWeight::Regular => "",
+                        FontWeight::Bold => " font-weight=\"bold\"",
+                    };
+                    let slant = match style.style {
+                        FontStyle::Normal => "",
+                        FontStyle::Italic => " font-style=\"italic\"",
+                    };
+                    writeln!(out,"<text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{:.2}\"{}{} fill=\"{}\" stroke=\"none\" xml:space=\"preserve\">{}</text>",p.x,p.y,xml(&style.family)?,style.size,weight,slant,xml(&style.color)?,xml(text)?).expect("String write");
                 }
             }
         }
@@ -84,5 +95,65 @@ impl Generator for SvgGenerator {
             diagram_index,
             suggested_name: None,
         })
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::SvgGenerator;
+    use crate::domain::scene::pt;
+    use crate::{
+        FontStyle, FontWeight, Generator, Limits, Presentation, Primitive, Scene, TextMetrics,
+        TextStyle,
+    };
+
+    fn text(label: &str, weight: FontWeight, style: FontStyle, y: f64) -> Primitive {
+        Primitive::Text {
+            position: pt(10.0, y),
+            text: label.into(),
+            style: TextStyle {
+                weight,
+                style,
+                ..TextStyle::default()
+            },
+            metrics: TextMetrics {
+                width: 20.0,
+                ascent: 10.0,
+                descent: 3.0,
+            },
+        }
+    }
+
+    #[test]
+    fn weight_and_style_attributes_appear_only_on_styled_text() {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        for p in [
+            text("plain", FontWeight::Regular, FontStyle::Normal, 20.0),
+            text("strong", FontWeight::Bold, FontStyle::Normal, 40.0),
+            text("slanted", FontWeight::Regular, FontStyle::Italic, 60.0),
+        ] {
+            scene.push(p).unwrap();
+        }
+        let svg = String::from_utf8(SvgGenerator.generate(&scene, 0).unwrap().bytes).unwrap();
+        let doc = roxmltree::Document::parse(&svg).unwrap();
+        let attrs: Vec<_> = doc
+            .descendants()
+            .filter(|n| n.has_tag_name("text"))
+            .map(|n| {
+                (
+                    n.text().unwrap().to_string(),
+                    n.attribute("font-weight"),
+                    n.attribute("font-style"),
+                )
+            })
+            .collect();
+        assert_eq!(
+            attrs,
+            [
+                ("plain".to_string(), None, None),
+                ("strong".to_string(), Some("bold"), None),
+                ("slanted".to_string(), None, Some("italic")),
+            ]
+        );
+        assert!(svg.contains("<text x=\"10.00\" y=\"20.00\" font-family=\"Liberation Sans\" font-size=\"14.00\" fill=\"#0f172a\" stroke=\"none\" xml:space=\"preserve\">plain</text>"));
     }
 }

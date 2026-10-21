@@ -77,4 +77,4 @@ python3 tools/bench_cli.py target/release/plantuml-rs
 
 [Design](docs/superpowers/specs/2026-10-20-native-plantuml-design.md) and [first milestone plan](docs/superpowers/plans/2026-10-20-native-plantuml-foundation.md) explain the target architecture and remaining scope. [Dependency notes](docs/dependencies.md) cover CLI selection and font licensing.
 
-MIT-licensed original project code. Bundled Liberation Sans retains its own license in `assets/fonts/LICENSE`. Ondine inspired the ahead-of-time Rust-to-SVG approach; no Ondine or PlantUML implementation code was copied.
+MIT-licensed original project code. The bundled Liberation Sans Regular, Bold and Italic fonts (`assets/fonts/`) are licensed under the SIL Open Font License 1.1, see `assets/fonts/LICENSE`; they stay under that license, are embedded unmodified in library builds and binaries, and the crate license is therefore `MIT AND OFL-1.1`. Ondine inspired the ahead-of-time Rust-to-SVG approach; no Ondine or PlantUML implementation code was copied.

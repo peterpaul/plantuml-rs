@@ -2,9 +2,30 @@
 
 ## Library
 
-`ttf-parser` 0.25.1 reads metrics from bundled Liberation Sans Regular. It runs in Rust and introduces no process or foreign rendering dependency. The font file and its license are stored in `assets/fonts/`. Measurement currently sums glyph advances; it does not perform kerning, ligature substitution, bidirectional shaping, or font fallback. SVG viewers may substitute another font, so measured and displayed bounds can differ on machines without Liberation Sans. These are compatibility gaps, not font-parity claims.
+`ttf-parser` 0.25.1 reads metrics from the bundled Liberation Sans Regular, Bold and Italic faces. It runs in Rust and introduces no process or foreign rendering dependency. The font file and its license are stored in `assets/fonts/`. Measurement currently sums glyph advances; it does not perform kerning, ligature substitution, bidirectional shaping, or font fallback. SVG viewers may substitute another font, so measured and displayed bounds can differ on machines without Liberation Sans. These are compatibility gaps, not font-parity claims.
 
 The default production dependency graph contains only `ttf-parser`. `roxmltree` is a development dependency used to validate SVG. A separate temporary development project used `resvg` 0.45.1 with text support and the bundled font for visual inspection. It is not linked into this library or executable, and PNG is not a supported public export format.
+
+## Bundled fonts
+
+`assets/fonts/` holds three Liberation Sans 2.1.5 faces. `BundledFont` parses each face once and measures with the face matching the requested `TextStyle` weight and style. Bold Italic is not bundled; requesting it returns an `InvalidMetrics` diagnostic.
+
+| File | SHA-256 | Bytes | Source |
+| --- | --- | ---: | --- |
+| `LiberationSans-Regular.ttf` | `baccc64becc3eb7d104b7c84d99f5314a0a1f896e2b3ea6c2f22fc08d2003bee` | 410,820 | distribution build of 2.1.5 |
+| `LiberationSans-Bold.ttf` | `788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173` | 414,456 | release archive |
+| `LiberationSans-Italic.ttf` | `e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0` | 415,816 | release archive |
+| `LICENSE` | `93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b` | 4,414 | identical in the release archive |
+
+Bold and Italic were copied unmodified from the official release `liberation-fonts-ttf-2.1.5.tar.gz` of [liberationfonts/liberation-fonts](https://github.com/liberationfonts/liberation-fonts), archive SHA-256 `7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0`. The archive hash and both file hashes were verified before copying. The Regular file predates them: it is a distribution build of the same 2.1.5 font version, not byte-identical to the release file, but with identical `hmtx` and `hhea` tables (its `cmap` and `head` tables differ), so it was kept to avoid churning hashes and measurements. `tests/fonts.rs` checks all four hashes.
+
+The fonts are licensed under the SIL Open Font License 1.1 (copyright Google for Arimo and Red Hat, Reserved Font Name "Liberation"). They are not relicensed as MIT; the crate declares `license = "MIT AND OFL-1.1"`. Under OFL 1.1 this project:
+
+- may bundle, embed and redistribute the fonts with the software, including the published crate, source archives and compiled binaries, whether or not the software is sold;
+- must keep the copyright notice and license with every copy: `assets/fonts/LICENSE` ships in the repository and crate, and the embedded TTFs carry the copyright and license in their name tables, which OFL condition 2 accepts for binaries; binary release archives should still include `assets/fonts/LICENSE` and the README notice;
+- must not sell the fonts by themselves.
+
+**Do not modify the font files.** Subsetting, re-hinting, merging or otherwise changing them creates a Modified Version that may not use the reserved name "Liberation". Replace a face only with another unmodified upstream release file, and update the hashes here and in `tests/fonts.rs`. SVG output references the font family by name and does not embed it; OFL places no requirements on rendered documents. Bold and Italic add about 830 KB of embedded data to library builds and binaries, next to the 410 KB Regular face.
 
 ## CLI
 
