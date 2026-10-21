@@ -100,6 +100,17 @@ pub fn polylines(scene: &Scene) -> Vec<Vec<Point>> {
         })
         .collect()
 }
+/// Polylines with the given dash state.
+pub fn polylines_with(scene: &Scene, dashed: bool) -> Vec<Vec<Point>> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline { points, dashed: d } if *d == dashed => Some(points.clone()),
+            _ => None,
+        })
+        .collect()
+}
 pub fn loop_area(points: &[Point]) -> f64 {
     let x0 = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
     let x1 = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);

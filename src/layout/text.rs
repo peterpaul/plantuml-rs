@@ -75,7 +75,6 @@ impl TextMeasurer for BundledFont {
 }
 /// One single-line text run relative to the layout's base style.
 #[derive(Clone, Debug)]
-#[allow(dead_code)] // First used by the C4 renderer.
 pub(crate) struct Run {
     pub(crate) text: String,
     /// Multiplies the base font size.
@@ -85,7 +84,6 @@ pub(crate) struct Run {
     /// Overrides the base text color.
     pub(crate) color: Option<String>,
 }
-#[allow(dead_code)] // First used by the C4 renderer.
 fn run_style(m: &TextLayout<'_, impl TextMeasurer>, run: &Run) -> Result<TextStyle, Diagnostic> {
     let size = m.style.size * run.size_scale;
     if !(size.is_finite() && size > 0.0) {
@@ -121,7 +119,6 @@ fn measure_styled(
     Ok(metrics)
 }
 /// Measures a run with its effective style.
-#[allow(dead_code)] // First used by the C4 renderer.
 pub(crate) fn measure_run(
     m: &TextLayout<'_, impl TextMeasurer>,
     run: &Run,
@@ -130,7 +127,6 @@ pub(crate) fn measure_run(
 }
 /// Draws a run with its left edge at `x` and its top at `top`, measured and drawn with the same
 /// effective style. Returns the measured metrics.
-#[allow(dead_code)] // First used by the C4 renderer.
 pub(crate) fn draw_run(
     scene: &mut Scene,
     m: &TextLayout<'_, impl TextMeasurer>,
@@ -151,7 +147,6 @@ pub(crate) fn draw_run(
 /// Greedily wraps `text` on spaces so each line fits `width` when measured with the style of
 /// `run` (its own `text` is ignored). Explicit `\n` breaks are kept, a single overlong word
 /// stays on one line, and the space at each wrap point is dropped.
-#[allow(dead_code)] // First used by the C4 renderer.
 pub(crate) fn wrap(
     m: &TextLayout<'_, impl TextMeasurer>,
     text: &str,

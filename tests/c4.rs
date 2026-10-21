@@ -1,6 +1,7 @@
 //! C4-PlantUML frontend: macro subset, model, diagnostics and family selection.
 use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
 use plantuml_rs::*;
+mod common;
 
 const INCLUDE: &str = "!include <C4/C4_Component>";
 
@@ -540,17 +541,6 @@ fn budgets_are_charged_before_insertion_including_buffered_relations() {
 }
 
 #[test]
-fn rendering_reports_the_missing_renderer_explicitly() {
-    let e = render_svg(
-        &format!("@startuml\n{INCLUDE}\nPerson(a, \"A\")\n@enduml"),
-        &Options::default(),
-    )
-    .unwrap_err();
-    assert_eq!(e.code, DiagnosticCode::UnsupportedFeature);
-    assert!(e.message.contains("C4"), "{e}");
-}
-
-#[test]
 fn c4_include_selects_c4_in_either_position() {
     for source in [
         "!include <C4/C4_Container>\nPerson(a, \"A\")",
@@ -650,5 +640,659 @@ fn c4_looking_text_in_other_families_never_selects_c4() {
     ] {
         let p = compile(source).unwrap_or_else(|e| panic!("{source}: {e}"));
         assert_eq!(family(&p), expected, "{source}");
+    }
+}
+
+// Rendering: measured scene geometry at extreme fonts.
+
+const FONTS: [f64; 4] = [4.0, 14.0, 48.0, 256.0];
+const WHITE: &str = "#FFFFFF";
+const BLACK: &str = "#000000";
+const E: f64 = 0.01;
+
+fn laid_out_with(body: &str, options: Options, measurer: &impl TextMeasurer) -> Pipeline<LaidOut> {
+    compile_with(&format!("{INCLUDE}\n{body}"), options, &DenyIncludes)
+        .unwrap_or_else(|e| panic!("{e}"))
+        .layout(measurer)
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+fn laid_out(body: &str, font: f64) -> Pipeline<LaidOut> {
+    let mut options = Options::default();
+    options.presentation.font_size = font;
+    laid_out_with(body, options, &BundledFont)
+}
+fn texts(scene: &Scene) -> Vec<(&str, Bounds, &TextStyle)> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Text { text, style, .. } => Some((text.as_str(), p.bounds(), style)),
+            _ => None,
+        })
+        .collect()
+}
+/// The single text primitive with this content.
+fn text_named<'a>(scene: &'a Scene, wanted: &str) -> (Bounds, &'a TextStyle) {
+    let found: Vec<_> = texts(scene)
+        .into_iter()
+        .filter(|(t, ..)| *t == wanted)
+        .collect();
+    assert_eq!(found.len(), 1, "text {wanted:?}");
+    (found[0].1, found[0].2)
+}
+/// Element envelopes: rounded rectangles and cylinder silhouettes, with fill and whether
+/// the envelope is a rounded rectangle.
+fn envelopes(scene: &Scene) -> Vec<(Bounds, &str, bool)> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::RoundedRect {
+                bounds, fill, role, ..
+            } if role == "c4-element" => Some((*bounds, fill.as_str(), true)),
+            Primitive::Polygon { points, fill } if points.len() > 3 => {
+                Some((p.bounds(), fill.as_str(), false))
+            }
+            _ => None,
+        })
+        .collect()
+}
+fn inside(inner: &Bounds, outer: &Bounds, pad: f64) -> bool {
+    inner.x - outer.x >= pad - E
+        && inner.y - outer.y >= pad - E
+        && outer.x + outer.width - (inner.x + inner.width) >= pad - E
+        && outer.y + outer.height - (inner.y + inner.height) >= pad - E
+}
+/// The envelope of the element whose bold name is `name`.
+fn element<'a>(scene: &'a Scene, name: &str) -> (Bounds, &'a str, bool) {
+    let (text, style) = text_named(scene, name);
+    assert_eq!(style.weight, FontWeight::Bold, "{name}");
+    let found: Vec<_> = envelopes(scene)
+        .into_iter()
+        .filter(|(b, ..)| inside(&text, b, 0.0))
+        .collect();
+    assert_eq!(found.len(), 1, "envelope of {name}");
+    found[0]
+}
+fn is_closed_rect(points: &[Point]) -> bool {
+    points.len() == 5
+        && points[0] == points[4]
+        && points
+            .windows(2)
+            .all(|s| (s[0].x - s[1].x).abs() < E || (s[0].y - s[1].y).abs() < E)
+}
+/// Boundary outlines: closed dashed rectangles outside the legend.
+fn boundaries(scene: &Scene) -> Vec<Bounds> {
+    let legend = common::rects_with_role(scene, &["c4-legend"]);
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline {
+                points,
+                dashed: true,
+            } if is_closed_rect(points) => Some(p.bounds()),
+            _ => None,
+        })
+        .filter(|b| !legend.iter().any(|l| inside(b, l, 0.0)))
+        .collect()
+}
+/// The smallest boundary containing the bold header label `label`.
+fn boundary(scene: &Scene, label: &str) -> Bounds {
+    let (text, style) = text_named(scene, label);
+    assert_eq!(style.weight, FontWeight::Bold, "{label}");
+    boundaries(scene)
+        .into_iter()
+        .filter(|b| inside(&text, b, 0.0))
+        .min_by(|a, b| (a.width * a.height).total_cmp(&(b.width * b.height)))
+        .unwrap_or_else(|| panic!("boundary of {label}"))
+}
+fn orthogonal(points: &[Point]) -> bool {
+    points
+        .windows(2)
+        .all(|s| (s[0].x - s[1].x).abs() < E || (s[0].y - s[1].y).abs() < E)
+}
+/// Relation routes: solid orthogonal polylines.
+fn routes(scene: &Scene) -> Vec<Vec<Point>> {
+    common::polylines_with(scene, false)
+        .into_iter()
+        .filter(|p| p.len() >= 2 && orthogonal(p))
+        .collect()
+}
+/// Open arrowheads: solid two-segment polylines with diagonal wings; the tip is the middle.
+fn heads(scene: &Scene) -> Vec<Vec<Point>> {
+    common::polylines_with(scene, false)
+        .into_iter()
+        .filter(|p| p.len() == 3 && !orthogonal(p))
+        .collect()
+}
+fn on_border(b: &Bounds, p: Point) -> bool {
+    common::on_boundary(b, p)
+}
+
+#[test]
+fn elements_use_the_c4_palette_shapes_and_text_colors() {
+    let body = concat!(
+        "Person(p, \"Pn\")\nPerson_Ext(pe, \"P\")\nSystem(s, \"Sn\")\nSystem_Ext(se, \"Se\")\n",
+        "Container(c, \"Cn\")\nContainerDb(cd, \"Cd\")\nContainerQueue(cq, \"Cq\")\n",
+        "Component(k, \"Kn\")\nComponent_Ext(ke, \"Ke\")\nComponentDb_Ext(kd, \"Kd\")\n",
+        "SystemQueue_Ext(sq, \"Sq\")",
+    );
+    let cases = [
+        ("Pn", "#08427B", WHITE, true),
+        ("P", "#999999", WHITE, true),
+        ("Sn", "#1168BD", WHITE, true),
+        ("Se", "#999999", WHITE, true),
+        ("Cn", "#438DD5", WHITE, true),
+        ("Cd", "#438DD5", WHITE, false),
+        ("Cq", "#438DD5", WHITE, false),
+        ("Kn", "#85BBF0", BLACK, true),
+        ("Ke", "#999999", WHITE, true),
+        ("Kd", "#999999", WHITE, false),
+        ("Sq", "#999999", WHITE, false),
+    ];
+    for font in FONTS {
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        assert_eq!(envelopes(scene).len(), cases.len(), "font {font}");
+        for (name, fill, color, rounded) in cases {
+            let (b, f, r) = element(scene, name);
+            assert_eq!((f, r), (fill, rounded), "{name} at {font}");
+            let (_, style) = text_named(scene, name);
+            assert_eq!(style.color, color, "{name}");
+            assert!((style.size - 1.15 * font).abs() < 1e-9, "{name}");
+            if !rounded {
+                // A cylinder lid: a curved polyline spanning the full width (database) or the
+                // full height (queue) of the silhouette.
+                let lids: Vec<_> = common::polylines_with(scene, false)
+                    .into_iter()
+                    .filter(|l| l.len() > 3 && !orthogonal(l))
+                    .map(|l| bounds_of(&l))
+                    .filter(|l| inside(l, &b, 0.0))
+                    .collect();
+                assert_eq!(lids.len(), 1, "{name} lid");
+                let lid = lids[0];
+                let database = name.ends_with('d');
+                if database {
+                    assert!(
+                        (lid.width - b.width).abs() < E && lid.height > 0.0,
+                        "{name}"
+                    );
+                } else {
+                    assert!(
+                        (lid.height - b.height).abs() < E && lid.width > 0.0,
+                        "{name}"
+                    );
+                }
+            }
+        }
+        // Person glyphs: a head inside the envelope, above the name.
+        for name in ["Pn", "P"] {
+            let (b, ..) = element(scene, name);
+            let (text, _) = text_named(scene, name);
+            let heads: Vec<_> = scene
+                .primitives()
+                .iter()
+                .filter(|p| matches!(p, Primitive::Ellipse { .. }))
+                .map(Primitive::bounds)
+                .filter(|e| inside(e, &b, 0.0) && e.y + e.height <= text.y + E)
+                .collect();
+            assert_eq!(heads.len(), 1, "{name} glyph at {font}");
+            let shoulders = common::rects_with_role(scene, &["c4-glyph"])
+                .into_iter()
+                .filter(|s| inside(s, &b, 0.0) && s.y + s.height <= text.y + E)
+                .count();
+            assert_eq!(shoulders, 1, "{name} shoulders at {font}");
+        }
+    }
+}
+
+fn bounds_of(points: &[Point]) -> Bounds {
+    Primitive::Polyline {
+        points: points.to_vec(),
+        dashed: false,
+    }
+    .bounds()
+}
+
+#[test]
+fn element_text_is_styled_wrapped_measured_and_inside() {
+    let description = "Serves the public JSON interface for mobile and web clients over HTTPS";
+    let body = format!(
+        "Container(api, \"API\", \"Rust, Axum\", \"{description}\")\nPerson(u, \"User\", \"A user\")\nSystemDb(s, \"Store\", $descr=\"Keeps everything that matters\")"
+    );
+    for font in FONTS {
+        let p = laid_out(&body, font);
+        let scene = &p.scenes()[0];
+        let (b, ..) = element(scene, "API");
+        let (name, _) = text_named(scene, "API");
+        let (tech, style) = text_named(scene, "[Rust, Axum]");
+        assert_eq!(
+            (style.weight, style.style, style.color.as_str()),
+            (FontWeight::Regular, FontStyle::Italic, WHITE)
+        );
+        assert!((style.size - 0.85 * font).abs() < 1e-9);
+        assert!(name.y + name.height <= tech.y + E, "name above technology");
+        let lines: Vec<_> = texts(scene)
+            .into_iter()
+            .filter(|(t, r, _)| inside(r, &b, 0.0) && !["API", "[Rust, Axum]"].contains(t))
+            .collect();
+        let joined: Vec<_> = lines.iter().map(|(t, ..)| *t).collect();
+        assert_eq!(joined.join(" "), description, "font {font}");
+        if font == 14.0 {
+            assert!(lines.len() > 1, "description wraps");
+        }
+        for (t, r, s) in &lines {
+            assert_eq!(
+                (s.weight, s.style),
+                (FontWeight::Regular, FontStyle::Normal)
+            );
+            assert!((s.size - font).abs() < 1e-9);
+            assert!(
+                r.width <= 200.0 + E || !t.contains(' '),
+                "{t:?} exceeds the wrap"
+            );
+            assert!(
+                tech.y + tech.height <= r.y + E,
+                "technology above description"
+            );
+        }
+        // Every run lies inside its element with padding.
+        for name in ["API", "User", "Store"] {
+            let (b, ..) = element(scene, name);
+            for (_, r, _) in texts(scene)
+                .into_iter()
+                .filter(|(_, r, _)| inside(r, &b, 0.0))
+            {
+                assert!(
+                    inside(&r, &b, 4.0),
+                    "{name} run {r:?} near the edge of {b:?}"
+                );
+            }
+        }
+        // Every run was measured with the face it is drawn with.
+        for p in scene.primitives() {
+            if let Primitive::Text {
+                text,
+                style,
+                metrics,
+                ..
+            } = p
+            {
+                let m = BundledFont.measure(text, style).unwrap();
+                assert_eq!(m.width, metrics.width, "{text}");
+                assert_eq!(m.ascent, metrics.ascent, "{text}");
+            }
+        }
+    }
+}
+
+const EXAMPLE: &str = concat!(
+    "title Internet banking\n",
+    "Person(customer, \"Customer\", \"A bank customer\")\n",
+    "System_Ext(mail, \"Mail system\", \"Delivers e-mail\")\n",
+    "Enterprise_Boundary(ent, \"Enterprise\") {\n",
+    "  System_Boundary(bank, \"Internet Banking\") {\n",
+    "    Container(web, \"Web App\", \"Java, Spring\", \"Delivers content\")\n",
+    "    ContainerDb(db, \"Database\", \"PostgreSQL\", \"Stores accounts\")\n",
+    "  }\n",
+    "  System_Boundary(ops, \"Operations\") {\n",
+    "    ContainerQueue(q, \"Events\", \"Kafka\")\n",
+    "  }\n",
+    "}\n",
+    "Rel(customer, web, \"Uses\", \"HTTPS\")\n",
+    "Rel_R(web, db, \"Reads/writes\", \"JDBC\")\n",
+    "Rel_Back(mail, web, \"Sends e-mail\")\n",
+    "Rel(db, q, \"Publishes\")\n",
+    "Rel(customer, ops, \"Audits\")\n",
+    "SHOW_LEGEND()",
+);
+const EXAMPLE_LABELS: [&str; 7] = [
+    "Uses",
+    "[HTTPS]",
+    "Reads/writes",
+    "[JDBC]",
+    "Sends e-mail",
+    "Publishes",
+    "Audits",
+];
+
+#[test]
+fn boundaries_are_dashed_nested_and_headed() {
+    for font in FONTS {
+        let p = laid_out(EXAMPLE, font);
+        let scene = &p.scenes()[0];
+        assert_eq!(boundaries(scene).len(), 3, "font {font}");
+        let ent = boundary(scene, "Enterprise");
+        let bank = boundary(scene, "Internet Banking");
+        let ops = boundary(scene, "Operations");
+        for (b, members) in [
+            (ent, &["Web App", "Database", "Events"][..]),
+            (bank, &["Web App", "Database"][..]),
+            (ops, &["Events"][..]),
+        ] {
+            for m in members {
+                assert!(inside(&element(scene, m).0, &b, 8.0), "{m} in {b:?}");
+            }
+        }
+        for name in ["Customer", "Mail system"] {
+            let e = element(scene, name).0;
+            assert!(common::rect_gap_at_least(&e, &ent, 0.0), "{name} outside");
+        }
+        assert!(
+            inside(&bank, &ent, 1.0) && inside(&ops, &ent, 1.0),
+            "nested"
+        );
+        assert!(
+            common::rect_gap_at_least(&bank, &ops, 1.0),
+            "siblings disjoint"
+        );
+        let elements: Vec<_> = envelopes(scene).into_iter().map(|e| e.0).collect();
+        let labels: Vec<_> = EXAMPLE_LABELS
+            .iter()
+            .map(|l| text_named(scene, l).0)
+            .collect();
+        for (header, caption, b) in [
+            ("Enterprise", "[enterprise]", ent),
+            ("Internet Banking", "[system]", bank),
+            ("Operations", "[system]", ops),
+        ] {
+            let (h, style) = text_named(scene, header);
+            assert_eq!(style.weight, FontWeight::Bold);
+            let captions: Vec<_> = texts(scene)
+                .into_iter()
+                .filter(|(t, r, _)| *t == caption && inside(r, &b, 0.0))
+                .map(|(_, r, _)| r)
+                .filter(|r| r.y >= h.y + h.height - E && r.y - (h.y + h.height) <= 4.0 + E)
+                .collect();
+            assert_eq!(captions.len(), 1, "{caption} under {header}");
+            for t in [h, captions[0]] {
+                assert!(inside(&t, &b, 4.0), "{header} header inside");
+                for e in elements.iter().chain(&labels) {
+                    assert!(common::rect_gap_at_least(&t, e, 0.0), "{header} clear");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn relations_have_open_heads_two_line_labels_and_boundary_ends() {
+    let body = concat!(
+        "Person(a, \"Alice\")\n",
+        "System_Boundary(bank, \"Bank\") {\n",
+        "  Container(web, \"Web\", \"Java\")\n",
+        "  ContainerDb(db, \"Db\", \"SQL\")\n",
+        "}\n",
+        "System(m, \"Mail\")\n",
+        "Rel(a, web, \"Uses\", \"HTTPS\")\n",
+        "Rel_Back(m, web, \"Sends\")\n",
+        "BiRel(web, db, \"Reads\", \"JDBC\")\n",
+        "Rel(a, bank, \"Visits\")\n",
+        "Rel(bank, m, \"Notifies\")",
+    );
+    for font in FONTS {
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        let elements: Vec<_> = envelopes(scene).into_iter().map(|e| e.0).collect();
+        let bank = boundary(scene, "Bank");
+        let routes = routes(scene);
+        assert_eq!(routes.len(), 5, "font {font}");
+        for r in &routes {
+            for (i, s) in r.windows(2).enumerate() {
+                for e in &elements {
+                    assert!(!common::segment_hits(e, s[0], s[1], -E), "route enters");
+                    if i != 0 && i != r.len() - 2 {
+                        assert!(!common::segment_hits(e, s[0], s[1], E), "route touches");
+                    }
+                }
+            }
+        }
+        let heads = heads(scene);
+        assert_eq!(heads.len(), 6, "font {font}");
+        let tips_on = |b: &Bounds| heads.iter().filter(|h| on_border(b, h[1])).count();
+        let owners = [("Alice", 0), ("Web", 2), ("Db", 1), ("Mail", 2)];
+        for (name, count) in owners {
+            assert_eq!(tips_on(&element(scene, name).0), count, "{name} at {font}");
+        }
+        assert_eq!(tips_on(&bank), 1, "bank heads at {font}");
+        for h in &heads {
+            assert!(
+                routes
+                    .iter()
+                    .any(|r| r[0] == h[1] || r[r.len() - 1] == h[1])
+            );
+            for wing in [h[0], h[2]] {
+                let d = (wing.x - h[1].x).hypot(wing.y - h[1].y);
+                assert!((d - 9.0f64.hypot(4.5)).abs() < 1e-6);
+            }
+        }
+        let border_ends = routes
+            .iter()
+            .flat_map(|r| [r[0], r[r.len() - 1]])
+            .filter(|p| {
+                ((p.y - bank.y).abs() < E || (p.y - bank.y - bank.height).abs() < E)
+                    && p.x > bank.x
+                    && p.x < bank.x + bank.width
+            })
+            .count();
+        assert_eq!(border_ends, 2, "boundary ends at {font}");
+        let (uses, style) = text_named(scene, "Uses");
+        assert_eq!(style.weight, FontWeight::Bold);
+        let (techn, style) = text_named(scene, "[HTTPS]");
+        assert_eq!(
+            (style.weight, style.style),
+            (FontWeight::Regular, FontStyle::Italic)
+        );
+        assert!((style.size - 0.85 * font).abs() < 1e-9);
+        assert!(techn.y >= uses.y + uses.height - E && techn.y - uses.y < 2.0 * font + 8.0);
+        let labels: Vec<_> = [
+            "Uses", "[HTTPS]", "Sends", "Reads", "[JDBC]", "Visits", "Notifies",
+        ]
+        .iter()
+        .map(|l| text_named(scene, l).0)
+        .collect();
+        for (i, l) in labels.iter().enumerate() {
+            common::assert_label_clear(&elements, l, 4.0);
+            for o in &labels[i + 1..] {
+                assert!(common::rect_gap_at_least(l, o, 0.0), "labels overlap");
+            }
+            for h in &heads {
+                assert!(
+                    common::rect_gap_at_least(l, &bounds_of(h), 0.0),
+                    "label on head"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn element_self_relations_render_as_loops() {
+    let body = "System_Boundary(b, \"B\") {\n  Container(c, \"Poller\")\n}\nRel(c, c, \"Polls\")";
+    for font in FONTS {
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        let (c, ..) = element(scene, "Poller");
+        let routes = routes(scene);
+        assert_eq!(routes.len(), 1);
+        let r = &routes[0];
+        assert_eq!(r.len(), 5, "loop {r:?}");
+        assert!(on_border(&c, r[0]) && on_border(&c, r[4]));
+        let heads = heads(scene);
+        assert_eq!(heads.len(), 1);
+        assert!(on_border(&c, heads[0][1]));
+        common::assert_label_clear(&[c], &text_named(scene, "Polls").0, 4.0);
+    }
+}
+
+#[test]
+fn legend_lists_exactly_the_kinds_used_right_of_the_graph() {
+    let body = concat!(
+        "Person(p, \"P\")\nContainer_Ext(x, \"X\")\nContainerDb(d, \"D\")\n",
+        "System_Boundary(b, \"B\") {\n  Component(k, \"K\")\n}\n",
+        "Boundary(g, \"G\", \"team\") {\n}\nRel(p, b, \"uses\")\n",
+    );
+    let expected = [
+        ("person", Some("#08427B")),
+        ("container", Some("#438DD5")),
+        ("external container", Some("#999999")),
+        ("component", Some("#85BBF0")),
+        ("system boundary", None),
+        ("boundary", None),
+    ];
+    for font in FONTS {
+        for legend in ["SHOW_LEGEND()", "LAYOUT_WITH_LEGEND()"] {
+            let p = laid_out(&format!("{body}{legend}"), font);
+            let scene = &p.scenes()[0];
+            let index = scene
+                .primitives()
+                .iter()
+                .position(|p| matches!(p, Primitive::Rect { role, .. } if role == "c4-legend"))
+                .expect("legend box");
+            let frame = scene.primitives()[index].bounds();
+            for p in &scene.primitives()[..index] {
+                let b = p.bounds();
+                assert!(
+                    b.x + b.width + 20.0 <= frame.x + E,
+                    "{p:?} reaches the legend"
+                );
+            }
+            let mut entries = Vec::new();
+            for p in &scene.primitives()[index + 1..] {
+                assert!(inside(&p.bounds(), &frame, 0.0), "{p:?} outside the legend");
+                if let Primitive::Text { text, .. } = p {
+                    entries.push(text.clone());
+                }
+            }
+            assert_eq!(entries[0], "Legend");
+            let names: Vec<_> = expected.iter().map(|e| e.0).collect();
+            assert_eq!(entries[1..], names, "font {font}");
+            let swatches: Vec<_> = scene.primitives()[index..]
+                .iter()
+                .filter_map(|p| match p {
+                    Primitive::RoundedRect {
+                        fill, role, bounds, ..
+                    } if role == "c4-legend-swatch" => Some((fill.as_str(), *bounds)),
+                    _ => None,
+                })
+                .collect();
+            let fills: Vec<_> = expected.iter().filter_map(|e| e.1).collect();
+            assert_eq!(swatches.iter().map(|s| s.0).collect::<Vec<_>>(), fills);
+            let dashed = scene.primitives()[index..]
+                .iter()
+                .filter(|p| matches!(p, Primitive::Polyline { dashed: true, .. }))
+                .count();
+            assert_eq!(dashed, 2, "boundary swatches");
+            // Swatches, filled or dashed, are separated from each other.
+            let mut all: Vec<_> = swatches.iter().map(|s| s.1).collect();
+            all.extend(scene.primitives()[index..].iter().filter_map(|p| match p {
+                Primitive::Polyline { dashed: true, .. } => Some(p.bounds()),
+                _ => None,
+            }));
+            for (i, a) in all.iter().enumerate() {
+                for b in &all[i + 1..] {
+                    assert!(
+                        common::rect_gap_at_least(a, b, 1.0),
+                        "swatches touch at {font}"
+                    );
+                }
+            }
+            for (name, swatch) in names.iter().zip(&swatches) {
+                let (t, _) = text_named(scene, name);
+                assert!(
+                    swatch.1.x + swatch.1.width < t.x,
+                    "{name} swatch left of text"
+                );
+            }
+        }
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        assert!(common::rects_with_role(scene, &["c4-legend"]).is_empty());
+        assert!(!texts(scene).iter().any(|(t, ..)| *t == "Legend"));
+    }
+}
+
+#[test]
+fn output_is_deterministic_escaped_finite_and_limited() {
+    let source = format!(
+        "@startuml\n{INCLUDE}\n{}\nRel(web, mail, \"a<b & \\\"c\\\"\", \"x>y\")\n@enduml",
+        EXAMPLE.replace("Rel_Back(mail, web, \"Sends e-mail\")\n", "")
+    );
+    let a = render_svg(&source, &Options::default()).unwrap();
+    let b = render_svg(&source, &Options::default()).unwrap();
+    assert_eq!(a[0].bytes, b[0].bytes);
+    let xml = std::str::from_utf8(&a[0].bytes).unwrap();
+    assert!(xml.contains(">a&lt;b &amp; &quot;c&quot;</text>"), "{xml}");
+    assert!(xml.contains(">[x&gt;y]</text>"));
+    assert!(xml.contains("font-weight=\"bold\"") && xml.contains("font-style=\"italic\""));
+    for font in FONTS {
+        let p = laid_out(EXAMPLE, font);
+        let scene = &p.scenes()[0];
+        let b = scene.bounds();
+        assert!(b.width.is_finite() && b.height.is_finite());
+        for p in scene.primitives() {
+            let q = p.bounds();
+            assert!([q.x, q.y, q.width, q.height].iter().all(|v| v.is_finite()));
+            assert!(q.x + q.width <= b.width && q.y + q.height <= b.height);
+        }
+    }
+    for limits in [
+        Limits {
+            primitives: 5,
+            ..Limits::default()
+        },
+        Limits {
+            dimension: 150.0,
+            ..Limits::default()
+        },
+    ] {
+        let options = Options {
+            limits,
+            ..Options::default()
+        };
+        let e = compile_with(&format!("{INCLUDE}\n{EXAMPLE}"), options, &DenyIncludes)
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap_err();
+        assert_eq!(e.code, DiagnosticCode::ResourceLimit, "{e}");
+    }
+}
+
+/// Every char is half the font size wide; records the requested weight and slant.
+#[derive(Default)]
+struct Recorder(std::cell::RefCell<Vec<(FontWeight, FontStyle)>>);
+impl TextMeasurer for Recorder {
+    fn measure(&self, text: &str, style: &TextStyle) -> Result<TextMetrics, Diagnostic> {
+        self.0.borrow_mut().push((style.weight, style.style));
+        Ok(TextMetrics {
+            width: text.chars().count() as f64 * style.size * 0.5,
+            ascent: style.size * 0.8,
+            descent: style.size * 0.2,
+        })
+    }
+}
+
+#[test]
+fn custom_measurers_receive_the_drawn_styles() {
+    let recorder = Recorder::default();
+    let p = laid_out_with(EXAMPLE, Options::default(), &recorder);
+    let seen = recorder.0.borrow();
+    assert!(seen.contains(&(FontWeight::Bold, FontStyle::Normal)));
+    assert!(seen.contains(&(FontWeight::Regular, FontStyle::Italic)));
+    assert!(seen.contains(&(FontWeight::Regular, FontStyle::Normal)));
+    for p in p.scenes()[0].primitives() {
+        if let Primitive::Text {
+            text,
+            style,
+            metrics,
+            ..
+        } = p
+        {
+            assert_eq!(
+                metrics.width,
+                text.chars().count() as f64 * style.size * 0.5
+            );
+        }
     }
 }

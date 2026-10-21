@@ -11,7 +11,6 @@
 //! no node can be: the top border when the other end is above the group's first row, the
 //! inside of the bottom border when the other end is inside the group, and the outside of
 //! the bottom border otherwise.
-#![allow(dead_code)] // Used by the C4 renderer in a later slice.
 use super::graph_core::{
     AttachmentPolicy, CLEAR, COLUMN_GAP, CORRIDOR, DECORATION_DEPTH, GraphEdgeSpec, GraphGeometry,
     check_inputs, layout_core, valid_size,
