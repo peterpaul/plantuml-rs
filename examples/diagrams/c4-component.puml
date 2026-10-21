@@ -1,0 +1,25 @@
+@startuml
+!include <C4/C4_Component>
+title Component view: API application
+Container(spa, "Single-Page App", "TypeScript, React", "Banking in the browser")
+ContainerDb(db, "Database", "PostgreSQL")
+System_Ext(mainframe, "Mainframe", "Core banking")
+Container_Boundary(api, "API Application") {
+  Component(signin, "Sign-in Controller", "axum handler", "Signs users in")
+  Component(accounts, "Accounts Controller", "axum handler", "Account summaries")
+  Component(security, "Security Component", "Rust module", "Passwords & tokens")
+  Component(facade, "Mainframe Facade", "Rust module", "Wraps the <mainframe> API")
+  ComponentQueue(outbox, "Outbox", "In-process queue")
+  ComponentDb_Ext(cache, "Session Cache", "Redis")
+}
+Rel(spa, signin, "Signs in", "JSON/HTTPS")
+Rel(spa, accounts, "Reads", "JSON/HTTPS")
+Rel(signin, security, "Uses")
+Rel(accounts, facade, "Uses")
+Rel(security, db, "Reads/writes", "SQL")
+Rel(security, cache, "Stores sessions")
+Rel(facade, mainframe, "Calls", "XML/HTTPS")
+Rel(accounts, outbox, "Queues statements")
+Rel_U(outbox, spa, "Pushes updates", "WebSocket")
+SHOW_LEGEND()
+@enduml

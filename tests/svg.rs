@@ -51,6 +51,19 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
         .filter(|p| p.extension().is_some_and(|e| e == "puml"))
         .collect();
     paths.sort();
+    // C4 examples use the bold and italic faces; every other example stays regular.
+    let (c4, paths): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with("c4-"))
+    });
+    assert_eq!(c4.len(), 3);
+    for path in c4 {
+        let source = std::fs::read_to_string(&path).unwrap();
+        let svg = render_svg(&source, &Options::default()).unwrap();
+        let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+        assert!(xml.contains("font-weight=\"bold\""), "{}", path.display());
+    }
     assert!(!paths.is_empty());
     for path in paths {
         let source = std::fs::read_to_string(&path).unwrap();

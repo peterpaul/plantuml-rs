@@ -1,0 +1,30 @@
+@startuml
+!include <C4/C4_Container>
+title Container view: Internet banking system
+Person(customer, "Customer", "A bank customer")
+System_Ext(mail, "E-mail System", "Microsoft Exchange")
+Enterprise_Boundary(ent, "Big Bank plc") {
+  System_Boundary(banking, "Internet Banking") {
+    Container(spa, "Single-Page App", "TypeScript, React", "Banking in the browser")
+    Container(api, "API Application", "Rust, axum", "JSON/HTTPS API")
+    ContainerDb(db, "Database", "PostgreSQL", "Users, accounts and audit log")
+  }
+  System_Boundary(ops, "Operations") {
+    ContainerQueue(events, "Event Bus", "Kafka", "Account events")
+    Container(audit, "Audit Service", "Rust", "Records account events")
+  }
+  System(mainframe, "Mainframe", "Core banking")
+}
+Rel(customer, spa, "Uses", "HTTPS")
+Rel(spa, api, "Calls", "JSON/HTTPS")
+Rel_R(api, db, "Reads/writes", "SQL")
+Rel(api, events, "Publishes", "Kafka")
+Rel(events, audit, "Delivers")
+Rel(api, mainframe, "Reads accounts", "XML/HTTPS")
+BiRel(customer, mail, "Corresponds")
+Rel_Back(mail, api, "Sends e-mail", "SMTP")
+Rel(customer, ops, "Raises complaints")
+Rel(banking, ops, "Reports to")
+Rel(audit, ent, "Escalates")
+SHOW_LEGEND()
+@enduml

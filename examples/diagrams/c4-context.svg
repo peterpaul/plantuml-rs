@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1286.58" height="781.61" viewBox="0 0 1286.58 781.61" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
+<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">System context: Internet banking</text>
+<polyline fill="none" points="547.12,258.95 1042.85,258.95 1042.85,757.61 547.12,757.61 547.12,258.95 " stroke-dasharray="6 4"/>
+<text x="559.12" y="277.62" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Big Bank plc</text>
+<text x="559.12" y="295.36" font-family="Liberation Sans" font-size="11.90" fill="#0f172a" stroke="none" xml:space="preserve">[enterprise]</text>
+<polyline fill="none" points="158.81,187.31 158.81,303.88 669.50,303.88 669.50,404.46 "/>
+<polyline fill="none" points="665.00,395.46 669.50,404.46 674.00,395.46 "/>
+<text x="164.81" y="320.56" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Views balances and makes payments</text>
+<polyline fill="none" points="220.71,187.31 220.71,327.52 925.37,327.52 925.37,404.46 "/>
+<polyline fill="none" points="920.87,395.46 925.37,404.46 929.87,395.46 "/>
+<text x="226.71" y="344.20" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Asks questions</text>
+<text x="247.02" y="361.94" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[Telephone]</text>
+<polyline fill="none" points="925.37,492.49 925.37,516.49 835.36,516.49 835.36,652.34 "/>
+<polyline fill="none" points="830.86,643.34 835.36,652.34 839.86,643.34 "/>
+<text x="841.36" y="533.16" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Uses</text>
+<polyline fill="none" points="706.30,485.73 706.30,540.13 754.61,540.13 754.61,652.34 "/>
+<polyline fill="none" points="750.11,643.34 754.61,652.34 759.11,643.34 "/>
+<text x="712.30" y="556.80" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Gets account information from</text>
+<polyline fill="none" points="245.23,652.34 245.23,563.77 96.90,563.77 96.90,187.31 "/>
+<polyline fill="none" points="101.40,196.31 96.90,187.31 92.40,196.31 "/>
+<text x="102.90" y="580.44" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mails to</text>
+<polyline fill="none" points="632.71,485.73 632.71,587.41 296.88,587.41 296.88,652.34 "/>
+<polyline fill="none" points="292.38,643.34 296.88,652.34 301.38,643.34 "/>
+<text x="302.88" y="604.08" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mail using</text>
+<text x="346.84" y="621.82" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[SMTP]</text>
+<polyline fill="none" points="414.86,167.67 414.86,211.31 794.99,211.31 794.99,258.95 "/>
+<polyline fill="none" points="790.49,249.95 794.99,258.95 799.49,249.95 "/>
+<text x="420.86" y="227.98" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Audits</text>
+<rect x="35.00" y="79.64" width="247.61" height="107.67" rx="10.00" fill="#08427B" data-role="c4-element"/>
+<ellipse cx="158.81" cy="97.24" rx="5.60" ry="5.60" fill="#FFFFFF"/>
+<rect x="147.61" y="104.24" width="22.40" height="9.80" rx="4.90" fill="#FFFFFF" data-role="c4-glyph"/>
+<text x="51.00" y="132.62" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Personal Banking Customer</text>
+<text x="70.49" y="152.70" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">A customer of the bank, with</text>
+<text x="84.87" y="172.34" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">personal bank accounts</text>
+<rect x="322.61" y="79.64" width="184.50" height="88.03" rx="10.00" fill="#999999" data-role="c4-element"/>
+<ellipse cx="414.86" cy="97.24" rx="5.60" ry="5.60" fill="#FFFFFF"/>
+<rect x="403.66" y="104.24" width="22.40" height="9.80" rx="4.90" fill="#FFFFFF" data-role="c4-glyph"/>
+<text x="352.24" y="132.62" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">External Auditor</text>
+<text x="338.61" y="152.70" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Reviews account activity</text>
+<rect x="819.89" y="404.46" width="210.96" height="88.03" rx="10.00" fill="#08427B" data-role="c4-element"/>
+<ellipse cx="925.37" cy="422.06" rx="5.60" ry="5.60" fill="#FFFFFF"/>
+<rect x="914.17" y="429.06" width="22.40" height="9.80" rx="4.90" fill="#FFFFFF" data-role="c4-glyph"/>
+<text x="836.79" y="457.44" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Customer Service Staff</text>
+<text x="835.89" y="477.52" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Answers customer questions</text>
+<rect x="559.12" y="404.46" width="220.77" height="81.27" rx="10.00" fill="#1168BD" data-role="c4-element"/>
+<text x="575.12" y="431.04" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Internet Banking System</text>
+<text x="576.13" y="451.12" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Lets customers view balances</text>
+<text x="606.47" y="470.76" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">and make payments</text>
+<rect x="673.86" y="652.34" width="242.26" height="81.27" rx="10.00" fill="#1168BD" data-role="c4-element"/>
+<text x="689.86" y="678.92" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Mainframe Banking System</text>
+<text x="731.17" y="699.01" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Stores accounts and</text>
+<text x="757.24" y="718.65" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">transactions</text>
+<rect x="193.59" y="652.34" width="154.94" height="61.63" rx="10.00" fill="#999999" data-role="c4-element"/>
+<text x="216.02" y="678.92" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">E-mail System</text>
+<text x="209.59" y="699.01" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Microsoft Exchange</text>
+<rect x="1082.85" y="79.64" width="179.72" height="133.84" fill="white" data-role="c4-legend"/>
+<text x="1092.85" y="102.31" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Legend</text>
+<rect x="1092.85" y="109.28" width="25.20" height="15.64" rx="5.00" fill="#08427B" data-role="c4-legend-swatch"/>
+<text x="1128.05" y="121.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">person</text>
+<rect x="1092.85" y="128.92" width="25.20" height="15.64" rx="5.00" fill="#999999" data-role="c4-legend-swatch"/>
+<text x="1128.05" y="141.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">external person</text>
+<rect x="1092.85" y="148.56" width="25.20" height="15.64" rx="5.00" fill="#1168BD" data-role="c4-legend-swatch"/>
+<text x="1128.05" y="161.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">system</text>
+<rect x="1092.85" y="168.20" width="25.20" height="15.64" rx="5.00" fill="#999999" data-role="c4-legend-swatch"/>
+<text x="1128.05" y="180.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">external system</text>
+<polyline fill="none" points="1092.85,187.84 1118.05,187.84 1118.05,203.48 1092.85,203.48 1092.85,187.84 " stroke-dasharray="6 4"/>
+<text x="1128.05" y="200.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">enterprise boundary</text>
+</g>
+</svg>

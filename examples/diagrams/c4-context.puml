@@ -1,0 +1,20 @@
+@startuml
+!include <C4/C4_Context>
+title System context: Internet banking
+Person(customer, "Personal Banking Customer", "A customer of the bank, with personal bank accounts")
+Person_Ext(auditor, "External Auditor", "Reviews account activity")
+Enterprise_Boundary(bank, "Big Bank plc") {
+  Person(staff, "Customer Service Staff", "Answers customer questions")
+  System(banking, "Internet Banking System", "Lets customers view balances and make payments")
+  System(mainframe, "Mainframe Banking System", "Stores accounts and transactions")
+}
+System_Ext(mail, "E-mail System", "Microsoft Exchange")
+Rel(customer, banking, "Views balances and makes payments")
+Rel(customer, staff, "Asks questions", "Telephone")
+Rel(staff, mainframe, "Uses")
+Rel(banking, mainframe, "Gets account information from")
+Rel_Back(customer, mail, "Sends e-mails to")
+Rel(banking, mail, "Sends e-mail using", "SMTP")
+Rel(auditor, bank, "Audits")
+SHOW_LEGEND()
+@enduml
