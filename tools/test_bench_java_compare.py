@@ -38,6 +38,17 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("A1", cases["usecase-100"][1])
         self.assertIn("b90", cases["usecase-100"][1])
 
+    def test_c4_manifest_lists_the_100_element_case(self):
+        root = Path(__file__).resolve().parents[1] / "benches/fixtures/c4"
+        cases = tool.load_manifest(root)
+        self.assertEqual(list(cases), ["c4-100"])
+        source, labels = cases["c4-100"]
+        self.assertEqual(source.encode(), (root / "c4-100.puml").read_bytes())
+        self.assertTrue(source.startswith("@startuml\n!include <C4/C4_Container>\n"))
+        for label in ("C0", "C99", "S9", "E1", "e98", "b90", "g80"):
+            self.assertIn(label, labels)
+        self.assertEqual(len(labels), 224)
+
     def test_invalid_manifests_are_rejected(self):
         bad = [
             [{"name": "a", "file": "a.puml", "expected_labels": ["S0"]},

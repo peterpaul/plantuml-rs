@@ -1,0 +1,18 @@
+{
+ "c4-100": {
+  "containers": 100,
+  "system_boundaries": 10,
+  "enterprise_boundaries": 2,
+  "relations": 112,
+  "boundary_relations": 4,
+  "input_bytes": 5851
+ },
+ "c4-1000": {
+  "containers": 1000,
+  "system_boundaries": 100,
+  "enterprise_boundaries": 20,
+  "relations": 1147,
+  "boundary_relations": 49,
+  "input_bytes": 64215
+ }
+}

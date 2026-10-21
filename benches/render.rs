@@ -97,6 +97,11 @@ fn main() {
             "usecase-1000",
             include_str!("fixtures/structural-expansion/usecase-1000.puml").to_owned(),
         ),
+        ("c4-100", include_str!("fixtures/c4/c4-100.puml").to_owned()),
+        (
+            "c4-1000",
+            include_str!("fixtures/c4/c4-1000.puml").to_owned(),
+        ),
     ] {
         let options = Options::default();
         let loaded = || {
