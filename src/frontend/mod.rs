@@ -1,5 +1,6 @@
 pub(crate) mod activity;
 pub mod blocks;
+pub(crate) mod c4;
 pub(crate) mod classes;
 pub(crate) mod component;
 pub(crate) mod dispatch;

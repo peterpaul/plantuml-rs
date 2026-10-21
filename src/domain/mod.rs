@@ -1,3 +1,4 @@
+pub mod c4;
 pub mod component;
 pub mod diagnostic;
 pub mod model;

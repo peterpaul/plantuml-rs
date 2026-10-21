@@ -117,7 +117,15 @@ fn visit(
         if trimmed.starts_with('\'') {
             continue;
         }
-        if let Some(target) = trimmed.strip_prefix("!include ") {
+        if super::c4::include_library(trimmed).is_some() {
+            // An allowlisted C4 library include declares the C4 vocabulary. Nothing is read:
+            // the line reaches the block, with its provenance, for family selection.
+            lines.push(SourceLine {
+                text: clean,
+                span,
+                context: Vec::new(),
+            });
+        } else if let Some(target) = trimmed.strip_prefix("!include ") {
             let target = target.trim().trim_matches('"');
             let include_span = span.clone();
             let first_line = lines.len();

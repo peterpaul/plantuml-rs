@@ -178,6 +178,13 @@ impl Pipeline<Validated> {
                     &text,
                     &self.options.limits,
                 )?,
+                // The C4 model parses and validates; its renderer is not implemented yet.
+                crate::Diagram::C4(_) => {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "C4 rendering is not implemented yet",
+                    ));
+                }
             };
             scenes.push(scene);
             names.push(d.name);

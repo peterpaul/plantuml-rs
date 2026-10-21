@@ -185,6 +185,8 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                 l.label = decode(&l.label);
             }
         }
+        // Quoted arguments use string escapes and bare arguments decode once while parsing.
+        Diagram::C4(_) => {}
         // Bracket labels decode once while parsing; quoted names use string escapes.
         Diagram::Component(c) => {
             for l in &mut c.links {

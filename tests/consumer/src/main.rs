@@ -16,5 +16,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     assert_eq!(render_svg(source, &Options::default())?.len(), 4);
+    // The C4 model is public; its renderer is not implemented yet.
+    let c4 = "@startuml\n!include <C4/C4_Container>\nPerson(u, \"User\")\nSystem_Boundary(s, \"S\") {\nContainer(w, \"Web\", \"Rust\")\n}\nRel(u, s, \"Uses\")\n@enduml";
+    let parsed = Pipeline::new(vec![SourceDocument::new("c4", c4)], Options::default())?
+        .preprocess(&plantuml_rs::adapters::memory::DenyIncludes)?
+        .parse()?
+        .validate()?;
+    match &parsed.diagrams()[0].model {
+        Diagram::C4(c) => {
+            assert_eq!(c.elements[1].boundary, Some(0));
+            assert_eq!(c.relations[0].to, plantuml_rs::C4Endpoint::Boundary(0));
+        }
+        _ => return Err("unexpected family".into()),
+    }
     Ok(())
 }

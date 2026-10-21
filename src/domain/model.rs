@@ -1,3 +1,4 @@
+pub use super::c4::*;
 pub use super::component::*;
 pub use super::object::*;
 pub use super::state::*;
@@ -10,6 +11,11 @@ pub struct CompiledDiagram {
     pub title: Option<String>,
     pub model: Diagram,
 }
+/// The semantic model of one diagram, by family.
+///
+/// New families are added as new variants before 1.0. The enum is not `#[non_exhaustive]`,
+/// so code that matches it exhaustively must add an arm (or a wildcard) for each new variant,
+/// such as [`Diagram::C4`].
 #[derive(Debug)]
 pub enum Diagram {
     Sequence(Sequence),
@@ -20,6 +26,9 @@ pub enum Diagram {
     Component(ComponentDiagram),
     Object(ObjectDiagram),
     UseCase(UseCaseDiagram),
+    /// C4 context, container and component diagrams selected by a C4-PlantUML library
+    /// include. Added before 1.0; exhaustive matches on [`Diagram`] need a new arm.
+    C4(C4Diagram),
 }
 #[derive(Debug)]
 pub struct Participant {
@@ -127,6 +136,7 @@ impl Diagram {
             }
             Self::Component(c) => c.nodes.len() + c.links.len(),
             Self::UseCase(u) => u.nodes.len() + u.links.len(),
+            Self::C4(c) => c.elements.len() + c.boundaries.len() + c.relations.len(),
             Self::Object(o) => {
                 o.nodes.len()
                     + o.links.len()

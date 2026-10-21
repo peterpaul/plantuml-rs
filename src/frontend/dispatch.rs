@@ -13,6 +13,7 @@ enum Family {
     Component,
     Object,
     UseCase,
+    C4,
 }
 impl Family {
     fn name(self) -> &'static str {
@@ -24,6 +25,7 @@ impl Family {
             Self::Component => "component",
             Self::Object => "object",
             Self::UseCase => "use case",
+            Self::C4 => "C4",
         }
     }
 }
@@ -195,6 +197,25 @@ fn mark(first: &mut Vec<(Family, usize)>, family: Family, index: usize) {
         .unwrap_or(first.len());
     first.insert(at, (family, index));
 }
+fn apply(
+    first: &mut Vec<(Family, usize)>,
+    interface: &mut Option<usize>,
+    actor: &mut Option<usize>,
+    marker: Marker,
+    index: usize,
+) {
+    let earliest = |slot: &mut Option<usize>| *slot = Some(slot.map_or(index, |i| i.min(index)));
+    match marker {
+        Marker::None => {}
+        Marker::One(family) => mark(first, family, index),
+        Marker::Two(a, b) => {
+            mark(first, a, index);
+            mark(first, b, index);
+        }
+        Marker::Interface => earliest(interface),
+        Marker::Actor => earliest(actor),
+    }
+}
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     if block.kind == BlockKind::MindMap {
         return mindmap::parse(block, remaining);
@@ -204,24 +225,29 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut interface: Option<usize> = None;
     let mut actor: Option<usize> = None;
     let mut literal = super::presentation::LiteralScope::default();
+    // Markers of macro-call-shaped statements such as `Rel(a, b, "x --> (y)")`. They count
+    // only without a C4 library include, where they keep their former meaning.
+    let mut calls: Vec<(usize, Marker)> = Vec::new();
     for (index, line) in block.lines.iter().enumerate() {
         let text = line.text.trim();
+        // Preprocessing passes through only allowlisted C4 library includes; a directive is
+        // never literal text.
+        if text.starts_with('!') && super::c4::include_library(text).is_some() {
+            mark(&mut first, Family::C4, index);
+            continue;
+        }
         if literal.consume(text) {
             continue;
         }
         match markers(text) {
             Marker::None => {}
-            Marker::One(family) => mark(&mut first, family, index),
-            Marker::Two(a, b) => {
-                mark(&mut first, a, index);
-                mark(&mut first, b, index);
-            }
-            Marker::Interface => {
-                interface.get_or_insert(index);
-            }
-            Marker::Actor => {
-                actor.get_or_insert(index);
-            }
+            marker if super::c4::is_call(text) => calls.push((index, marker)),
+            marker => apply(&mut first, &mut interface, &mut actor, marker, index),
+        }
+    }
+    if !first.iter().any(|(f, _)| *f == Family::C4) {
+        for (index, marker) in calls {
+            apply(&mut first, &mut interface, &mut actor, marker, index);
         }
     }
     let has = |first: &[(Family, usize)], family| first.iter().any(|(f, _)| *f == family);
@@ -251,6 +277,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         Some(Family::Component) => component::parse(block, remaining),
         Some(Family::Object) => super::object::parse(block, remaining),
         Some(Family::UseCase) => super::usecase::parse(block, remaining),
+        Some(Family::C4) => super::c4::parse(block, remaining),
         Some(Family::Sequence) | None => sequence::parse(block, remaining),
     }
 }
@@ -264,5 +291,6 @@ pub(crate) fn validate(diagram: &Diagram) -> Result<(), Diagnostic> {
         Diagram::Component(c) => component::validate(c),
         Diagram::Object(o) => super::object::validate(o),
         Diagram::UseCase(u) => super::usecase::validate(u),
+        Diagram::C4(c) => super::c4::validate(c),
     }
 }
