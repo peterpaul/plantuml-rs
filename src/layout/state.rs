@@ -1,9 +1,11 @@
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_groups::{GroupEdgeSpec, GroupGeometry, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Point, Primitive, Scene, StateDiagram, StateNodeKind, TextMeasurer,
+    Bounds, Diagnostic, GraphDirection, Limits, Point, Primitive, Scene, StateDiagram,
+    StateNodeKind, TextMeasurer,
 };
 const INITIAL: f64 = 18.0;
 const FINAL: f64 = 22.0;
@@ -11,6 +13,8 @@ const FINAL: f64 = 22.0;
 const CHOICE: (f64, f64) = (90.0, 64.0);
 /// Fork and join bar size.
 const BAR: (f64, f64) = (80.0, 8.0);
+/// Minimum size of a composite state frame, including an empty one.
+const COMPOSITE_MIN: (f64, f64) = (96.0, 48.0);
 /// Moves a route's end onto the diamond outline of a choice node. Routes leave the node's
 /// rectangle envelope along axis-aligned segments; the end point slides along that segment
 /// to where the diamond edge crosses it, so the segment stays outside the diamond.
@@ -35,6 +39,47 @@ fn clip_to_diamond(points: &mut [Point], end: usize, neighbor: usize, b: Bounds)
         };
         points[end] = pt(x, p.y);
     }
+}
+
+/// Lays out a diagram with composite states through the shared compound engine. Each node
+/// belongs to its composite (or none); note nodes added after the states stay at block level.
+fn composite_layout(
+    s: &StateDiagram,
+    sizes: &[(f64, f64)],
+    specs: &[GraphEdgeSpec],
+    policies: &[AttachmentPolicy],
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    origin: Point,
+    limits: &Limits,
+) -> Result<(super::graph_core::GraphGeometry, Vec<GroupGeometry>), Diagnostic> {
+    if s.direction != GraphDirection::TopToBottom {
+        return Err(Diagnostic::new(
+            crate::DiagnosticCode::UnsupportedFeature,
+            "left to right direction with composite states is not implemented",
+        ));
+    }
+    let mut groups = Vec::with_capacity(s.composites.len());
+    for composite in &s.composites {
+        let (w, h) = text::dimensions(m, &composite.label)?;
+        groups.push(GroupSpec {
+            parent: None,
+            header_size: (w + 28.0, h + 16.0),
+            min_size: COMPOSITE_MIN,
+        });
+    }
+    let node_group: Vec<Option<usize>> = (0..sizes.len())
+        .map(|id| s.nodes.get(id).and_then(|n| n.composite))
+        .collect();
+    let edges: Vec<GroupEdgeSpec> = specs.iter().map(GroupEdgeSpec::from).collect();
+    layout_grouped(
+        sizes,
+        &node_group,
+        &groups,
+        &edges,
+        policies,
+        origin,
+        limits,
+    )
 }
 
 pub(crate) fn layout(
@@ -98,8 +143,27 @@ pub(crate) fn layout(
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let mut geometry =
-        layout_geometry_directed(&sizes, &specs, &policies, s.direction, pt(35.0, y), limits)?;
+    let (mut geometry, frames) = if s.composites.is_empty() {
+        let geometry =
+            layout_geometry_directed(&sizes, &specs, &policies, s.direction, pt(35.0, y), limits)?;
+        (geometry, Vec::new())
+    } else {
+        composite_layout(s, &sizes, &specs, &policies, m, pt(35.0, y), limits)?
+    };
+    for (frame, composite) in frames.iter().zip(&s.composites) {
+        scene.push(Primitive::Rect {
+            bounds: frame.bounds,
+            fill: m.presentation.background_color.clone(),
+            role: "state-composite".into(),
+        })?;
+        text::draw(
+            &mut scene,
+            m,
+            &composite.label,
+            frame.header.x + 14.0,
+            frame.header.y + 8.0,
+        )?;
+    }
     let boxes = geometry.nodes.clone();
     for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
         let last = route.points.len() - 1;

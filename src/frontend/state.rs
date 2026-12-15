@@ -5,10 +5,10 @@ use super::{
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphNote, StateDescription,
-    StateDiagram, StateNode, StateNodeKind, StateTransition,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphDirection, GraphNote,
+    StateComposite, StateDescription, StateDiagram, StateNode, StateNodeKind, StateTransition,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 const ARROWS: [&str; 2] = ["-->", "->"];
 fn unsupported(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
@@ -41,8 +41,16 @@ struct Builder {
     notes: Vec<GraphNote>,
     /// Block note whose literal body continues until `end note`.
     note: Option<OpenNote>,
+    composites: Vec<StateComposite>,
+    composite_aliases: BTreeSet<String>,
+    /// Open composite index and the error reported if the block ends before its `}`.
+    open: Option<(usize, Diagnostic)>,
 }
 impl Builder {
+    /// The composite whose braces are open, if any.
+    fn current(&self) -> Option<usize> {
+        self.open.as_ref().map(|(index, _)| *index)
+    }
     fn insert(
         &mut self,
         alias: Option<String>,
@@ -53,14 +61,44 @@ impl Builder {
         self.nodes.push(StateNode {
             alias,
             kind,
+            composite: self.current(),
             span: line.span.clone(),
             context: line.context.clone(),
         });
         Ok(self.nodes.len() - 1)
     }
+    /// Records that a reference to an existing node occurs inside the open composite. A
+    /// simple state that has no container yet joins it; pseudostates cannot be inside one.
+    fn adopt(&mut self, id: usize) -> Result<(), Diagnostic> {
+        let Some(open) = self.current() else {
+            return Ok(());
+        };
+        if !matches!(self.nodes[id].kind, StateNodeKind::Simple { .. }) {
+            return Err(unsupported(
+                "pseudostates inside a composite state are not implemented",
+            ));
+        }
+        match self.nodes[id].composite {
+            None => {
+                self.nodes[id].composite = Some(open);
+                Ok(())
+            }
+            Some(other) if other == open => Ok(()),
+            Some(_) => Err(unsupported(
+                "a state cannot be shared between composite states",
+            )),
+        }
+    }
     fn state(&mut self, alias: &str, line: &SourceLine) -> Result<usize, Diagnostic> {
+        if self.composite_aliases.contains(alias) {
+            return Err(unsupported(
+                "transitions to composite states are not implemented; use one of its states",
+            ));
+        }
         if let Some((id, _)) = self.aliases.get(alias) {
-            return Ok(*id);
+            let id = *id;
+            self.adopt(id)?;
+            return Ok(id);
         }
         let kind = StateNodeKind::Simple {
             label: alias.into(),
@@ -71,6 +109,11 @@ impl Builder {
         Ok(id)
     }
     fn pseudo(&mut self, initial: bool, line: &SourceLine) -> Result<usize, Diagnostic> {
+        if self.current().is_some() {
+            return Err(unsupported(
+                "pseudostates inside a composite state are not implemented",
+            ));
+        }
         if let Some(id) = if initial { self.initial } else { self.terminal } {
             return Ok(id);
         }
@@ -98,8 +141,55 @@ impl Builder {
             Endpoint::State(alias) => self.state(alias, line),
         }
     }
+    /// Opens `state Id {` (the head is the text before the brace). Only one level is
+    /// supported, so the body holds simple states and transitions only.
+    fn open_composite(&mut self, head: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        if self.current().is_some() {
+            return Err(unsupported("nested composite states are not implemented"));
+        }
+        let (head, stereotype) = syntax::stereotype(head.trim())?;
+        if stereotype.is_some() {
+            return Err(unsupported(
+                "stereotypes on composite states are not implemented",
+            ));
+        }
+        for token in syntax::tokens(head)?.iter().filter(|t| !t.quoted) {
+            let v = token.value.as_str();
+            if v.contains(['{', '}', ':']) || v.starts_with(['#', '<']) {
+                return Err(unsupported(
+                    "composite states take only an identifier or a display name",
+                ));
+            }
+        }
+        let (alias, label) = syntax::display_declaration(head)?;
+        if self.aliases.contains_key(&alias) || self.composite_aliases.contains(&alias) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate state {alias}"),
+            ));
+        }
+        self.budget.charge()?;
+        let index = self.composites.len();
+        self.composites.push(StateComposite {
+            alias: alias.clone(),
+            label,
+            span: line.span.clone(),
+            context: line.context.clone(),
+        });
+        self.composite_aliases.insert(alias.clone());
+        let unclosed = line.error(
+            DiagnosticCode::Syntax,
+            format!("state composite {alias} is not closed; add }}"),
+        );
+        self.open = Some((index, unclosed));
+        Ok(())
+    }
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
-        let (rest, stereotype) = syntax::stereotype(rest.trim())?;
+        let rest = rest.trim();
+        if let Some(head) = rest.strip_suffix('{') {
+            return self.open_composite(head, line);
+        }
+        let (rest, stereotype) = syntax::stereotype(rest)?;
         let pseudo = match stereotype.as_deref() {
             None => None,
             Some("choice") => Some(StateNodeKind::Choice),
@@ -134,7 +224,21 @@ impl Builder {
             }
         }
         let (alias, label) = syntax::display_declaration(rest)?;
+        if self.composite_aliases.contains(&alias) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate state {alias}"),
+            ));
+        }
+        if let Some((id, _)) = self.aliases.get(&alias).copied() {
+            self.adopt(id)?;
+        }
         if let Some(kind) = pseudo {
+            if self.current().is_some() {
+                return Err(unsupported(
+                    "pseudostates inside a composite state are not implemented",
+                ));
+            }
             if label != alias {
                 return Err(unsupported(
                     "pseudostates take an identifier alias only; use state Id <<kind>>",
@@ -216,6 +320,15 @@ impl Builder {
                 open.push(text);
             }
             return Ok(());
+        }
+        if text == "}" {
+            return match self.open.take() {
+                Some(_) => Ok(()),
+                None => Err(Diagnostic::new(
+                    DiagnosticCode::Syntax,
+                    "} without an open state composite",
+                )),
+            };
         }
         if let Some(started) = graph_notes::start(
             text,
@@ -299,6 +412,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
         notes: Vec::new(),
         note: None,
+        composites: Vec::new(),
+        composite_aliases: BTreeSet::new(),
+        open: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -315,6 +431,15 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some(open) = build.note {
         return Err(open.unclosed());
     }
+    if let Some((_, unclosed)) = build.open.take() {
+        return Err(unclosed);
+    }
+    let direction = direction.unwrap_or_default();
+    if !build.composites.is_empty() && direction != GraphDirection::TopToBottom {
+        return Err(unsupported(
+            "left to right direction with composite states is not implemented",
+        ));
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -322,8 +447,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::State(StateDiagram {
             nodes: build.nodes,
             transitions: build.transitions,
-            direction: direction.unwrap_or_default(),
+            direction,
             notes: build.notes,
+            composites: build.composites,
         }),
     })
 }
@@ -353,6 +479,26 @@ pub(crate) fn validate(diagram: &StateDiagram) -> Result<(), Diagnostic> {
             &node.span,
             &node.context,
         ));
+    }
+    for node in &diagram.nodes {
+        if let Some(index) = node.composite {
+            if index >= diagram.composites.len() {
+                return Err(at(
+                    DiagnosticCode::UnknownIdentifier,
+                    "state composite index does not name a composite state",
+                    &node.span,
+                    &node.context,
+                ));
+            }
+            if !matches!(node.kind, StateNodeKind::Simple { .. }) {
+                return Err(at(
+                    DiagnosticCode::UnsupportedFeature,
+                    "pseudostates inside a composite state are not implemented",
+                    &node.span,
+                    &node.context,
+                ));
+            }
+        }
     }
     for t in &diagram.transitions {
         let (Some(from), Some(to)) = (diagram.nodes.get(t.from), diagram.nodes.get(t.to)) else {
@@ -394,6 +540,7 @@ mod tests {
         StateNode {
             alias: None,
             kind,
+            composite: None,
             span: span(),
             context: Vec::new(),
         }
@@ -423,6 +570,7 @@ mod tests {
             transitions: vec![transition(0, 0), transition(0, 7)],
             direction: Default::default(),
             notes: Vec::new(),
+            composites: Vec::new(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -432,6 +580,7 @@ mod tests {
             transitions: vec![transition(1, 0)],
             direction: Default::default(),
             notes: Vec::new(),
+            composites: Vec::new(),
         };
         assert_eq!(
             validate(&reversed).unwrap_err().code,
@@ -442,6 +591,7 @@ mod tests {
             transitions: Vec::new(),
             direction: Default::default(),
             notes: Vec::new(),
+            composites: Vec::new(),
         };
         assert!(validate(&doubled).is_err());
         let direct = StateDiagram {
@@ -449,6 +599,7 @@ mod tests {
             transitions: vec![transition(0, 1)],
             direction: Default::default(),
             notes: Vec::new(),
+            composites: Vec::new(),
         };
         assert_eq!(
             validate(&direct).unwrap_err().code,

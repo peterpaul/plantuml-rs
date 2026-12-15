@@ -143,8 +143,6 @@ fn states_allow_disconnected_and_nonterminal_graphs() {
 #[test]
 fn history_and_hierarchy_are_explicitly_unsupported() {
     for source in [
-        "state A {",
-        "state A {\n}",
         "[H] --> A",
         "state A\nA --> [H*]",
         "state C <<history>>",
@@ -653,5 +651,143 @@ fn note_box_clear_of_all_nodes_and_routes() {
             .unwrap();
             common::assert_note_boxes_clear(&p.scenes()[0]);
         }
+    }
+}
+
+fn composite_frames(scene: &Scene) -> Vec<Bounds> {
+    common::rects_with_role(scene, &["state-composite"])
+}
+
+fn contains(outer: &Bounds, inner: &Bounds) -> bool {
+    inner.x > outer.x
+        && inner.y > outer.y
+        && inner.x + inner.width < outer.x + outer.width
+        && inner.y + inner.height < outer.y + outer.height
+}
+
+#[test]
+fn composite_children_are_indexed() {
+    let p =
+        parse("state Outer {\nstate A\nstate B\nA --> B\n}\nstate C\n[*] --> A\nC --> B").unwrap();
+    let s = states(&p);
+    assert_eq!(s.composites.len(), 1);
+    assert_eq!(s.composites[0].alias, "Outer");
+    assert_eq!(s.composites[0].label, "Outer");
+    let index = |alias: &str| {
+        s.nodes
+            .iter()
+            .position(|n| n.alias.as_deref() == Some(alias))
+            .unwrap()
+    };
+    assert_eq!(s.nodes[index("A")].composite, Some(0));
+    assert_eq!(s.nodes[index("B")].composite, Some(0));
+    assert_eq!(s.nodes[index("C")].composite, None);
+    assert_eq!(s.transitions.len(), 3);
+}
+
+#[test]
+fn composite_display_name_and_empty_body_are_valid() {
+    let p = parse("state \"Long name\" as Outer {\n}").unwrap();
+    let s = states(&p);
+    assert_eq!(s.composites[0].alias, "Outer");
+    assert_eq!(s.composites[0].label, "Long name");
+}
+
+#[test]
+fn child_states_inside_composite_frame() {
+    let p = parse("state Outer {\nstate A\nstate B\nA --> B\n}")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let frames = composite_frames(scene);
+    assert_eq!(frames.len(), 1);
+    let states = common::rects_with_role(scene, &["state"]);
+    assert_eq!(states.len(), 2);
+    for b in &states {
+        assert!(contains(&frames[0], b), "{b:?} outside {:?}", frames[0]);
+    }
+}
+
+#[test]
+fn outer_transition_enters_composite_border() {
+    let p = parse("state Outer {\nstate A\n}\nstate B\nB --> A")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let frame = composite_frames(scene)[0];
+    let a = common::rects_with_role(scene, &["state"])
+        .into_iter()
+        .find(|r| contains(&frame, r))
+        .unwrap();
+    let inside = |q: Point| {
+        q.x > frame.x
+            && q.x < frame.x + frame.width
+            && q.y > frame.y
+            && q.y < frame.y + frame.height
+    };
+    let route = common::polylines(scene)
+        .into_iter()
+        .find(|pts| {
+            let last = pts[pts.len() - 1];
+            last.x >= a.x && last.x <= a.x + a.width && last.y >= a.y && last.y <= a.y + a.height
+        })
+        .expect("route ending at A");
+    assert!(!inside(route[0]), "transition starts outside the composite");
+    assert!(
+        route.iter().any(|q| inside(*q)),
+        "transition enters the composite"
+    );
+}
+
+#[test]
+fn regions_remain_unsupported() {
+    let err = parse("state X {\nstate A\n--\nstate B\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{err}");
+}
+
+#[test]
+fn pseudostate_in_composite_is_unsupported() {
+    for source in [
+        "state X {\n[*] --> A\n}",
+        "state X {\nA --> [*]\n}",
+        "state X {\nstate C <<choice>>\n}",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+
+#[test]
+fn composite_misuse_is_explicit() {
+    for (source, code) in [
+        (
+            "state X {\nstate Y {\n}\n}",
+            DiagnosticCode::UnsupportedFeature,
+        ),
+        ("state X <<x>> {\n}", DiagnosticCode::UnsupportedFeature),
+        (
+            "state X {\nstate A\n}\nstate X",
+            DiagnosticCode::DuplicateAlias,
+        ),
+        ("state X {\nstate A\n", DiagnosticCode::Syntax),
+        ("state A\n}", DiagnosticCode::Syntax),
+        ("state X {\n}\nX --> A", DiagnosticCode::UnsupportedFeature),
+        (
+            "state X {\nstate A\n}\nstate Y {\nA\n}",
+            DiagnosticCode::UnsupportedFeature,
+        ),
+        (
+            "left to right direction\nstate X {\nstate A\n}",
+            DiagnosticCode::UnsupportedFeature,
+        ),
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, code, "{source}: {err}");
     }
 }

@@ -8,12 +8,28 @@ pub struct StateDiagram {
     pub direction: crate::GraphDirection,
     /// Notes on named nodes in source order; empty when the block has none.
     pub notes: Vec<GraphNote>,
+    /// One-level composite states in source order; empty when the block has none.
+    pub composites: Vec<StateComposite>,
+}
+/// A `state Id { ... }` container. Its children are the simple states whose
+/// [`StateNode::composite`] names it; the composite itself is not a transition endpoint.
+#[derive(Debug)]
+pub struct StateComposite {
+    /// Source alias.
+    pub alias: String,
+    /// Display label; equals the alias when none was declared.
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
 }
 #[derive(Debug)]
 pub struct StateNode {
     /// Source alias of a simple state; pseudostates have none.
     pub alias: Option<String>,
     pub kind: StateNodeKind,
+    /// Index into [`StateDiagram::composites`] of the enclosing composite; `None` at block level.
+    /// Only simple states belong to a composite in this version.
+    pub composite: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }
