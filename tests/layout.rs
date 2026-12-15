@@ -398,3 +398,39 @@ fn ref_box_covers_only_named_participants() {
     assert!(b.x <= centers[0] && centers[1] <= b.x + b.width);
     assert!(!(b.x <= centers[2] && centers[2] <= b.x + b.width));
 }
+
+#[test]
+fn stereotype_caption_inside_header_above_name() {
+    let p = layout("class Service <<service>>").unwrap();
+    let prims = p.scenes()[0].primitives();
+    let node = prims
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "class" => Some(*bounds),
+            _ => None,
+        })
+        .expect("class node rectangle");
+    let text_at = |t: &str| {
+        prims.iter().find_map(|p| match p {
+            Primitive::Text {
+                position,
+                text,
+                metrics,
+                ..
+            } if text == t => Some((*position, metrics.width)),
+            _ => None,
+        })
+    };
+    let (caption, caption_width) = text_at("«service»").expect("stereotype caption");
+    let (name, _) = text_at("Service").expect("class name");
+    assert!(
+        caption.y > node.y && caption.y < name.y,
+        "caption above name, inside header"
+    );
+    assert!(name.y < node.y + node.height);
+    let center = node.x + node.width / 2.0;
+    assert!(
+        (caption.x + caption_width / 2.0 - center).abs() < 0.5,
+        "caption centered"
+    );
+}

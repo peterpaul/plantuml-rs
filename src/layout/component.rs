@@ -19,10 +19,15 @@ pub(crate) fn layout(
 ) -> Result<Scene, Diagnostic> {
     let mut sizes = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
-        let (w, h) = text::dimensions(m, &node.label)?;
+        let (mut w, mut caption_h) = (0.0, 0.0);
+        if let Some(stereotype) = &node.stereotype {
+            (w, caption_h) = text::dimensions(m, &format!("«{stereotype}»"))?;
+        }
+        let (label_w, h) = text::dimensions(m, &node.label)?;
+        w = w.max(label_w);
         sizes.push((
             (PAD + w + ICON_RESERVE).max(90.0),
-            h.max(ICON_HEIGHT) + 20.0,
+            caption_h + h.max(ICON_HEIGHT) + 20.0,
         ));
     }
     let mut specs = Vec::with_capacity(c.links.len());
@@ -65,10 +70,15 @@ pub(crate) fn layout(
     }
     for (node, b) in c.nodes.iter().zip(&geometry.nodes) {
         scene.node(*b, "component")?;
-        text::draw(&mut scene, m, &node.label, b.x + PAD, b.y + 10.0)?;
+        let mut top = b.y + 10.0;
+        if let Some(stereotype) = &node.stereotype {
+            top +=
+                text::draw_centered(&mut scene, m, &format!("«{stereotype}»"), b.x, b.width, top)?;
+        }
+        text::draw(&mut scene, m, &node.label, b.x + PAD, top)?;
         // Standard component symbol: a body with two tabs, in the reserved header corner.
         let x = b.x + b.width - 10.0 - ICON_WIDTH;
-        let y = b.y + 10.0;
+        let y = top;
         let fill = m.presentation.node_fill.clone();
         let icon = |x, y, width, height| Bounds {
             x,

@@ -118,6 +118,8 @@ pub struct ClassNode {
     pub alias: String,
     pub label: String,
     pub interface: bool,
+    /// Single `<<name>>` caption text without the guillemets; `None` when absent.
+    pub stereotype: Option<String>,
     pub members: Vec<String>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

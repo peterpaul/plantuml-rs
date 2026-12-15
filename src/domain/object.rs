@@ -9,6 +9,8 @@ pub struct ObjectDiagram {
 pub struct ObjectNode {
     pub alias: String,
     pub label: String,
+    /// Single `<<name>>` caption text without the guillemets; `None` when absent.
+    pub stereotype: Option<String>,
     /// Plain field lines in source order; never evaluated.
     pub fields: Vec<ObjectField>,
     pub span: SourceSpan,

@@ -41,6 +41,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     } else {
                         (false, rest)
                     };
+                    let (rest, stereotype) = syntax::stereotype(rest)?;
                     let (alias, label) = syntax::declaration(rest)?;
                     let id = if let Some(&id) = aliases.get(&alias) {
                         if declared[id] {
@@ -51,6 +52,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         }
                         nodes[id].label = label;
                         nodes[id].interface = interface;
+                        if stereotype.is_some() {
+                            nodes[id].stereotype = stereotype;
+                        }
                         declared[id] = true;
                         id
                     } else {
@@ -61,6 +65,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                             alias,
                             label,
                             interface,
+                            stereotype,
                             members: Vec::new(),
                         });
                         declared.push(true);
@@ -106,6 +111,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     alias: token.value.clone(),
                     label: token.value,
                     interface: false,
+                    stereotype: None,
                     members: Vec::new(),
                 });
                 declared.push(false);

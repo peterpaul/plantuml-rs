@@ -693,3 +693,21 @@ fn parallel_and_opposite_detours_remain_distinct() {
     }
     common::assert_labels_disjoint_and_clear(scene, &nodes, None);
 }
+
+#[test]
+fn class_stereotype_is_stored() {
+    let p = parse("class A <<x>>\nclass B <<service>> {\n+m: <<literal>>\n}\nA --> B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.nodes[0].stereotype.as_deref(), Some("x"));
+    assert_eq!(c.nodes[1].stereotype.as_deref(), Some("service"));
+    assert_eq!(c.nodes[1].members, vec!["+m: <<literal>>"]);
+    assert_eq!(c.nodes[0].label, "A");
+}
+
+#[test]
+fn second_stereotype_is_unsupported() {
+    let err = parse("class A <<x>> <<y>>").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}

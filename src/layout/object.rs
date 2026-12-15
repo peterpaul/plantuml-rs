@@ -14,7 +14,12 @@ pub(crate) fn layout(
     let mut sizes = Vec::with_capacity(o.nodes.len());
     let mut headers = Vec::with_capacity(o.nodes.len());
     for node in &o.nodes {
-        let (mut width, h) = text::dimensions(m, &node.label)?;
+        let (mut width, mut h) = text::dimensions(m, &node.label)?;
+        if let Some(stereotype) = &node.stereotype {
+            let (w, caption_h) = text::dimensions(m, &format!("«{stereotype}»"))?;
+            width = width.max(w);
+            h += caption_h;
+        }
         let header = h + 20.0;
         let mut height = header;
         if !node.fields.is_empty() {
@@ -79,6 +84,9 @@ pub(crate) fn layout(
         scene.node(b, "object")?;
         // Each measured header line is underlined; fields are not.
         let mut y = b.y + 10.0;
+        if let Some(stereotype) = &node.stereotype {
+            y += text::draw_centered(&mut scene, m, &format!("«{stereotype}»"), b.x, b.width, y)?;
+        }
         for line in node.label.split('\n') {
             let metrics = text::measure(m, line)?;
             text::draw(&mut scene, m, line, b.x + PAD, y)?;

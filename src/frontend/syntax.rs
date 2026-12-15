@@ -118,6 +118,30 @@ pub(crate) fn display_declaration(input: &str) -> Result<(String, String), Diagn
         )),
     }
 }
+/// Splits one trailing `<<name>>` caption off a declaration. Returns the declaration without
+/// it and the bare name. Only a trailing caption is recognized; a second caption is
+/// `UnsupportedFeature` (one stereotype per declaration).
+pub(crate) fn stereotype(input: &str) -> Result<(&str, Option<String>), Diagnostic> {
+    let trimmed = input.trim_end();
+    let Some(start) = trimmed.strip_suffix(">>").and_then(|_| trimmed.rfind("<<")) else {
+        return Ok((input, None));
+    };
+    let head = trimmed[..start].trim_end();
+    let name = trimmed[start + 2..trimmed.len() - 2].trim();
+    if head.contains("<<") {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "only one stereotype per declaration is supported",
+        ));
+    }
+    if name.is_empty() || name.contains(['<', '>', '"', '{', '}']) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "stereotype name must be non-empty and must not contain <, >, quotes or braces",
+        ));
+    }
+    Ok((head, Some(name.into())))
+}
 pub(crate) fn identifier(value: &str) -> bool {
     !value.is_empty()
         && value

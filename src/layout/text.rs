@@ -192,6 +192,20 @@ pub(crate) fn dimensions(
     }
     Ok((width, height))
 }
+/// Draws `text` horizontally centered in `[x, x + width]` with its top at `top`. Returns the
+/// height the text occupies, so callers can stack the next line below it.
+pub(crate) fn draw_centered(
+    scene: &mut Scene,
+    m: &TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+    x: f64,
+    width: f64,
+    top: f64,
+) -> Result<f64, Diagnostic> {
+    let (w, h) = dimensions(m, text)?;
+    draw(scene, m, text, x + (width - w) / 2.0, top)?;
+    Ok(h)
+}
 pub(crate) fn draw(
     scene: &mut Scene,
     m: &TextLayout<'_, impl TextMeasurer>,

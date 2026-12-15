@@ -11,12 +11,7 @@ pub(crate) fn layout(
     let mut sizes = Vec::with_capacity(c.nodes.len());
     let mut header_heights = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
-        let label = if node.interface {
-            format!("«interface»\n{}", node.label)
-        } else {
-            node.label.clone()
-        };
-        let (w, h) = text::dimensions(m, &label)?;
+        let (w, h) = header_size(m, node)?;
         header_heights.push(h + 20.0);
         let mut width = w;
         let mut height = h + 20.0;
@@ -85,12 +80,7 @@ pub(crate) fn layout(
     for (id, node) in c.nodes.iter().enumerate() {
         let b = bounds[id];
         scene.node(b, "class")?;
-        let label = if node.interface {
-            format!("«interface»\n{}", node.label)
-        } else {
-            node.label.clone()
-        };
-        text::draw(&mut scene, m, &label, b.x + 14.0, b.y + 10.0)?;
+        draw_header(&mut scene, m, node, b)?;
         if !node.members.is_empty() {
             let mut y = b.y + header_heights[id];
             scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
@@ -102,4 +92,56 @@ pub(crate) fn layout(
         }
     }
     Ok(scene)
+}
+
+/// Measured header of a class node. Without a stereotype this is the historical single text
+/// block (`«interface»` line and name). With a stereotype the captions are stacked: optional
+/// `«interface»` (left), then the centered `«stereotype»`, then the name.
+fn header_size(
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    node: &crate::ClassNode,
+) -> Result<(f64, f64), Diagnostic> {
+    let Some(stereotype) = &node.stereotype else {
+        let label = if node.interface {
+            format!("«interface»\n{}", node.label)
+        } else {
+            node.label.clone()
+        };
+        return text::dimensions(m, &label);
+    };
+    let (mut width, mut height) = (0.0_f64, 0.0);
+    let mut parts = vec![format!("«{stereotype}»"), node.label.clone()];
+    if node.interface {
+        parts.insert(0, "«interface»".into());
+    }
+    for part in &parts {
+        let (w, h) = text::dimensions(m, part)?;
+        width = width.max(w);
+        height += h;
+    }
+    Ok((width, height))
+}
+
+fn draw_header(
+    scene: &mut Scene,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    node: &crate::ClassNode,
+    b: crate::Bounds,
+) -> Result<(), Diagnostic> {
+    let Some(stereotype) = &node.stereotype else {
+        let label = if node.interface {
+            format!("«interface»\n{}", node.label)
+        } else {
+            node.label.clone()
+        };
+        return text::draw(scene, m, &label, b.x + 14.0, b.y + 10.0);
+    };
+    let mut y = b.y + 10.0;
+    if node.interface {
+        let (_, h) = text::dimensions(m, "«interface»")?;
+        text::draw(scene, m, "«interface»", b.x + 14.0, y)?;
+        y += h;
+    }
+    y += text::draw_centered(scene, m, &format!("«{stereotype}»"), b.x, b.width, y)?;
+    text::draw(scene, m, &node.label, b.x + 14.0, y)
 }

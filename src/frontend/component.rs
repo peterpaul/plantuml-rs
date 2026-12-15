@@ -80,6 +80,7 @@ impl Builder {
                 self.nodes.push(ComponentNode {
                     alias: key.clone(),
                     label,
+                    stereotype: None,
                     span: line.span.clone(),
                     context: line.context.clone(),
                 });
@@ -90,7 +91,7 @@ impl Builder {
     }
     /// `[Label]`, `[Label] as Id`, `Id` or `"Label" as Id` after `component`.
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
-        let rest = rest.trim();
+        let (rest, stereotype) = syntax::stereotype(rest.trim())?;
         if rest.starts_with('[') {
             let (label, tail) = bracket(rest)?;
             let key = if tail.is_empty() {
@@ -98,7 +99,9 @@ impl Builder {
             } else {
                 self.alias_suffix(tail)?
             };
-            return self.node(key, label, true, line).map(drop);
+            let id = self.node(key, label, true, line)?;
+            self.nodes[id].stereotype = stereotype;
+            return Ok(());
         }
         for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
             let v = token.value.as_str();
@@ -106,14 +109,16 @@ impl Builder {
                 return Err(unsupported("nested components are not implemented"));
             }
             if v.starts_with("<<") {
-                return Err(unsupported("component stereotypes are not implemented"));
+                return Err(unsupported("stereotype must follow the component name"));
             }
             if v.starts_with('#') {
                 return Err(unsupported("per-component colors are not implemented"));
             }
         }
         let (alias, label) = syntax::display_declaration(rest)?;
-        self.node(alias, label, true, line).map(drop)
+        let id = self.node(alias, label, true, line)?;
+        self.nodes[id].stereotype = stereotype;
+        Ok(())
     }
     fn alias_suffix(&self, tail: &str) -> Result<String, Diagnostic> {
         match tail.strip_prefix("as").map(str::trim) {
@@ -295,6 +300,7 @@ mod tests {
         let node = ComponentNode {
             alias: "A".into(),
             label: "A".into(),
+            stereotype: None,
             span: span.clone(),
             context: Vec::new(),
         };

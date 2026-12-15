@@ -186,7 +186,7 @@ fn excluded_and_malformed_object_syntax_is_diagnosed() {
         "object A\npackage P {",
         "object A\nnote left of A : x",
         "object A #red",
-        "object A <<entity>>",
+        "object A <<x>> <<y>>",
         "object A\nobject B\nA -> B",
         "object A\nobject B\n\"A\" --> B",
         "object A as \"x\"",
@@ -314,4 +314,14 @@ fn object_ports_empty_bodies_and_missing_endpoints() {
     assert!(objects(&p).nodes[0].fields.is_empty());
     let err = parse("object A\nA -->").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::Syntax, "{err}");
+}
+
+#[test]
+fn object_stereotype_is_stored() {
+    let p = parse("object A <<x>> {\nname = 1\n}\nobject \"B\" as b <<y>>").unwrap();
+    let o = objects(&p);
+    assert_eq!(o.nodes[0].stereotype.as_deref(), Some("x"));
+    assert_eq!(fields(&o.nodes[0]), vec!["name = 1"]);
+    assert_eq!(o.nodes[1].stereotype.as_deref(), Some("y"));
+    assert_eq!(o.nodes[1].label, "B");
 }

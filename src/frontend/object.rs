@@ -84,6 +84,7 @@ impl Builder {
         } else {
             (rest, false)
         };
+        let (rest, stereotype) = syntax::stereotype(rest)?;
         for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
             let v = token.value.as_str();
             if v.contains(['{', '}']) {
@@ -92,7 +93,7 @@ impl Builder {
                 ));
             }
             if v.starts_with("<<") {
-                return Err(unsupported("object stereotypes are not implemented"));
+                return Err(unsupported("stereotype must follow the object name"));
             }
             if v.starts_with('#') {
                 return Err(unsupported("per-object colors are not implemented"));
@@ -110,6 +111,7 @@ impl Builder {
         self.nodes.push(ObjectNode {
             alias: alias.clone(),
             label,
+            stereotype,
             fields: Vec::new(),
             span: line.span.clone(),
             context: line.context.clone(),
@@ -319,6 +321,7 @@ mod tests {
         let node = ObjectNode {
             alias: "A".into(),
             label: "A".into(),
+            stereotype: None,
             fields: Vec::new(),
             span: span.clone(),
             context: Vec::new(),

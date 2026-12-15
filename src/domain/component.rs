@@ -10,6 +10,8 @@ pub struct ComponentNode {
     /// Symbol key: the explicit alias, or the decoded label of an unaliased bracket component.
     pub alias: String,
     pub label: String,
+    /// Single `<<name>>` caption text without the guillemets; `None` when absent.
+    pub stereotype: Option<String>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

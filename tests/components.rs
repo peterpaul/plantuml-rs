@@ -174,7 +174,7 @@ fn unknown_component_aliases_and_excluded_shapes_fail() {
         ("component A\nA --( I", 3),
         ("component A\nport p", 3),
         ("package P {\n[A]\n}", 2),
-        ("component A <<service>>", 2),
+        ("component A <<x>> <<y>>", 2),
         ("component A {", 2),
         ("component A #red", 2),
         ("[A]\nnode N", 3),
@@ -383,4 +383,13 @@ fn decorated_compact_links_are_not_reinterpreted() {
     let p =
         parse("component Foo\ncomponent oBar\nFoo -- oBar\nFooo --> Foo\ncomponent Fooo").unwrap();
     assert_eq!(components(&p).links.len(), 2);
+}
+
+#[test]
+fn component_stereotype_is_stored() {
+    let p = parse("component [Web] as web <<frontend>>\ncomponent api <<rest>>").unwrap();
+    let c = components(&p);
+    assert_eq!(c.nodes[0].stereotype.as_deref(), Some("frontend"));
+    assert_eq!(c.nodes[0].label, "Web");
+    assert_eq!(c.nodes[1].stereotype.as_deref(), Some("rest"));
 }
