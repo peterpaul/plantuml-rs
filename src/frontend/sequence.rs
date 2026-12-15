@@ -9,6 +9,24 @@ use std::collections::BTreeMap;
 /// `->>`/`-->>` take the standard arrowhead (same semantics as `->`/`-->`; see compatibility).
 const ARROWS: &[&str] = &["-->>", "-->", "<--", "->>", "->", "<-"];
 
+/// Keywords that open an interaction fragment with a label (`opt <label>`).
+const FRAGMENTS: &[&str] = &["alt", "opt", "loop", "break", "critical", "par", "group"];
+
+/// Fragments that accept `else [label]` branches; `opt`, `loop` and `break` do not.
+const ELSE_FRAGMENTS: &[&str] = &["alt", "par", "critical", "group"];
+
+/// A fragment keyword is a statement only when it is not directly followed by an arrow, so a
+/// participant named like a keyword keeps its message meaning (`loop -> B: x`). Arrows inside
+/// the label (`alt [cache] --> [db]`) are label text and do not affect the keyword.
+fn fragment_start(text: &str) -> Option<(&str, &str)> {
+    let (kind, label) = text.split_once(' ')?;
+    let rest = label.trim_start();
+    if !FRAGMENTS.contains(&kind) || ARROWS.iter().any(|arrow| rest.starts_with(arrow)) {
+        return None;
+    }
+    Some((kind, label))
+}
+
 /// `return [label]` is a statement keyword only when it carries no arrow, so a participant
 /// named `return` keeps its message meaning (`return -> B: x`).
 fn return_label(text: &str) -> Option<&str> {
@@ -164,10 +182,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 Event::FragmentEnd
             } else if text == "else" || text.starts_with("else ") {
                 Event::Else(text[4..].trim().into())
-            } else if let Some((kind, label)) = text
-                .split_once(' ')
-                .filter(|(k, _)| matches!(*k, "alt" | "loop"))
-            {
+            } else if let Some((kind, label)) = fragment_start(text) {
                 Event::FragmentStart {
                     kind: kind.into(),
                     label: label.into(),
@@ -266,8 +281,14 @@ pub(crate) fn validate(s: &Sequence) -> Result<(), Diagnostic> {
                 None
             }
             Event::Else(_) => {
-                if fragments.last().is_none_or(|(kind, _)| *kind != "alt") {
-                    Some((DiagnosticCode::Syntax, "else requires alt fragment"))
+                if fragments
+                    .last()
+                    .is_none_or(|(kind, _)| !ELSE_FRAGMENTS.contains(kind))
+                {
+                    Some((
+                        DiagnosticCode::Syntax,
+                        "else requires alt, par, critical or group fragment",
+                    ))
                 } else {
                     None
                 }

@@ -190,3 +190,59 @@ fn nested_activation_offsets_are_reserved_beside_self_messages() {
         .fold(0.0, f64::max);
     assert!(max_x + 8.0 < b_x);
 }
+#[test]
+fn fragment_frame_contains_nested_messages() {
+    let p = layout("opt outer\npar inner\nA -> B: one\nelse other\nB -> A: two\nend\nend").unwrap();
+    let scene = &p.scenes()[0];
+    let frames: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "fragment" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    // Frames are painted at their end, so the inner `par` frame comes first.
+    assert_eq!(frames.len(), 2);
+    let (inner, outer) = (frames[0], frames[1]);
+    assert!(outer.x <= inner.x && inner.x + inner.width <= outer.x + outer.width);
+    assert!(outer.y <= inner.y && inner.y + inner.height <= outer.y + outer.height);
+    let inside = |p: &Point| {
+        p.x >= inner.x
+            && p.x <= inner.x + inner.width
+            && p.y >= inner.y
+            && p.y <= inner.y + inner.height
+    };
+    let messages: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline {
+                points,
+                dashed: false,
+            } if points.len() == 2 => Some(points),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(messages.len(), 2, "both messages are solid two-point lines");
+    for points in messages {
+        assert!(
+            points.iter().all(inside),
+            "message outside par frame: {points:?}"
+        );
+    }
+}
+#[test]
+fn empty_else_label_draws_no_bracket_text() {
+    let p = layout("par a\nA -> B: x\nelse\nB -> A: y\nend").unwrap();
+    let texts: Vec<_> = p.scenes()[0]
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(texts.contains(&"par [a]"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t.contains("[]")), "{texts:?}");
+}

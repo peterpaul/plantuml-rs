@@ -292,3 +292,119 @@ fn return_participant_identifier_keeps_message_meaning() {
     assert_eq!(messages(s), vec![(0, 1, false, "x")]);
     assert_eq!(s.participants[0].alias, "return");
 }
+#[test]
+fn opt_break_critical_par_group_parse_as_fragments() {
+    let p = parse(
+        "opt maybe\nA -> B: x\nend\nbreak stop\nA -> B: y\nend\ncritical lock\nA -> B: z\nend\npar left\nA -> B: p\nend\ngroup team\nA -> B: g\nend",
+    )
+    .unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let fragments: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| {
+            if let SequenceEventKind::FragmentStart { kind, label } = &e.kind {
+                Some((kind.as_str(), label.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        fragments,
+        vec![
+            ("opt", "maybe"),
+            ("break", "stop"),
+            ("critical", "lock"),
+            ("par", "left"),
+            ("group", "team"),
+        ]
+    );
+    assert_eq!(
+        messages(s),
+        vec![
+            (0, 1, false, "x"),
+            (0, 1, false, "y"),
+            (0, 1, false, "z"),
+            (0, 1, false, "p"),
+            (0, 1, false, "g"),
+        ]
+    );
+    let ends = s
+        .events
+        .iter()
+        .filter(|e| matches!(e.kind, SequenceEventKind::FragmentEnd))
+        .count();
+    assert_eq!(ends, 5);
+}
+#[test]
+fn else_rejected_for_opt_loop_and_break() {
+    for text in [
+        "opt a\nA -> B: x\nelse b\nend",
+        "loop a\nA -> B: x\nelse b\nend",
+        "break a\nA -> B: x\nelse b\nend",
+        "alt a\nA -> B: x\nopt b\nB -> A: y\nelse c\nend\nend",
+    ] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{text}: {err}");
+        assert!(err.span.is_some(), "{text}: {err}");
+    }
+}
+#[test]
+fn else_accepted_for_par_critical_group() {
+    for kind in ["par", "critical", "group"] {
+        let text = format!("{kind} first\nA -> B: one\nelse second\nA -> B: two\nelse\nend");
+        let p = parse(&text).unwrap_or_else(|err| panic!("{text}: {err}"));
+        let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+            panic!("wrong family")
+        };
+        let elses: Vec<_> = s
+            .events
+            .iter()
+            .filter_map(|e| {
+                if let SequenceEventKind::Else(label) = &e.kind {
+                    Some(label.as_str())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(elses, vec!["second", ""], "{kind}");
+    }
+}
+#[test]
+fn fragment_keywords_as_participant_names_keep_message_meaning() {
+    let p = parse("loop -> B: x\nopt -> group: y").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(messages(s), vec![(0, 1, false, "x"), (2, 3, false, "y")]);
+    assert!(
+        !s.events
+            .iter()
+            .any(|e| matches!(e.kind, SequenceEventKind::FragmentStart { .. })),
+        "keyword-named participants must not open fragments"
+    );
+}
+#[test]
+fn fragment_label_may_contain_arrows() {
+    let p = parse("opt [cache] --> [db]\nA -> B: m\nend").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let labels: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| {
+            if let SequenceEventKind::FragmentStart { label, .. } = &e.kind {
+                Some(label.as_str())
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(labels, vec!["[cache] --> [db]"]);
+    assert_eq!(messages(s), vec![(0, 1, false, "m")]);
+}

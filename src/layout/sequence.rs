@@ -239,7 +239,9 @@ pub(crate) fn layout(
             }
             Event::Else(label) => {
                 scene.line(vec![pt(left, y), pt(right, y)], true)?;
-                text::draw(&mut scene, m, &format!("[{label}]"), left + 10.0, y + 4.0)?;
+                if !label.is_empty() {
+                    text::draw(&mut scene, m, &format!("[{label}]"), left + 10.0, y + 4.0)?;
+                }
             }
             Event::FragmentEnd => {
                 let (start, depth) = fragments.pop().expect("validated fragment");
