@@ -2,10 +2,40 @@ use super::graph_core::{GraphEdgeSpec, layout_geometry};
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Primitive, Scene, StateDiagram, StateNodeKind, TextMeasurer,
+    Bounds, Diagnostic, Limits, Point, Primitive, Scene, StateDiagram, StateNodeKind, TextMeasurer,
 };
 const INITIAL: f64 = 18.0;
 const FINAL: f64 = 22.0;
+/// Decision diamond size, matching the activity decision minimum for an unlabeled node.
+const CHOICE: (f64, f64) = (90.0, 64.0);
+/// Fork and join bar size.
+const BAR: (f64, f64) = (80.0, 8.0);
+/// Moves a route's end onto the diamond outline of a choice node. Routes leave the node's
+/// rectangle envelope along axis-aligned segments; the end point slides along that segment
+/// to where the diamond edge crosses it, so the segment stays outside the diamond.
+fn clip_to_diamond(points: &mut [Point], end: usize, neighbor: usize, b: Bounds) {
+    let (cx, cy) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
+    let (a, h) = (b.width / 2.0, b.height / 2.0);
+    let (p, q) = (points[end], points[neighbor]);
+    if (p.x - q.x).abs() < 1e-9 {
+        let d = (p.x - cx).abs() / a;
+        let y = if p.y <= cy {
+            cy - h * (1.0 - d)
+        } else {
+            cy + h * (1.0 - d)
+        };
+        points[end] = pt(p.x, y);
+    } else if (p.y - q.y).abs() < 1e-9 {
+        let d = (p.y - cy).abs() / h;
+        let x = if p.x <= cx {
+            cx - a * (1.0 - d)
+        } else {
+            cx + a * (1.0 - d)
+        };
+        points[end] = pt(x, p.y);
+    }
+}
+
 pub(crate) fn layout(
     s: &StateDiagram,
     title: Option<&str>,
@@ -20,12 +50,14 @@ pub(crate) fn layout(
             descriptions,
         } = &node.kind
         else {
-            let d = if matches!(node.kind, StateNodeKind::Initial) {
-                INITIAL
-            } else {
-                FINAL
+            let size = match node.kind {
+                StateNodeKind::Initial => (INITIAL, INITIAL),
+                StateNodeKind::Final | StateNodeKind::End => (FINAL, FINAL),
+                StateNodeKind::Choice => CHOICE,
+                StateNodeKind::Fork | StateNodeKind::Join => BAR,
+                StateNodeKind::Simple { .. } => unreachable!("simple states return above"),
             };
-            sizes.push((d, d));
+            sizes.push(size);
             headers.push(0.0);
             continue;
         };
@@ -63,7 +95,17 @@ pub(crate) fn layout(
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry = layout_geometry(&sizes, &specs, pt(35.0, y), limits)?;
+    let mut geometry = layout_geometry(&sizes, &specs, pt(35.0, y), limits)?;
+    let boxes = geometry.nodes.clone();
+    for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
+        let last = route.points.len() - 1;
+        if matches!(s.nodes[t.from].kind, StateNodeKind::Choice) {
+            clip_to_diamond(&mut route.points, 0, 1, boxes[t.from]);
+        }
+        if matches!(s.nodes[t.to].kind, StateNodeKind::Choice) {
+            clip_to_diamond(&mut route.points, last, last - 1, boxes[t.to]);
+        }
+    }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (t, route) in s.transitions.iter().zip(&geometry.edges) {
         let points = &route.points;
@@ -86,7 +128,21 @@ pub(crate) fn layout(
                 bounds: b,
                 fill: line.clone(),
             })?,
-            StateNodeKind::Final => {
+            StateNodeKind::Choice => scene.push(Primitive::Polygon {
+                points: vec![
+                    pt(b.x + b.width / 2.0, b.y),
+                    pt(b.x + b.width, b.y + b.height / 2.0),
+                    pt(b.x + b.width / 2.0, b.y + b.height),
+                    pt(b.x, b.y + b.height / 2.0),
+                ],
+                fill: m.presentation.node_fill.clone(),
+            })?,
+            StateNodeKind::Fork | StateNodeKind::Join => scene.push(Primitive::Rect {
+                bounds: b,
+                fill: line.clone(),
+                role: "state-bar".into(),
+            })?,
+            StateNodeKind::Final | StateNodeKind::End => {
                 scene.push(Primitive::Ellipse {
                     bounds: b,
                     fill: m.presentation.background_color.clone(),

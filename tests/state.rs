@@ -147,8 +147,8 @@ fn history_and_hierarchy_are_explicitly_unsupported() {
         "state A {\n}",
         "[H] --> A",
         "state A\nA --> [H*]",
-        "state C <<choice>>",
-        "state F <<fork>>",
+        "state C <<history>>",
+        "state E <<entry>>",
         "[*] --> [*]",
         "state A\nnote left of A : x",
         "state A #red",
@@ -424,4 +424,161 @@ fn state_cycles_spread_with_upward_routes_and_clear_labels() {
         assert!(upward >= 3, "font {font}");
         common::assert_labels_disjoint_and_clear(scene, &nodes, None);
     }
+}
+
+fn kind_of(p: &Pipeline<Validated>, alias: &str) -> String {
+    let s = states(p);
+    let node = s
+        .nodes
+        .iter()
+        .find(|n| n.alias.as_deref() == Some(alias))
+        .unwrap_or_else(|| panic!("no state {alias}"));
+    format!("{:?}", node.kind)
+}
+
+#[test]
+fn choice_node_kind_and_transitions() {
+    let p = parse("state C <<choice>>\n[*] --> C\nC --> A : yes\nC --> B : no").unwrap();
+    let s = states(&p);
+    assert!(matches!(
+        s.nodes[states_index(&p, "C")].kind,
+        StateNodeKind::Choice
+    ));
+    let c = states_index(&p, "C");
+    let t: Vec<_> = s
+        .transitions
+        .iter()
+        .map(|t| (t.from, t.to, t.label.as_str()))
+        .collect();
+    assert_eq!(t[1], (c, states_index(&p, "A"), "yes"));
+    assert_eq!(t[2], (c, states_index(&p, "B"), "no"));
+    assert_eq!(kind_of(&p, "C"), "Choice");
+}
+
+fn states_index(p: &Pipeline<Validated>, alias: &str) -> usize {
+    states(p)
+        .nodes
+        .iter()
+        .position(|n| n.alias.as_deref() == Some(alias))
+        .unwrap()
+}
+
+#[test]
+fn fork_join_end_kinds_are_semantic() {
+    let p = parse("state F <<fork>>\nstate J <<join>>\nstate E <<end>>\nF --> A\nA --> J\nJ --> E")
+        .unwrap();
+    assert!(matches!(
+        states(&p).nodes[states_index(&p, "F")].kind,
+        StateNodeKind::Fork
+    ));
+    assert!(matches!(
+        states(&p).nodes[states_index(&p, "J")].kind,
+        StateNodeKind::Join
+    ));
+    assert!(matches!(
+        states(&p).nodes[states_index(&p, "E")].kind,
+        StateNodeKind::End
+    ));
+}
+
+#[test]
+fn end_transition_targets_are_allowed_but_end_has_no_outgoing() {
+    assert_eq!(
+        parse("state E <<end>>\nE --> A").unwrap_err().code,
+        DiagnosticCode::Syntax
+    );
+}
+
+#[test]
+fn pseudostate_descriptions_and_redeclaration_are_rejected() {
+    for source in [
+        "state C <<choice>>\nC : text",
+        "state C <<choice>>\nstate C <<fork>>",
+        "state C <<choice>>\nstate \"Named\" as C",
+    ] {
+        assert!(parse(source).is_err(), "{source}");
+    }
+}
+
+#[test]
+fn entry_stereotype_is_unsupported() {
+    for source in [
+        "state E <<entry>>",
+        "state X <<exit>>",
+        "state S <<sdlsend>>",
+        "state H <<history>>",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+
+fn diamonds(scene: &Scene) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polygon { points, .. } if points.len() == 4 => Some(p.bounds()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn choice_transitions_end_on_diamond_boundary() {
+    let mut options = Options::default();
+    options.presentation.font_size = 14.0;
+    let p = parse_with(
+        "state C <<choice>>\n[*] --> C\nC --> A : yes\nC --> B : no\nA --> B",
+        options,
+    )
+    .unwrap();
+    let laid = p.layout(&BundledFont).unwrap();
+    let scene = &laid.scenes()[0];
+    let d = diamonds(scene);
+    assert_eq!(d.len(), 1);
+    let b = d[0];
+    let (cx, cy, a, h) = (
+        b.x + b.width / 2.0,
+        b.y + b.height / 2.0,
+        b.width / 2.0,
+        b.height / 2.0,
+    );
+    let mut touching = 0;
+    for line in common::polylines(scene) {
+        for pt in [line[0], line[line.len() - 1]] {
+            if ((pt.x - cx).abs() / a + (pt.y - cy).abs() / h - 1.0).abs() < 0.01 {
+                touching += 1;
+            }
+        }
+    }
+    assert!(
+        touching >= 3,
+        "expected transitions to meet the diamond, got {touching}"
+    );
+}
+
+#[test]
+fn fork_bar_is_horizontal() {
+    let p = parse("state F <<fork>>\n[*] --> F\nF --> A\nF --> B").unwrap();
+    let laid = p.layout(&BundledFont).unwrap();
+    let scene = &laid.scenes()[0];
+    let bars: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, .. } if bounds.height < bounds.width => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(bars.len(), 1);
+    assert!(
+        (bars[0].width - 80.0).abs() < 0.01 && (bars[0].height - 8.0).abs() < 0.01,
+        "{:?}",
+        bars[0]
+    );
 }

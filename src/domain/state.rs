@@ -23,6 +23,14 @@ pub enum StateNodeKind {
     Initial,
     /// The block's `[*]` used as a transition target.
     Final,
+    /// `state Id <<choice>>`: a decision diamond with no label.
+    Choice,
+    /// `state Id <<fork>>`: a horizontal bar that splits one transition into several.
+    Fork,
+    /// `state Id <<join>>`: a horizontal bar that merges several transitions into one.
+    Join,
+    /// `state Id <<end>>`: a named end point drawn with the final ring. Has no outgoing transitions.
+    End,
 }
 #[derive(Debug)]
 pub struct StateDescription {

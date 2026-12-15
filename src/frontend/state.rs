@@ -95,6 +95,19 @@ impl Builder {
         }
     }
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        let (rest, stereotype) = syntax::stereotype(rest.trim())?;
+        let pseudo = match stereotype.as_deref() {
+            None => None,
+            Some("choice") => Some(StateNodeKind::Choice),
+            Some("fork") => Some(StateNodeKind::Fork),
+            Some("join") => Some(StateNodeKind::Join),
+            Some("end") => Some(StateNodeKind::End),
+            Some(other) => {
+                return Err(unsupported(format!(
+                    "state stereotype <<{other}>> is not implemented; choice, fork, join and end are supported"
+                )));
+            }
+        };
         for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
             let v = token.value.as_str();
             if v.contains(['{', '}']) {
@@ -117,6 +130,14 @@ impl Builder {
             }
         }
         let (alias, label) = syntax::display_declaration(rest)?;
+        if let Some(kind) = pseudo {
+            if label != alias {
+                return Err(unsupported(
+                    "pseudostates take an identifier alias only; use state Id <<kind>>",
+                ));
+            }
+            return self.declare_pseudo(alias, kind, line);
+        }
         match self.aliases.get_mut(&alias) {
             Some((_, true)) => Err(Diagnostic::new(
                 DiagnosticCode::DuplicateAlias,
@@ -139,6 +160,43 @@ impl Builder {
                 Ok(())
             }
         }
+    }
+    /// Declares a `<<choice>>`, `<<fork>>`, `<<join>>` or `<<end>>` state. An implicit simple
+    /// state that transitions already reference is converted in place, so no node is added.
+    fn declare_pseudo(
+        &mut self,
+        alias: String,
+        kind: StateNodeKind,
+        line: &SourceLine,
+    ) -> Result<(), Diagnostic> {
+        match self.aliases.get(&alias).copied() {
+            None => {
+                let id = self.insert(Some(alias.clone()), kind, line)?;
+                self.aliases.insert(alias, (id, true));
+            }
+            Some((id, false)) => {
+                let StateNodeKind::Simple { descriptions, .. } = &self.nodes[id].kind else {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::DuplicateAlias,
+                        format!("duplicate state {alias}"),
+                    ));
+                };
+                if !descriptions.is_empty() {
+                    return Err(unsupported(
+                        "descriptions on pseudostates are not supported",
+                    ));
+                }
+                self.nodes[id].kind = kind;
+                self.aliases.insert(alias, (id, true));
+            }
+            Some((_, true)) => {
+                return Err(Diagnostic::new(
+                    DiagnosticCode::DuplicateAlias,
+                    format!("duplicate state {alias}"),
+                ));
+            }
+        }
+        Ok(())
     }
     fn statement(
         &mut self,
@@ -191,13 +249,16 @@ impl Builder {
             }
             let id = self.state(alias, line)?;
             self.budget.charge()?;
-            if let StateNodeKind::Simple { descriptions, .. } = &mut self.nodes[id].kind {
-                descriptions.push(StateDescription {
-                    text: label.into(),
-                    span: line.span.clone(),
-                    context: line.context.clone(),
-                });
-            }
+            let StateNodeKind::Simple { descriptions, .. } = &mut self.nodes[id].kind else {
+                return Err(unsupported(
+                    "descriptions on pseudostates are not supported",
+                ));
+            };
+            descriptions.push(StateDescription {
+                text: label.into(),
+                span: line.span.clone(),
+                context: line.context.clone(),
+            });
             return Ok(());
         }
         Err(unsupported(format!("unsupported state statement: {text}")))
@@ -264,10 +325,12 @@ pub(crate) fn validate(diagram: &StateDiagram) -> Result<(), Diagnostic> {
                 &t.context,
             ));
         };
-        if matches!(from.kind, StateNodeKind::Final) || matches!(to.kind, StateNodeKind::Initial) {
+        if matches!(from.kind, StateNodeKind::Final | StateNodeKind::End)
+            || matches!(to.kind, StateNodeKind::Initial)
+        {
             return Err(at(
                 DiagnosticCode::Syntax,
-                "initial pseudostates only start and final pseudostates only end transitions",
+                "initial pseudostates only start, and final and end pseudostates only end, transitions",
                 &t.span,
                 &t.context,
             ));
