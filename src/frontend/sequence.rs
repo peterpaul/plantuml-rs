@@ -4,6 +4,36 @@ use crate::{
     SequenceEventKind as Event,
 };
 use std::collections::BTreeMap;
+
+/// Message arrows, longest first so that `-->>` and `->>` win over `-->` and `->`.
+/// `->>`/`-->>` take the standard arrowhead (same semantics as `->`/`-->`; see compatibility).
+const ARROWS: &[&str] = &["-->>", "-->", "<--", "->>", "->", "<-"];
+
+/// `return [label]` is a statement keyword only when it carries no arrow, so a participant
+/// named `return` keeps its message meaning (`return -> B: x`).
+fn return_label(text: &str) -> Option<&str> {
+    let rest = text.strip_prefix("return")?;
+    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    if syntax::relation(text, ARROWS).is_some() {
+        return None;
+    }
+    Some(rest.trim())
+}
+
+/// Consumes the next autonumber value, if numbering is active.
+fn take_number(numbering: &mut Option<(u64, u64)>) -> Result<Option<u64>, Diagnostic> {
+    let Some((value, step)) = *numbering else {
+        return Ok(None);
+    };
+    let next = value
+        .checked_add(step)
+        .ok_or_else(|| Diagnostic::new(DiagnosticCode::ResourceLimit, "autonumber overflow"))?;
+    *numbering = Some((next, step));
+    Ok(Some(value))
+}
+
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     let mut budget = syntax::ModelBudget::new(remaining);
     let mut participants = Vec::new();
@@ -11,6 +41,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut events = Vec::new();
     let mut title = None;
     let mut numbering: Option<(u64, u64)> = None;
+    // Unanswered messages as (caller, callee), most recent last; `return` pops one.
+    let mut pending: Vec<(usize, usize)> = Vec::new();
     let mut note: Option<(usize, Vec<String>, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
@@ -140,15 +172,25 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     kind: kind.into(),
                     label: label.into(),
                 }
+            } else if let Some(label) = return_label(text) {
+                let (caller, callee) = pending.pop().ok_or_else(|| {
+                    Diagnostic::new(DiagnosticCode::Syntax, "return without pending message")
+                })?;
+                Event::Message {
+                    number: take_number(&mut numbering)?,
+                    from: callee,
+                    to: caller,
+                    dashed: true,
+                    label: label.into(),
+                }
             } else {
                 let (head, label) = syntax::split_label(text);
-                let (from, arrow, to) = syntax::relation(head, &["-->", "<--", "->", "<-"])
-                    .ok_or_else(|| {
-                        Diagnostic::new(
-                            DiagnosticCode::UnsupportedFeature,
-                            format!("unsupported sequence statement: {text}"),
-                        )
-                    })?;
+                let (from, arrow, to) = syntax::relation(head, ARROWS).ok_or_else(|| {
+                    Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        format!("unsupported sequence statement: {text}"),
+                    )
+                })?;
                 let a = ensure(from)?;
                 let b = ensure(to)?;
                 let (from, to) = if arrow.starts_with('<') {
@@ -156,20 +198,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 } else {
                     (a, b)
                 };
-                let number = numbering.map(|(value, _)| value);
-                if let Some((value, step)) = numbering {
-                    numbering = Some((
-                        value.checked_add(step).ok_or_else(|| {
-                            Diagnostic::new(DiagnosticCode::ResourceLimit, "autonumber overflow")
-                        })?,
-                        step,
-                    ));
-                }
+                let number = take_number(&mut numbering)?;
+                pending.push((from, to));
                 Event::Message {
                     number,
                     from,
                     to,
-                    dashed: arrow.len() == 3,
+                    dashed: arrow.contains("--"),
                     label: label.into(),
                 }
             };

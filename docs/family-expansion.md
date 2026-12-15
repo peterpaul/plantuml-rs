@@ -18,7 +18,7 @@ Label `\n` expands once into a newline, while `\\` preserves a literal backslash
 
 ## Sequence and class coverage
 
-Sequences add `autonumber`, optional start/increment, multiline `note over A` / `end note`, stick-figure actors, offset nested activations and arrow endpoints against the active lane. Numbering stays separate from original message text. Activation intervals paint before messages; consecutive self-messages reserve space for the loop return. Only notes over one participant are supported; participant groups, creation/destruction, return shortcuts, parallel semantics and richer arrow decorations remain missing.
+Sequences add `autonumber`, optional start/increment, multiline `note over A` / `end note`, stick-figure actors, offset nested activations and arrow endpoints against the active lane. Numbering stays separate from original message text. Activation intervals paint before messages; consecutive self-messages reserve space for the loop return. `->>` and `-->>` are accepted with the same meaning as `->` and `-->` (standard arrowhead). `return [label]` draws a dashed reply from the callee of the most recent unanswered message back to its caller, is numbered under `autonumber`, and is a syntax error when no message is pending. Only notes over one participant are supported; participant groups, creation/destruction, parallel semantics and richer arrow decorations remain missing.
 
 [Source example](../examples/diagrams/sequence-extended.puml) · [SVG](../examples/diagrams/sequence-extended.svg).
 

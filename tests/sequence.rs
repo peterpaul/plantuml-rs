@@ -200,3 +200,95 @@ fn multiline_notes_preserve_blank_and_leading_empty_lines() {
         )
     );
 }
+fn messages(s: &Sequence) -> Vec<(usize, usize, bool, &str)> {
+    s.events
+        .iter()
+        .filter_map(|e| {
+            if let SequenceEventKind::Message {
+                from,
+                to,
+                dashed,
+                label,
+                ..
+            } = &e.kind
+            {
+                Some((*from, *to, *dashed, label.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+#[test]
+fn double_head_arrows_match_single_head_indexes() {
+    let single = parse("A -> B: one\nB --> A: two").unwrap();
+    let double = parse("A ->> B: one\nB -->> A: two").unwrap();
+    let (Diagram::Sequence(single), Diagram::Sequence(double)) =
+        (&single.diagrams()[0].model, &double.diagrams()[0].model)
+    else {
+        panic!("wrong family")
+    };
+    assert_eq!(messages(double), messages(single));
+    assert_eq!(
+        messages(double),
+        vec![(0, 1, false, "one"), (1, 0, true, "two")]
+    );
+}
+#[test]
+fn return_replies_callee_to_caller_dashed() {
+    let p = parse("A -> B: call\nB -> C: nested\nreturn inner\nreturn").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(
+        messages(s),
+        vec![
+            (0, 1, false, "call"),
+            (1, 2, false, "nested"),
+            (2, 1, true, "inner"),
+            (1, 0, true, ""),
+        ]
+    );
+    assert!(
+        !s.events
+            .iter()
+            .any(|e| matches!(e.kind, SequenceEventKind::Deactivate(_))),
+        "return must not deactivate"
+    );
+}
+#[test]
+fn return_without_pending_message_is_syntax() {
+    for text in ["return", "A -> B: x\nreturn\nreturn"] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{text}: {err}");
+        assert!(err.span.is_some(), "{text}: {err}");
+    }
+}
+#[test]
+fn return_is_numbered_under_autonumber() {
+    let p = parse("autonumber\nA -> B: call\nreturn done").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let numbers: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| {
+            if let SequenceEventKind::Message { number, label, .. } = &e.kind {
+                Some((*number, label.as_str()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(numbers, vec![(Some(1), "call"), (Some(2), "done")]);
+}
+#[test]
+fn return_participant_identifier_keeps_message_meaning() {
+    let p = parse("return -> B: x").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(messages(s), vec![(0, 1, false, "x")]);
+    assert_eq!(s.participants[0].alias, "return");
+}
