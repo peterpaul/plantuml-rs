@@ -3,7 +3,8 @@ use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, ComponentDiagram, ComponentLinkKind as Kind, Diagnostic, Limits, Scene, TextMeasurer,
+    Bounds, ComponentDiagram, ComponentLinkKind as Kind, ComponentNodeKind, Diagnostic, Limits,
+    Primitive, Scene, TextMeasurer,
 };
 const PAD: f64 = 14.0;
 const ICON_WIDTH: f64 = 12.0;
@@ -12,6 +13,11 @@ const ICON_HEIGHT: f64 = 16.0;
 const TAB: f64 = 4.0;
 /// Horizontal space reserved after the label: gap, tabs, icon body and right padding.
 const ICON_RESERVE: f64 = 12.0 + TAB + ICON_WIDTH + 10.0;
+/// Diameter of a lollipop interface circle; the node box is the circle's bounding square, so
+/// Cardinal routes meet the circle boundary.
+const INTERFACE_DIAMETER: f64 = 24.0;
+/// Gap between an interface circle and its label.
+const INTERFACE_GAP: f64 = 6.0;
 pub(crate) fn layout(
     c: &ComponentDiagram,
     title: Option<&str>,
@@ -20,6 +26,10 @@ pub(crate) fn layout(
 ) -> Result<Scene, Diagnostic> {
     let mut sizes = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
+        if node.kind == ComponentNodeKind::Interface {
+            sizes.push((INTERFACE_DIAMETER, INTERFACE_DIAMETER));
+            continue;
+        }
         let (mut w, mut caption_h) = (0.0, 0.0);
         if let Some(stereotype) = &node.stereotype {
             (w, caption_h) = text::dimensions(m, &format!("«{stereotype}»"))?;
@@ -45,7 +55,14 @@ pub(crate) fn layout(
             to_label_size: None,
         });
     }
-    let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];
+    let mut policies: Vec<AttachmentPolicy> = c
+        .nodes
+        .iter()
+        .map(|node| match node.kind {
+            ComponentNodeKind::Component => AttachmentPolicy::Spread,
+            ComponentNodeKind::Interface => AttachmentPolicy::Cardinal,
+        })
+        .collect();
     graph_notes::extend(&c.notes, &mut sizes, &mut policies, &mut specs, m)?;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
@@ -73,6 +90,22 @@ pub(crate) fn layout(
         }
     }
     for (node, b) in c.nodes.iter().zip(&geometry.nodes) {
+        if node.kind == ComponentNodeKind::Interface {
+            scene.push(Primitive::Ellipse {
+                bounds: *b,
+                fill: m.presentation.node_fill.clone(),
+            })?;
+            let (_, h) = text::dimensions(m, &node.label)?;
+            let x = b.x + INTERFACE_DIAMETER + INTERFACE_GAP;
+            text::draw(
+                &mut scene,
+                m,
+                &node.label,
+                x,
+                b.y + (INTERFACE_DIAMETER - h) / 2.0,
+            )?;
+            continue;
+        }
         scene.node(*b, "component")?;
         let mut top = b.y + 10.0;
         if let Some(stereotype) = &node.stereotype {

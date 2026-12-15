@@ -169,8 +169,8 @@ fn unknown_component_aliases_and_excluded_shapes_fail() {
     assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
     assert_eq!(err.span.unwrap().line, 3);
     for (source, line) in [
-        ("component A\ninterface I", 3),
-        ("interface I\ncomponent A", 2),
+        ("component A\ninterface I {", 3),
+        ("interface I #red\ncomponent A", 2),
         ("component A\nA --( I", 3),
         ("component A\nport p", 3),
         ("package P {\n[A]\n}", 2),
@@ -179,7 +179,7 @@ fn unknown_component_aliases_and_excluded_shapes_fail() {
         ("component A #red", 2),
         ("[A]\nnode N", 3),
         ("[A] --> [B]\nnote left of [A] : x", 3),
-        ("[A]\n() \"I\" as I", 3),
+        ("[A]\n() \"I\" {", 3),
         ("[A]\n[A] -up-> [B]", 3),
     ] {
         let err = parse(source).unwrap_err();
@@ -244,7 +244,7 @@ fn component_limits_and_include_context_survive() {
             DiagnosticCode::UnknownIdentifier,
         ),
         ("A --> B\ncomponent A", 1, DiagnosticCode::UnknownIdentifier),
-        ("[A]\ninterface I", 2, DiagnosticCode::UnsupportedFeature),
+        ("[A]\ninterface I {", 2, DiagnosticCode::UnsupportedFeature),
         ("[A]\n[A]", 2, DiagnosticCode::DuplicateAlias),
     ] {
         let resolver = MemoryResolver::new([("a", "!include b"), ("b", content)]);
@@ -462,4 +462,80 @@ fn note_box_clear_of_all_nodes_and_routes() {
             common::assert_note_boxes_clear(&p.scenes()[0]);
         }
     }
+}
+
+#[test]
+fn interface_declaration_is_interface_kind() {
+    let p = parse(
+        "component A\ninterface Api\ninterface \"Public API\" as Pub\n() \"Queue\" as Q\n() Z\nA --> Api\nA -- Pub\nQ .. A",
+    )
+    .unwrap();
+    let c = components(&p);
+    let kinds: Vec<_> = c.nodes.iter().map(|n| (n.alias.as_str(), n.kind)).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ("A", ComponentNodeKind::Component),
+            ("Api", ComponentNodeKind::Interface),
+            ("Pub", ComponentNodeKind::Interface),
+            ("Q", ComponentNodeKind::Interface),
+            ("Z", ComponentNodeKind::Interface),
+        ]
+    );
+    assert_eq!(c.nodes[2].label, "Public API");
+    assert_eq!(c.nodes[3].label, "Queue");
+}
+
+#[test]
+fn interface_in_class_block_is_still_class() {
+    let p = parse("interface Api\nclass Impl\nApi <|.. Impl").unwrap();
+    assert!(matches!(p.diagrams()[0].model, Diagram::Class(_)));
+}
+
+#[test]
+fn interface_body_and_link_lollipops_are_unsupported() {
+    for text in [
+        "component A\ninterface Api {\n}",
+        "component A\ninterface [Api]",
+        "component A\n() Api {\n}",
+        "component A\nA --() Api",
+        "component A\n() Api\nA -- () Api",
+    ] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
+    }
+}
+
+#[test]
+fn lollipop_route_ends_on_circle_boundary() {
+    let p = parse("component A\n() \"Api\" as I\nA --> I")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let circles: Vec<_> = scene
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::Ellipse { bounds, .. } => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(circles.len(), 1);
+    let circle = circles[0];
+    assert_eq!(circle.width, 24.0);
+    assert_eq!(circle.height, 24.0);
+    let (cx, cy, r) = (
+        circle.x + circle.width / 2.0,
+        circle.y + circle.height / 2.0,
+        circle.width / 2.0,
+    );
+    let routes = common::polylines(scene);
+    assert_eq!(routes.len(), 1);
+    let end = *routes[0].last().unwrap();
+    let distance = ((end.x - cx).powi(2) + (end.y - cy).powi(2)).sqrt();
+    assert!(
+        (distance - r).abs() < 1e-6,
+        "route ends {distance} from centre"
+    );
 }

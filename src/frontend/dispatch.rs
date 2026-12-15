@@ -78,6 +78,13 @@ fn markers(text: &str) -> Marker {
     if text.starts_with("interface ") {
         return Marker::Interface;
     }
+    // `() Name` declares a lollipop interface, which only component blocks accept.
+    if let Some(rest) = text.strip_prefix("()")
+        && rest.starts_with(char::is_whitespace)
+        && !rest.trim().is_empty()
+    {
+        return Marker::One(Family::Component);
+    }
     if text.len() >= 2 && text.starts_with(':') && text.ends_with(':') && !text.contains(';') {
         return Marker::ColonActor;
     }

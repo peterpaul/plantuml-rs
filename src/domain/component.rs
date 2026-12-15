@@ -16,8 +16,21 @@ pub struct ComponentNode {
     pub label: String,
     /// Single `<<name>>` caption text without the guillemets; `None` when absent.
     pub stereotype: Option<String>,
+    /// Declaration form: a box component or a lollipop interface. Added in slice 21; exhaustive
+    /// matches on this field and struct literals of `ComponentNode` must name it.
+    pub kind: ComponentNodeKind,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
+}
+
+/// Kind of a component-diagram node.
+///
+/// `Interface` is a lollipop declared by `interface Id` or `() Id`; it is drawn as a circle.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ComponentNodeKind {
+    #[default]
+    Component,
+    Interface,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ComponentLinkKind {

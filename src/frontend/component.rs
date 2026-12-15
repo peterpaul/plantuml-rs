@@ -6,8 +6,8 @@ use super::{
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, ComponentDiagram, ComponentLink, ComponentLinkKind, ComponentNode, Diagnostic,
-    DiagnosticCode, Diagram, GraphNote,
+    CompiledDiagram, ComponentDiagram, ComponentLink, ComponentLinkKind, ComponentNode,
+    ComponentNodeKind, Diagnostic, DiagnosticCode, Diagram, GraphNote,
 };
 use std::collections::BTreeMap;
 fn unsupported(message: impl Into<String>) -> Diagnostic {
@@ -64,6 +64,7 @@ impl Builder {
         key: String,
         label: String,
         explicit: bool,
+        kind: ComponentNodeKind,
         line: &SourceLine,
     ) -> Result<usize, Diagnostic> {
         match self.keys.get_mut(&key) {
@@ -75,6 +76,7 @@ impl Builder {
                 if explicit {
                     *seen = true;
                     self.nodes[*id].label = label;
+                    self.nodes[*id].kind = kind;
                 }
                 Ok(*id)
             }
@@ -85,6 +87,7 @@ impl Builder {
                     alias: key.clone(),
                     label,
                     stereotype: None,
+                    kind,
                     span: line.span.clone(),
                     context: line.context.clone(),
                 });
@@ -95,7 +98,21 @@ impl Builder {
     }
     /// `[Label]`, `[Label] as Id`, `Id` or `"Label" as Id` after `component`.
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        self.declare_as(rest, line, ComponentNodeKind::Component)
+    }
+
+    /// Declaration body shared by `component`, `interface` and `()` lollipops. Interfaces
+    /// take only the `Id` and `"Label" as Id` forms.
+    fn declare_as(
+        &mut self,
+        rest: &str,
+        line: &SourceLine,
+        kind: ComponentNodeKind,
+    ) -> Result<(), Diagnostic> {
         let (rest, stereotype) = syntax::stereotype(rest.trim())?;
+        if kind == ComponentNodeKind::Interface && stereotype.is_some() {
+            return Err(unsupported("stereotypes on interfaces are not implemented"));
+        }
         if rest.starts_with('[') {
             let (label, tail) = bracket(rest)?;
             let key = if tail.is_empty() {
@@ -103,7 +120,7 @@ impl Builder {
             } else {
                 self.alias_suffix(tail)?
             };
-            let id = self.node(key, label, true, line)?;
+            let id = self.node(key, label, true, kind, line)?;
             self.nodes[id].stereotype = stereotype;
             return Ok(());
         }
@@ -120,7 +137,7 @@ impl Builder {
             }
         }
         let (alias, label) = syntax::display_declaration(rest)?;
-        let id = self.node(alias, label, true, line)?;
+        let id = self.node(alias, label, true, kind, line)?;
         self.nodes[id].stereotype = stereotype;
         Ok(())
     }
@@ -149,7 +166,13 @@ impl Builder {
                     "unsupported component endpoint near {tail:?}"
                 )));
             }
-            return Ok(End::Node(self.node(label.clone(), label, false, line)?));
+            return Ok(End::Node(self.node(
+                label.clone(),
+                label,
+                false,
+                ComponentNodeKind::Component,
+                line,
+            )?));
         }
         if syntax::identifier(text) {
             return Ok(End::Alias(text.into()));
@@ -198,10 +221,25 @@ impl Builder {
             *title = Some(label.into());
             return Ok(());
         }
-        if text.starts_with("interface ") || text == "interface" {
-            return Err(unsupported(
-                "interfaces are not implemented in component diagrams",
-            ));
+        if let Some(rest) = text.strip_prefix("interface")
+            && rest.starts_with(char::is_whitespace)
+        {
+            let rest = rest.trim_start();
+            if rest.starts_with('[') || rest.starts_with('(') {
+                return Err(unsupported(
+                    "interface declarations take an Id or \"Name\" as Id",
+                ));
+            }
+            return self.declare_as(rest, line, ComponentNodeKind::Interface);
+        }
+        // `() Id` and `() "Name" as Id` are lollipop interfaces; `()` inside a link is not.
+        if let Some(rest) = text.strip_prefix("()")
+            && (rest.is_empty() || rest.starts_with(char::is_whitespace))
+        {
+            if rest.trim().is_empty() {
+                return Err(syntax_error("lollipop interface needs a name"));
+            }
+            return self.declare_as(rest, line, ComponentNodeKind::Interface);
         }
         if let Some(rest) = text.strip_prefix("component")
             && rest.starts_with(char::is_whitespace)
@@ -339,6 +377,7 @@ mod tests {
             alias: "A".into(),
             label: "A".into(),
             stereotype: None,
+            kind: ComponentNodeKind::Component,
             span: span.clone(),
             context: Vec::new(),
         };
