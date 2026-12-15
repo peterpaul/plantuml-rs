@@ -11,5 +11,5 @@
  "c4-legend": ["Legend", "person", "external system", "container", "system boundary", "Visitor", "Partner", "Platform", "Site", "Data", "[SQLite]", "Browses"],
  "c4-probe-quote-escape": ["Quoter", "\"quoted\"", "Reader", "Says"],
  "c4-probe-stereotype": ["Visitor", "Site", "Visits", "«person»", "«system»"],
- "c4-probe-legend-kinds": ["Legend", "person", "container", "external person", "system boundary"]
+ "c4-probe-legend-kinds": ["Legend", "person", "container", "external person"]
 }

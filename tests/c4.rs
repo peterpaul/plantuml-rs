@@ -153,16 +153,31 @@ fn escapes_decode_exactly_once() {
     assert_eq!(m.elements[2].label, "Bare\nline");
     assert_eq!(m.relations[0].label, "uses, (and) ) more");
     assert_eq!(m.relations[0].technology.as_deref(), Some("x\ny"));
-    assert_eq!(
-        err("Person(a, \"tab\\t\")").code,
-        DiagnosticCode::UnsupportedFeature
-    );
+}
+
+#[test]
+fn unknown_string_escapes_stay_literal_and_decode_once() {
+    // Source bytes: C:\temp, \\temp (escaped backslash, then temp), trailing escaped backslash.
+    let p = c4(concat!(
+        "Person(a, \"C:\\temp\")\n",
+        "Person(b, \"\\\\temp\")\n",
+        "Person(c, \"end\\\\\")\n",
+        "Person(d, \"\\\\n\\\\t\")\n",
+        "Person(e, \"\\q\\n\")",
+    ))
+    .unwrap();
+    let labels: Vec<_> = model(&p)
+        .elements
+        .iter()
+        .map(|e| e.label.as_str())
+        .collect();
+    assert_eq!(labels, ["C:\\temp", "\\temp", "end\\", "\\n\\t", "\\q\n"]);
 }
 
 #[test]
 fn relations_normalize_back_and_record_hints() {
     use C4Direction::*;
-    let cases: [(&str, bool, bool, Option<C4Direction>); 21] = [
+    let cases: [(&str, bool, bool, Option<C4Direction>); 22] = [
         ("Rel", false, false, None),
         ("Rel_Back", true, false, None),
         ("BiRel", false, true, None),
@@ -183,6 +198,7 @@ fn relations_normalize_back_and_record_hints() {
         ("BiRel_R", false, true, Some(Right)),
         ("BiRel_Right", false, true, Some(Right)),
         ("Rel_Neighbor", false, false, Some(Neighbor)),
+        ("BiRel_Neighbor", false, true, Some(Neighbor)),
         ("Rel_Back_Neighbor", true, false, Some(Neighbor)),
     ];
     for (name, back, bi, hint) in cases {
@@ -202,6 +218,18 @@ fn relations_normalize_back_and_record_hints() {
     let p = c4("Person(a, \"A\")\nRel(a, a, $label=\"Self\", $techn=\"\")").unwrap();
     let r = &model(&p).relations[0];
     assert_eq!((r.label.as_str(), r.technology.as_deref()), ("Self", None));
+}
+
+#[test]
+fn birel_neighbor_draws_arrowheads_at_both_ends_like_birel() {
+    let heads_for = |relation: &str| {
+        let body = format!("Person(a, \"Alice\")\nSystem(b, \"Bank\")\n{relation}(a, b, \"Uses\")");
+        let p = laid_out(&body, 14.0);
+        heads(&p.scenes()[0]).len()
+    };
+    assert_eq!(heads_for("BiRel"), 2);
+    assert_eq!(heads_for("BiRel_Neighbor"), 2);
+    assert_eq!(heads_for("Rel_Neighbor"), 1);
 }
 
 #[test]

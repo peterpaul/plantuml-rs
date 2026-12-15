@@ -6,7 +6,7 @@
 //! Anything else is an explicit diagnostic.
 use super::{
     blocks::{Block, SourceLine},
-    presentation::decode,
+    presentation::{decode, decode_with},
     syntax::ModelBudget,
 };
 use crate::{
@@ -121,23 +121,18 @@ struct Call<'a> {
     /// A trailing `{` opens a boundary body.
     open: bool,
 }
-/// A quoted argument after its opening quote, decoded once.
+/// A quoted argument after its opening quote. The closing quote is the first unescaped `"`; the
+/// raw text is then decoded once by the shared presentation decoder, with `\"` also allowed.
 fn quoted(rest: &str) -> Result<(String, &str), Diagnostic> {
-    let mut value = String::new();
     let mut chars = rest.char_indices();
     while let Some((i, c)) = chars.next() {
         match c {
-            '"' => return Ok((value, &rest[i + 1..])),
-            '\\' => match chars.next() {
-                Some((_, '"')) => value.push('"'),
-                Some((_, '\\')) => value.push('\\'),
-                Some((_, 'n')) => value.push('\n'),
-                Some((_, other)) => {
-                    return Err(unsupported(format!("unsupported string escape \\{other}")));
-                }
-                None => break,
-            },
-            _ => value.push(c),
+            '"' => return Ok((decode_with(&rest[..i], true), &rest[i + 1..])),
+            // The escaped character never closes the string; unknown escapes stay literal.
+            '\\' => {
+                chars.next();
+            }
+            _ => {}
         }
     }
     Err(syntax_error("unterminated quoted string"))
@@ -394,7 +389,7 @@ fn relation_macro(name: &str) -> Option<Macro> {
     let (back, hint) = match rest {
         "" => (false, None),
         "_Back" if !bidirectional => (true, None),
-        "_Neighbor" if !bidirectional => (false, Some(C4Direction::Neighbor)),
+        "_Neighbor" => (false, Some(C4Direction::Neighbor)),
         "_Back_Neighbor" if !bidirectional => (true, Some(C4Direction::Neighbor)),
         "_U" | "_Up" => (false, Some(C4Direction::Up)),
         "_D" | "_Down" => (false, Some(C4Direction::Down)),

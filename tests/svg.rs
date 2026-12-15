@@ -43,6 +43,42 @@ fn graph_reference_fixtures_render_natively_with_escaped_labels() {
     }
 }
 #[test]
+fn c4_expected_labels_appear_natively_for_non_probe_fixtures() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/reference/c4");
+    let expected: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(root.join("expected.json")).unwrap())
+            .unwrap();
+    let expected = expected.as_object().unwrap();
+    let mut checked = 0;
+    for (name, labels) in expected {
+        // Probes document known deviations from the Java reference and are not asserted here.
+        if name.starts_with("c4-probe-") {
+            continue;
+        }
+        checked += 1;
+        let source = std::fs::read_to_string(root.join(format!("{name}.puml"))).unwrap();
+        let svg =
+            render_svg(&source, &Options::default()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let texts: std::collections::HashSet<String> = doc
+            .descendants()
+            .filter(|n| n.has_tag_name("text"))
+            .map(|t| {
+                t.descendants()
+                    .filter(|d| d.is_text())
+                    .filter_map(|d| d.text())
+                    .collect()
+            })
+            .collect();
+        for label in labels.as_array().unwrap() {
+            let label = label.as_str().unwrap();
+            assert!(texts.contains(label), "{name}: missing label {label:?}");
+        }
+    }
+    assert_eq!(checked, 10);
+}
+#[test]
 fn existing_examples_keep_regular_text_without_style_attributes() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/diagrams");
     let mut paths: Vec<_> = std::fs::read_dir(dir)

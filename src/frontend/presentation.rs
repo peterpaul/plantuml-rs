@@ -95,6 +95,11 @@ pub(crate) fn extract(
     Ok((block, presentation))
 }
 pub(crate) fn decode(text: &str) -> String {
+    decode_with(text, false)
+}
+/// Decodes `\n` and `\\` in one pass; with `quotes`, `\"` also becomes `"`. Other backslash
+/// pairs stay literal, and decoded text is never decoded again.
+pub(crate) fn decode_with(text: &str, quotes: bool) -> String {
     let mut result = String::with_capacity(text.len());
     let mut chars = text.chars();
     while let Some(ch) = chars.next() {
@@ -102,6 +107,7 @@ pub(crate) fn decode(text: &str) -> String {
             match chars.next() {
                 Some('n') => result.push('\n'),
                 Some('\\') => result.push('\\'),
+                Some('"') if quotes => result.push('"'),
                 Some(other) => {
                     result.push('\\');
                     result.push(other);
