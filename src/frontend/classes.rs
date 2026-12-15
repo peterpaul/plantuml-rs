@@ -1,7 +1,7 @@
 use super::{blocks::Block, syntax};
 use crate::{
-    ClassDiagram, ClassNode, ClassRelation, CompiledDiagram, Diagnostic, DiagnosticCode, Diagram,
-    RelationKind,
+    ClassDiagram, ClassKind, ClassNode, ClassRelation, CompiledDiagram, Diagnostic, DiagnosticCode,
+    Diagram, RelationKind,
 };
 use std::collections::BTreeMap;
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
@@ -32,7 +32,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 title = Some(label.into());
                 return Ok(());
             }
-            for (prefix, interface) in [("class ", false), ("interface ", true)] {
+            for (prefix, interface, kind) in [
+                ("class ", false, ClassKind::Class),
+                ("interface ", true, ClassKind::Class),
+                ("abstract class ", false, ClassKind::AbstractClass),
+                ("enum ", false, ClassKind::Enum),
+                ("annotation ", false, ClassKind::Annotation),
+            ] {
                 if let Some(rest) = text.strip_prefix(prefix) {
                     let (has_body, rest) = if let Some(rest) = rest.strip_suffix("{}") {
                         (false, rest.trim())
@@ -43,6 +49,17 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     };
                     let (rest, stereotype) = syntax::stereotype(rest)?;
                     let (alias, label) = syntax::declaration(rest)?;
+                    let stereotype = if kind == ClassKind::Annotation {
+                        if stereotype.is_some() {
+                            return Err(Diagnostic::new(
+                                DiagnosticCode::UnsupportedFeature,
+                                "annotation takes no explicit stereotype",
+                            ));
+                        }
+                        Some("annotation".to_string())
+                    } else {
+                        stereotype
+                    };
                     let id = if let Some(&id) = aliases.get(&alias) {
                         if declared[id] {
                             return Err(Diagnostic::new(
@@ -52,6 +69,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         }
                         nodes[id].label = label;
                         nodes[id].interface = interface;
+                        nodes[id].kind = kind;
                         if stereotype.is_some() {
                             nodes[id].stereotype = stereotype;
                         }
@@ -67,6 +85,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                             interface,
                             stereotype,
                             members: Vec::new(),
+                            kind,
                         });
                         declared.push(true);
                         id
@@ -83,7 +102,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 head,
                 &[
                     "<|--", "<|..", "--|>", "..|>", "-->", "<--", "..>", "<..", "*--", "o--",
-                    "--*", "--o", "--",
+                    "--*", "--o", "--", "..",
                 ],
             )
             .ok_or_else(|| {
@@ -113,6 +132,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     interface: false,
                     stereotype: None,
                     members: Vec::new(),
+                    kind: ClassKind::Class,
                 });
                 declared.push(false);
                 Ok(id)
@@ -127,6 +147,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 "*--" | "--*" => RelationKind::Composition,
                 "o--" | "--o" => RelationKind::Aggregation,
                 "--" => RelationKind::Undirected,
+                ".." => RelationKind::DashedUndirected,
                 _ => RelationKind::Association,
             };
             let (from, to, from_cardinality, to_cardinality) = if reverse {

@@ -121,6 +121,22 @@ pub struct ClassNode {
     /// Single `<<name>>` caption text without the guillemets; `None` when absent.
     pub stereotype: Option<String>,
     pub members: Vec<String>,
+    /// Declaration keyword family; `Class` for plain classes, interfaces and implicit nodes.
+    pub kind: ClassKind,
+}
+/// Kind of a class-diagram node, chosen by its declaration keyword.
+///
+/// New in the class-kinds slice; exhaustive matches must handle every variant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ClassKind {
+    #[default]
+    Class,
+    /// `abstract class`: the name is drawn italic.
+    AbstractClass,
+    /// `enum`: members are literal lines; no special glyph.
+    Enum,
+    /// `annotation`: carries the stereotype caption `«annotation»`.
+    Annotation,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationKind {
@@ -131,6 +147,8 @@ pub enum RelationKind {
     Undirected,
     Aggregation,
     Composition,
+    /// `A .. B`: undirected with a dashed stroke.
+    DashedUndirected,
 }
 #[derive(Debug)]
 pub struct ClassRelation {

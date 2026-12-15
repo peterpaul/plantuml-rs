@@ -22,7 +22,7 @@ Sequences add `autonumber`, optional start/increment, multiline `note over A` / 
 
 [Source example](../examples/diagrams/sequence-extended.puml) · [SVG](../examples/diagrams/sequence-extended.svg).
 
-Classes add empty `{}` bodies, quoted endpoint cardinalities, reversed inheritance/realization/dependency/association, undirected `--`, composition `*--` / `--*`, and aggregation `o--` / `--o`. Diamond ownership and endpoint cardinalities are preserved in the semantic model. Packages, ports, nested containers, many decorations, member formatting and global obstacle-aware label routing remain missing. Complete repeated SVG output and self-edge bounds now have regression assertions.
+Classes add empty `{}` bodies, quoted endpoint cardinalities, reversed inheritance/realization/dependency/association, undirected `--`, composition `*--` / `--*`, and aggregation `o--` / `--o`. Class kinds add `abstract class` (italic name), `enum` (members only, D7) and `annotation` (caption `«annotation»`), and dotted undirected `A .. B` draws a dashed line. Diamond ownership and endpoint cardinalities are preserved in the semantic model. Packages, ports, nested containers, many decorations, member formatting and global obstacle-aware label routing remain missing. Complete repeated SVG output and self-edge bounds now have regression assertions.
 
 [Source example](../examples/diagrams/classes-extended.puml) · [SVG](../examples/diagrams/classes-extended.svg).
 

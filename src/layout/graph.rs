@@ -1,7 +1,9 @@
 use super::graph_core::{GraphEdgeSpec, layout_geometry};
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
-use crate::{ClassDiagram, Diagnostic, Limits, RelationKind, Scene, TextMeasurer};
+use crate::domain::scene::{FontStyle, FontWeight};
+use crate::{ClassDiagram, ClassKind, Diagnostic, Limits, RelationKind, Scene, TextMeasurer};
+use text::Run;
 pub(crate) fn layout(
     c: &ClassDiagram,
     title: Option<&str>,
@@ -47,7 +49,10 @@ pub(crate) fn layout(
     // Edges first, then opaque nodes keep routes out of node interiors.
     for (e, route) in c.relations.iter().zip(geometry.edges) {
         let points = route.points;
-        let dashed = matches!(e.kind, RelationKind::Dependency | RelationKind::Realization);
+        let dashed = matches!(
+            e.kind,
+            RelationKind::Dependency | RelationKind::Realization | RelationKind::DashedUndirected
+        );
         scene.line(points.clone(), dashed)?;
         match e.kind {
             RelationKind::Composition | RelationKind::Aggregation => diamond(
@@ -56,7 +61,7 @@ pub(crate) fn layout(
                 points[1],
                 e.kind == RelationKind::Composition,
             )?,
-            RelationKind::Undirected => {}
+            RelationKind::Undirected | RelationKind::DashedUndirected => {}
             _ => head(
                 &mut scene,
                 points[points.len() - 2],
@@ -102,6 +107,9 @@ fn header_size(
     node: &crate::ClassNode,
 ) -> Result<(f64, f64), Diagnostic> {
     let Some(stereotype) = &node.stereotype else {
+        if node.kind == ClassKind::AbstractClass {
+            return name_dimensions(m, &node.label);
+        }
         let label = if node.interface {
             format!("«interface»\n{}", node.label)
         } else {
@@ -114,12 +122,45 @@ fn header_size(
     if node.interface {
         parts.insert(0, "«interface»".into());
     }
-    for part in &parts {
-        let (w, h) = text::dimensions(m, part)?;
+    for (index, part) in parts.iter().enumerate() {
+        let (w, h) = if index + 1 == parts.len() && node.kind == ClassKind::AbstractClass {
+            name_dimensions(m, part)?
+        } else {
+            text::dimensions(m, part)?
+        };
         width = width.max(w);
         height += h;
     }
     Ok((width, height))
+}
+
+/// Italic run for an abstract class name; measured and drawn with the same style.
+fn name_run(text: &str) -> Run {
+    Run {
+        text: text.into(),
+        size_scale: 1.0,
+        weight: FontWeight::Regular,
+        style: FontStyle::Italic,
+        color: None,
+    }
+}
+
+fn name_dimensions(
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+) -> Result<(f64, f64), Diagnostic> {
+    let metrics = text::measure_run(m, &name_run(text))?;
+    Ok((metrics.width, metrics.ascent + metrics.descent + 4.0))
+}
+
+fn draw_name(
+    scene: &mut Scene,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+    x: f64,
+    top: f64,
+) -> Result<(), Diagnostic> {
+    text::draw_run(scene, m, &name_run(text), x, top).map(|_| ())
 }
 
 fn draw_header(
@@ -128,7 +169,11 @@ fn draw_header(
     node: &crate::ClassNode,
     b: crate::Bounds,
 ) -> Result<(), Diagnostic> {
+    let is_abstract = node.kind == ClassKind::AbstractClass;
     let Some(stereotype) = &node.stereotype else {
+        if is_abstract {
+            return draw_name(scene, m, &node.label, b.x + 14.0, b.y + 10.0);
+        }
         let label = if node.interface {
             format!("«interface»\n{}", node.label)
         } else {
@@ -143,5 +188,9 @@ fn draw_header(
         y += h;
     }
     y += text::draw_centered(scene, m, &format!("«{stereotype}»"), b.x, b.width, y)?;
-    text::draw(scene, m, &node.label, b.x + 14.0, y)
+    if is_abstract {
+        draw_name(scene, m, &node.label, b.x + 14.0, y)
+    } else {
+        text::draw(scene, m, &node.label, b.x + 14.0, y)
+    }
 }

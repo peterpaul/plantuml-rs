@@ -711,3 +711,109 @@ fn second_stereotype_is_unsupported() {
     let err = parse("class A <<x>> <<y>>").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
 }
+
+fn laid_out(text: &str) -> Pipeline<LaidOut> {
+    Pipeline::new(
+        vec![SourceDocument::new(
+            "test",
+            format!("@startuml\n{text}\n@enduml"),
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap()
+}
+
+#[test]
+fn abstract_class_sets_kind() {
+    let p = parse("abstract class A {\n+m()\n}\nclass B\nA <|-- B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.nodes[0].kind, ClassKind::AbstractClass);
+    assert_eq!(c.nodes[0].members, vec!["+m()"]);
+    assert_eq!(c.nodes[1].kind, ClassKind::Class);
+}
+
+#[test]
+fn abstract_name_is_italic_and_plain_class_is_not() {
+    let p = laid_out("abstract class A\nclass B");
+    let styles: Vec<_> = p.scenes()[0]
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::Text { text, style, .. } if text == "A" || text == "B" => {
+                Some((text.clone(), style.style))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        styles,
+        vec![
+            ("A".to_string(), FontStyle::Italic),
+            ("B".to_string(), FontStyle::Normal)
+        ]
+    );
+}
+
+#[test]
+fn enum_declaration_keeps_members_in_order() {
+    let p = parse("enum Color {\nRED\nGREEN\nBLUE\n}\nclass X\nColor --> X").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.nodes[0].kind, ClassKind::Enum);
+    assert_eq!(c.nodes[0].members, vec!["RED", "GREEN", "BLUE"]);
+    assert_eq!(c.nodes[0].stereotype, None);
+}
+
+#[test]
+fn annotation_sets_kind_and_annotation_caption() {
+    let p = parse("annotation Entity\nclass A\nA .. Entity").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.nodes[0].kind, ClassKind::Annotation);
+    assert_eq!(c.nodes[0].stereotype.as_deref(), Some("annotation"));
+}
+
+#[test]
+fn dotted_association_is_undirected_and_dashed() {
+    let source = "class A\nclass B\n A \"1\" .. \"*\" B : owns";
+    let p = parse(source).unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.relations[0].kind, RelationKind::DashedUndirected);
+    assert_eq!((c.relations[0].from, c.relations[0].to), (0, 1));
+    assert_eq!(c.relations[0].label, "owns");
+    let svg = render_svg(
+        &format!("@startuml\n{source}\n@enduml"),
+        &Options::default(),
+    )
+    .unwrap();
+    let xml = String::from_utf8_lossy(&svg[0].bytes);
+    assert_eq!(xml.matches("stroke-dasharray").count(), 1);
+}
+
+#[test]
+fn generic_class_is_unsupported() {
+    let err = parse("class X<T>").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn decorated_dotted_link_is_unsupported() {
+    for text in ["class A\nclass B\nA *.. B", "class A\nclass B\nA ..o B"] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
+    }
+}
