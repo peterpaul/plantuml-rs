@@ -27,6 +27,8 @@ pub enum UseCaseLinkKind {
     Directed,
     /// Dashed line with an arrowhead at `to`.
     Dependency,
+    /// Dashed line without decorations, such as `A .. B`.
+    DashedUndirected,
     /// Child at `from`, parent at `to` with a hollow head; both endpoints share one kind.
     Generalization,
 }

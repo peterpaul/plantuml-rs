@@ -10,7 +10,9 @@ use crate::{
 };
 use std::collections::BTreeMap;
 /// Longest operators first at each position.
-const ARROWS: [&str; 9] = ["<|--", "--|>", "<--", "-->", "<-", "->", "..>", "<..", "--"];
+const ARROWS: [&str; 10] = [
+    "<|--", "--|>", "<--", "-->", "<-", "->", "..>", "<..", "--", "..",
+];
 fn unsupported(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
 }
@@ -180,6 +182,16 @@ impl Builder {
                 return self.declare(rest, kind, line);
             }
         }
+        // `:Name:` is a colon actor; its text is literal, like a parenthesized name.
+        if text.len() >= 2 && text.starts_with(':') && text.ends_with(':') && !text.contains(';') {
+            let name = decode(text[1..text.len() - 1].trim());
+            if name.is_empty() {
+                return Err(syntax_error("actor name must not be empty"));
+            }
+            return self
+                .node(name.clone(), name, Kind::Actor, true, line)
+                .map(drop);
+        }
         let (head, label) = syntax::split_label_parens(text)?;
         // Unbalanced delimiters are malformed; balanced nesting is an excluded form.
         let (mut open, mut close, mut quote) = (0usize, 0usize, false);
@@ -204,10 +216,17 @@ impl Builder {
                     paren(side)?;
                 }
             }
+            // Dotted undirected links are limited to plain endpoints; parenthesized ones stay excluded.
+            if arrow == ".." && (left.starts_with('(') || right.starts_with('(')) {
+                return Err(unsupported(
+                    "dotted use-case links with parenthesized endpoints are not implemented",
+                ));
+            }
             let from = self.end(left, line)?;
             let to = self.end(right, line)?;
             let (kind, reverse) = match arrow {
                 "--" => (Link::Association, false),
+                ".." => (Link::DashedUndirected, false),
                 "->" | "-->" => (Link::Directed, false),
                 "<-" | "<--" => (Link::Directed, true),
                 "..>" => (Link::Dependency, false),

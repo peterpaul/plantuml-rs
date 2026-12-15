@@ -58,6 +58,9 @@ enum Marker {
     Interface,
     /// `actor`: a use-case actor when the block has a use-case marker, else a sequence actor.
     Actor,
+    /// `:Name:` (no trailing `;`): a use-case actor when the block has a use-case marker,
+    /// else the activity meaning it always had.
+    ColonActor,
 }
 /// `keyword Name...` where the keyword is followed by a declaration, not by an arrow.
 fn declares(text: &str, keyword: &str) -> bool {
@@ -74,6 +77,9 @@ fn markers(text: &str) -> Marker {
     }
     if text.starts_with("interface ") {
         return Marker::Interface;
+    }
+    if text.len() >= 2 && text.starts_with(':') && text.ends_with(':') && !text.contains(';') {
+        return Marker::ColonActor;
     }
     if text == "start"
         || text == "stop"
@@ -212,6 +218,7 @@ fn apply(
     first: &mut Vec<(Family, usize)>,
     interface: &mut Option<usize>,
     actor: &mut Option<usize>,
+    colon_actor: &mut Option<usize>,
     marker: Marker,
     index: usize,
 ) {
@@ -225,6 +232,7 @@ fn apply(
         }
         Marker::Interface => earliest(interface),
         Marker::Actor => earliest(actor),
+        Marker::ColonActor => earliest(colon_actor),
     }
 }
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
@@ -235,6 +243,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut first: Vec<(Family, usize)> = Vec::new();
     let mut interface: Option<usize> = None;
     let mut actor: Option<usize> = None;
+    let mut colon_actor: Option<usize> = None;
     let mut literal = super::presentation::LiteralScope::default();
     // Markers of macro-call-shaped statements such as `Rel(a, b, "x --> (y)")`. They count
     // only without a C4 library include, where they keep their former meaning.
@@ -253,12 +262,26 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         match markers(text) {
             Marker::None => {}
             marker if super::c4::is_call(text) => calls.push((index, marker)),
-            marker => apply(&mut first, &mut interface, &mut actor, marker, index),
+            marker => apply(
+                &mut first,
+                &mut interface,
+                &mut actor,
+                &mut colon_actor,
+                marker,
+                index,
+            ),
         }
     }
     if !first.iter().any(|(f, _)| *f == Family::C4) {
         for (index, marker) in calls {
-            apply(&mut first, &mut interface, &mut actor, marker, index);
+            apply(
+                &mut first,
+                &mut interface,
+                &mut actor,
+                &mut colon_actor,
+                marker,
+                index,
+            );
         }
     }
     let has = |first: &[(Family, usize)], family| first.iter().any(|(f, _)| *f == family);
@@ -273,6 +296,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         && !has(&first, Family::UseCase)
     {
         mark(&mut first, Family::Sequence, index);
+    }
+    // Colon actors are activity statements unless a use-case marker exists.
+    if let Some(index) = colon_actor
+        && !has(&first, Family::UseCase)
+    {
+        mark(&mut first, Family::Activity, index);
     }
     if let [(a, _), (b, index), ..] = first.as_slice() {
         let line: &SourceLine = &block.lines[*index];

@@ -63,8 +63,9 @@ pub(crate) fn layout(
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (l, route) in u.links.iter().zip(&geometry.edges) {
         let points = &route.points;
-        scene.line(points.clone(), l.kind == Link::Dependency)?;
-        if l.kind != Link::Association {
+        let dashed = matches!(l.kind, Link::Dependency | Link::DashedUndirected);
+        scene.line(points.clone(), dashed)?;
+        if !matches!(l.kind, Link::Association | Link::DashedUndirected) {
             let last = points.len() - 1;
             head(
                 &mut scene,

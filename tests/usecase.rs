@@ -498,3 +498,24 @@ fn usecase_delimiter_and_exclusion_codes_follow_the_spec() {
         );
     }
 }
+#[test]
+fn colon_actor_in_usecase_block_is_actor() {
+    let p = parse("(Place order) as Place\n:Customer:\nCustomer --> Place").unwrap();
+    let u = usecases(&p);
+    assert_eq!(
+        nodes(u),
+        vec![
+            ("Place", "Place order", UseCase),
+            ("Customer", "Customer", Actor),
+        ]
+    );
+    assert_eq!(links(u), vec![(1, 0, Directed, "")]);
+}
+#[test]
+fn dotted_link_is_undirected_dashed() {
+    let p = parse("(A) as A\n(B) as B\nA .. B : shares").unwrap();
+    let u = usecases(&p);
+    assert_eq!(links(u), vec![(0, 1, DashedUndirected, "shares")]);
+    let p = parse("(A) as A\n(B) as B\nA..B").unwrap();
+    assert_eq!(links(usecases(&p)), vec![(0, 1, DashedUndirected, "")]);
+}

@@ -42,10 +42,12 @@ Object bodies are literal scopes for block extraction, family selection and pres
 | `usecase Id`, `usecase "Display name" as Id` | Declared use case |
 | `(Display name)`, `(Display name) as Id` | Use case keyed by decoded name or alias |
 | `actor Id`, `actor "Display name" as Id` | Actor, in a use-case-selected block |
+| `:Name:` | Colon actor, in a use-case-selected block; without a use-case marker it stays activity |
 | `--`, `->`, `-->`, `<-`, `<--`, `..>`, `<..` | Plain, directed or dashed links |
+| `A .. B`, `A .. B : label` | Dashed undirected link between plain names |
 | `A <\|-- B`, `A --\|> B` | Generalization, child at `from`, parent at `to` |
 
-Links take an optional plain `: label`; `include`/`extend` carry no behavior. Bare endpoints must resolve to declared keys, including forward ones. A parenthesized endpoint creates an implicit use case; one explicit use-case declaration may upgrade it without another charge. A second explicit declaration, or an actor reusing that key, is `DuplicateAlias`. Generalization must join two actors or two use cases (`Syntax` otherwise). Parenthesized names are nonempty single physical lines, decode `\n` once, and are scanned with quote-aware parenthesis scopes; nested parentheses are `UnsupportedFeature`, unmatched ones `Syntax`. Parenthesized aliases, business variants, `..`, direction arrows, boundaries, packages, notes, colors and stereotypes are excluded. Budget: nodes + links.
+Links take an optional plain `: label`; `include`/`extend` carry no behavior. Bare endpoints must resolve to declared keys, including forward ones. A parenthesized endpoint creates an implicit use case; one explicit use-case declaration may upgrade it without another charge. A second explicit declaration, or an actor reusing that key, is `DuplicateAlias`. Generalization must join two actors or two use cases (`Syntax` otherwise). Parenthesized names are nonempty single physical lines, decode `\n` once, and are scanned with quote-aware parenthesis scopes; nested parentheses are `UnsupportedFeature`, unmatched ones `Syntax`. Parenthesized aliases, business variants, `..` with a parenthesized endpoint, direction arrows, boundaries, packages, notes, colors and stereotypes are excluded. Budget: nodes + links.
 
 Use cases are real ellipses sized from the padded text rectangle times sqrt(2), minimum 80 by 40, with centered lines. A new internal `AttachmentPolicy::Cardinal` makes every route meet a use case at its top, bottom or right midpoint, so terminal points lie on the ellipse. Approaches keep separate columns and jog to the midpoint on a 14-unit final stub, so parallel and opposite routes differ; they share only that stub. Actors are stick figures with the label below, in a conservative envelope of width max(label, 26) + 8 and height 56 + label height, using the existing side-port attachment.
 
@@ -53,7 +55,7 @@ Use cases are real ellipses sized from the padded text rectangle times sqrt(2), 
 
 ## Family selection
 
-New strong markers: `object` and `usecase` declarations and parenthesized endpoints or declarations, outside labels, quotes, literal bodies, notes and multiline actions. `()` remains component lollipop notation and `(*)`-style legacy activity endpoints select the activity family, which rejects them with `UnsupportedFeature`. `actor` is contextual: with a use-case marker anywhere in the block it is a use-case actor, otherwise a sequence actor. `participant`, objects, classes, states, components and activity statements conflict with use cases; an actor in an object block conflicts as a sequence marker. Conflicts report `AmbiguousFamily` at the first statement of the second family. Object bodies open after `object` followed by any whitespace, matching the parser. Statements without `[` or `(`, titles, fragment headers and notes skip the scoped scans. Colon actor shorthand keeps its existing activity classification.
+New strong markers: `object` and `usecase` declarations and parenthesized endpoints or declarations, outside labels, quotes, literal bodies, notes and multiline actions. `()` remains component lollipop notation and `(*)`-style legacy activity endpoints select the activity family, which rejects them with `UnsupportedFeature`. `actor` is contextual: with a use-case marker anywhere in the block it is a use-case actor, otherwise a sequence actor. `participant`, objects, classes, states, components and activity statements conflict with use cases; an actor in an object block conflicts as a sequence marker. Conflicts report `AmbiguousFamily` at the first statement of the second family. Object bodies open after `object` followed by any whitespace, matching the parser. Statements without `[` or `(`, titles, fragment headers and notes skip the scoped scans. Colon actor shorthand `:Name:` (a line starting and ending with `:`, no `;`) is a use-case actor when the block has a use-case marker, and keeps its activity meaning otherwise; `:text;` in a use-case block stays `AmbiguousFamily`.
 
 ## API impact
 
@@ -128,7 +130,7 @@ Medians; p95 and samples are in the raw files. The usecase-100 native figures pr
 ## Remaining gaps
 
 - Objects: maps, independent diamonds, inheritance, packages, notes, colors, stereotypes, per-field formatting, implicit objects.
-- Use cases: system boundaries/packages, business variants, notes, colors, stereotypes, `..`, direction arrows, colon actor shorthand, include/extend semantics.
+- Use cases: system boundaries/packages, business variants, notes, colors, stereotypes, `..` with parenthesized endpoints, direction arrows, `:Name` without the closing colon, include/extend semantics.
 - Layout: route-label crossings, edge-edge crossings, occasional collinear overlap of different routes' vertical segments (present at the baseline too), long lane detours, tall endpoint-label stacks, shared final stubs at use-case midpoints, no direction syntax or containers.
 - All other gaps in [compatibility](compatibility.md) remain.
 

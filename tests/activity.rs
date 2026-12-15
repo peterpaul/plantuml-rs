@@ -285,3 +285,9 @@ fn action_text_with_legacy_marker_stays_literal() {
     );
     assert!(p.is_ok(), "{:?}", p.err());
 }
+#[test]
+fn colon_text_without_usecase_marker_stays_activity() {
+    let err = parse("start\n:Customer:\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::Syntax);
+    assert!(err.message.contains("unterminated :action;"), "{err}");
+}
