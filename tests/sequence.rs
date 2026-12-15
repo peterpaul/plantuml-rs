@@ -529,3 +529,55 @@ fn participant_order_clause_is_unsupported() {
     let error = parse("participant X order 2\nX -> X: x").unwrap_err();
     assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
 }
+
+#[test]
+fn divider_and_delay_parse_with_labels() {
+    let p = parse("participant A\nparticipant B\n== Init ==\n...\n...later...\nA -> B: x").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let kinds: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::Divider(label) => Some(format!("divider:{label}")),
+            SequenceEventKind::Delay(label) => Some(format!("delay:{label}")),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(kinds, vec!["divider:Init", "delay:", "delay:later"]);
+}
+
+#[test]
+fn unbalanced_divider_is_syntax() {
+    let err = parse("participant A\n== open\nA -> A: x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+    let err = parse("participant A\n...open\nA -> A: x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn ref_over_records_span_in_source_order() {
+    let p = parse("participant A\nparticipant B\nref over B, A : shared flow\nref over A : one")
+        .unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let refs: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::Ref { first, last, label } => Some((*first, *last, label.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(refs, vec![(1, 0, "shared flow"), (0, 0, "one")]);
+}
+
+#[test]
+fn ref_block_form_and_unknown_participant_are_explicit() {
+    let err = parse("participant A\nref over A\nbody\nend ref").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+    let err = parse("participant A\nref over Z : x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+}

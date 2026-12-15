@@ -324,3 +324,77 @@ fn database_glyph_inside_header_box() {
     });
     assert!(inside, "database glyph must sit inside its header box");
 }
+
+fn header_centers(scene: &Scene) -> Vec<f64> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "participant" => {
+                Some(bounds.x + bounds.width / 2.0)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn divider_line_spans_all_lifelines() {
+    let p = layout("participant A\nparticipant B\nparticipant C\n== Phase ==\nA -> B: x").unwrap();
+    let scene = &p.scenes()[0];
+    let centers = header_centers(scene);
+    assert_eq!(centers.len(), 3);
+    let (lo, hi) = (
+        centers.iter().copied().fold(f64::INFINITY, f64::min),
+        centers.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+    );
+    let covers = scene.primitives().iter().any(|p| match p {
+        Primitive::Polyline { points, .. } => {
+            points.len() == 2
+                && points[0].y == points[1].y
+                && points[0].x.min(points[1].x) <= lo
+                && points[0].x.max(points[1].x) >= hi
+        }
+        _ => false,
+    });
+    assert!(covers, "divider line must reach every lifeline");
+}
+
+#[test]
+fn delay_adds_vertical_gap_with_text() {
+    let with = layout("A -> B: one\n...wait...\nA -> B: two").unwrap();
+    let without = layout("A -> B: one\nA -> B: two").unwrap();
+    assert!(with.scenes()[0].bounds().height >= without.scenes()[0].bounds().height + 40.0);
+    let y_of = |scene: &Scene, label: &str| {
+        scene
+            .primitives()
+            .iter()
+            .find_map(|p| match p {
+                Primitive::Text { position, text, .. } if text == label => Some(position.y),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing text {label}"))
+    };
+    let scene = &with.scenes()[0];
+    let (one, wait, two) = (y_of(scene, "one"), y_of(scene, "wait"), y_of(scene, "two"));
+    assert!(one < wait && wait < two, "{one} {wait} {two}");
+}
+
+#[test]
+fn ref_box_covers_only_named_participants() {
+    let p = layout("participant A\nparticipant B\nparticipant C\nref over A, B : r").unwrap();
+    let scene = &p.scenes()[0];
+    let centers = header_centers(scene);
+    let boxes: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "ref" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(boxes.len(), 1);
+    let b = boxes[0];
+    assert!(b.x <= centers[0] && centers[1] <= b.x + b.width);
+    assert!(!(b.x <= centers[2] && centers[2] <= b.x + b.width));
+}

@@ -134,6 +134,9 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                     | Event::Note { label, .. }
                     | Event::SideNote { label, .. }
                     | Event::SpanNote { label, .. }
+                    | Event::Divider(label)
+                    | Event::Delay(label)
+                    | Event::Ref { label, .. }
                     | Event::FragmentStart { label, .. }
                     | Event::Else(label) => *label = decode(label),
                     _ => {}

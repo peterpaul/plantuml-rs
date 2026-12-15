@@ -159,9 +159,13 @@ pub(crate) fn layout(
                     (false, o) => constraints[o].push((o - 1, w + 20.0)),
                 }
             }
-            Event::SpanNote { first, last, label } => {
+            Event::SpanNote { first, last, label } | Event::Ref { first, last, label } => {
                 let w = text::dimensions(m, label)?.0;
-                constraints[(*first).max(*last)].push(((*first).min(*last), w + 36.0));
+                if first == last {
+                    widths[*first] = widths[*first].max(w + 36.0);
+                } else {
+                    constraints[(*first).max(*last)].push(((*first).min(*last), w + 36.0));
+                }
             }
             _ => {}
         }
@@ -203,8 +207,12 @@ pub(crate) fn layout(
             Event::Note { label, .. }
             | Event::SideNote { label, .. }
             | Event::SpanNote { label, .. }
+            | Event::Ref { label, .. }
+            | Event::Divider(label)
             | Event::FragmentStart { label, .. }
             | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
+            Event::Delay(label) if label.is_empty() => 40.0,
+            Event::Delay(label) => text::dimensions(m, label)?.1 + 40.0,
             _ => 24.0,
         };
         events.push((e, y, h));
@@ -405,6 +413,58 @@ pub(crate) fn layout(
                     "note",
                 )?;
                 text::draw(&mut scene, m, label, lo, y + 8.0)?;
+            }
+            Event::Divider(label) => {
+                let mid = y + h / 2.0;
+                scene.line(vec![pt(left, mid), pt(right, mid)], false)?;
+                if !label.is_empty() {
+                    let (w, hh) = text::dimensions(m, label)?;
+                    let bx = (left + right) / 2.0 - (w + 24.0) / 2.0;
+                    scene.rect(
+                        Bounds {
+                            x: bx,
+                            y: mid - (hh + 8.0) / 2.0,
+                            width: w + 24.0,
+                            height: hh + 8.0,
+                        },
+                        &m.presentation.background_color,
+                        "divider",
+                    )?;
+                    text::draw(
+                        &mut scene,
+                        m,
+                        label,
+                        bx + 12.0,
+                        mid - (hh + 8.0) / 2.0 + 4.0,
+                    )?;
+                }
+            }
+            Event::Delay(label) => {
+                if !label.is_empty() {
+                    let (w, hh) = text::dimensions(m, label)?;
+                    let cx = (x[0] + x[n - 1]) / 2.0;
+                    text::draw(&mut scene, m, label, cx - w / 2.0, y + (h - hh) / 2.0)?;
+                }
+            }
+            Event::Ref { first, last, label } => {
+                let (w, hh) = text::dimensions(m, label)?;
+                let lo = x[*first].min(x[*last]);
+                let hi = x[*first].max(x[*last]);
+                let width = (hi - lo + 24.0).max(w + 36.0);
+                let bx = (lo + hi) / 2.0 - width / 2.0;
+                scene.rect(
+                    Bounds {
+                        x: bx,
+                        y,
+                        width,
+                        height: hh + 16.0,
+                    },
+                    "#ffffff",
+                    "ref",
+                )?;
+                let (tag_w, _) = text::dimensions(m, "ref")?;
+                text::draw(&mut scene, m, "ref", bx + 8.0, y + 8.0)?;
+                text::draw(&mut scene, m, label, bx + 16.0 + tag_w, y + 8.0)?;
             }
             Event::FragmentEnd => {
                 let (start, depth) = fragments.pop().expect("validated fragment");

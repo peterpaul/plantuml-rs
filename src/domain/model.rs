@@ -91,6 +91,16 @@ pub enum SequenceEventKind {
         last: usize,
         label: String,
     },
+    /// `== text ==`: a full-width divider with a label band.
+    Divider(String),
+    /// `...` or `...text...`: a vertical gap with optional centered text.
+    Delay(String),
+    /// `ref over A[, B] : text`: a box spanning the named participants.
+    Ref {
+        first: usize,
+        last: usize,
+        label: String,
+    },
     FragmentStart {
         kind: String,
         label: String,

@@ -272,6 +272,57 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     return Ok(());
                 }
                 note_kind(target, label.into())
+            } else if text.starts_with("==") {
+                let label = text
+                    .strip_suffix("==")
+                    .filter(|_| text.len() >= 4)
+                    .and_then(|inner| inner.strip_prefix("=="))
+                    .ok_or_else(|| {
+                        Diagnostic::new(DiagnosticCode::Syntax, "divider requires closing ==")
+                    })?;
+                Event::Divider(label.trim().into())
+            } else if text.starts_with("...") {
+                let label = if text == "..." {
+                    ""
+                } else {
+                    text.strip_suffix("...")
+                        .filter(|_| text.len() >= 6)
+                        .and_then(|inner| inner.strip_prefix("..."))
+                        .ok_or_else(|| {
+                            Diagnostic::new(DiagnosticCode::Syntax, "delay requires closing ...")
+                        })?
+                };
+                Event::Delay(label.trim().into())
+            } else if let Some(rest) = text.strip_prefix("ref over ") {
+                let (name, label) = syntax::split_label(rest);
+                if name.len() == rest.len() {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "ref block form is unsupported; use ref over A : text",
+                    ));
+                }
+                let (first, last) = match name.split_once(',') {
+                    Some((first, last)) => {
+                        let first = known_participant(&aliases, first)?;
+                        let last = known_participant(&aliases, last)?;
+                        if first == last {
+                            return Err(Diagnostic::new(
+                                DiagnosticCode::UnsupportedFeature,
+                                "ref over a span needs two different participants",
+                            ));
+                        }
+                        (first, last)
+                    }
+                    None => {
+                        let id = known_participant(&aliases, name)?;
+                        (id, id)
+                    }
+                };
+                Event::Ref {
+                    first,
+                    last,
+                    label: label.into(),
+                }
             } else if text == "end" {
                 Event::FragmentEnd
             } else if text == "else" || text.starts_with("else ") {
