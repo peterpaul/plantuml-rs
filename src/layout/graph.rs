@@ -1,4 +1,5 @@
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_notes;
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::domain::scene::{FontStyle, FontWeight};
@@ -38,24 +39,20 @@ pub(crate) fn layout(
             to_label_size: size(e.to_cardinality.as_deref())?,
         });
     }
+    let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];
+    graph_notes::extend(&c.notes, &mut sizes, &mut policies, &mut specs, m)?;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry = layout_geometry_directed(
-        &sizes,
-        &specs,
-        &vec![AttachmentPolicy::Spread; sizes.len()],
-        c.direction,
-        pt(35.0, y),
-        limits,
-    )?;
-    let bounds = geometry.nodes;
+    let geometry =
+        layout_geometry_directed(&sizes, &specs, &policies, c.direction, pt(35.0, y), limits)?;
+    let bounds = geometry.nodes.clone();
     // Edges first, then opaque nodes keep routes out of node interiors.
-    for (e, route) in c.relations.iter().zip(geometry.edges) {
-        let points = route.points;
+    for (e, route) in c.relations.iter().zip(&geometry.edges) {
+        let points = route.points.clone();
         let dashed = matches!(
             e.kind,
             RelationKind::Dependency | RelationKind::Realization | RelationKind::DashedUndirected
@@ -103,6 +100,13 @@ pub(crate) fn layout(
             }
         }
     }
+    graph_notes::draw(
+        &mut scene,
+        m,
+        &c.notes,
+        &bounds[c.nodes.len()..],
+        &geometry.edges[c.relations.len()..],
+    )?;
     Ok(scene)
 }
 

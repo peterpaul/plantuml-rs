@@ -78,6 +78,7 @@ pub(crate) mod graph;
 pub(crate) mod graph_core;
 pub(crate) mod graph_groups;
 pub(crate) mod graph_lanes;
+pub(crate) mod graph_notes;
 pub(crate) mod graph_rank;
 pub(crate) mod object;
 pub(crate) mod state;

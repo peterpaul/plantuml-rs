@@ -4,6 +4,7 @@ pub(crate) mod c4;
 pub(crate) mod classes;
 pub(crate) mod component;
 pub(crate) mod dispatch;
+pub(crate) mod graph_notes;
 pub(crate) mod mindmap;
 pub(crate) mod object;
 pub mod preprocess;

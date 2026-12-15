@@ -150,7 +150,7 @@ fn history_and_hierarchy_are_explicitly_unsupported() {
         "state C <<history>>",
         "state E <<entry>>",
         "[*] --> [*]",
-        "state A\nnote left of A : x",
+        "state A\nnote left of [*] : x",
         "state A #red",
         "state A\nA -left-> B",
         "state A\nA <-- B",
@@ -616,4 +616,42 @@ fn left_to_right_targets_have_larger_x() {
     assert_eq!(nodes.len(), 3);
     assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
     assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}
+
+#[test]
+fn note_targets_declared_node() {
+    let p = parse(
+        "state A\nA --> B\nnote right of B : hi\nnote left of A\nline one\nstate X\nend note",
+    )
+    .unwrap();
+    let Diagram::State(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(s.notes.len(), 2);
+    assert_eq!(s.notes[0].target, 1);
+    assert_eq!(s.notes[0].side, GraphNoteSide::Right);
+    assert_eq!(s.notes[0].text, "hi");
+    assert_eq!(s.notes[1].target, 0);
+    assert_eq!(s.notes[1].text, "line one\nstate X");
+}
+
+#[test]
+fn note_on_unknown_alias_is_unknown_identifier() {
+    let err = parse("state A\nnote left of Missing : x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+}
+
+#[test]
+fn note_box_clear_of_all_nodes_and_routes() {
+    for dir in ["", "left to right direction\n"] {
+        for side in ["left", "right", "top", "bottom"] {
+            let p = parse(&format!(
+                "{dir}state A\nstate B\nstate C\nA --> B\nB --> C\nnote {side} of B : a note on B"
+            ))
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap();
+            common::assert_note_boxes_clear(&p.scenes()[0]);
+        }
+    }
 }

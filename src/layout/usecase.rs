@@ -1,4 +1,5 @@
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
@@ -52,6 +53,7 @@ pub(crate) fn layout(
             to_label_size: None,
         });
     }
+    graph_notes::extend(&u.notes, &mut sizes, &mut policies, &mut specs, m)?;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
@@ -102,6 +104,13 @@ pub(crate) fn layout(
             }
         }
     }
+    graph_notes::draw(
+        &mut scene,
+        m,
+        &u.notes,
+        &geometry.nodes[u.nodes.len()..],
+        &geometry.edges[u.links.len()..],
+    )?;
     Ok(scene)
 }
 /// Stick figure centered at `cx`, occupying `ACTOR_FIGURE` units below `top`.

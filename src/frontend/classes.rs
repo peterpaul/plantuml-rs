@@ -1,7 +1,11 @@
-use super::{blocks::Block, syntax};
+use super::{
+    blocks::Block,
+    graph_notes::{self, OpenNote, Started},
+    syntax,
+};
 use crate::{
     ClassDiagram, ClassKind, ClassNode, ClassRelation, CompiledDiagram, Diagnostic, DiagnosticCode,
-    Diagram, RelationKind,
+    Diagram, GraphNote, RelationKind,
 };
 use std::collections::BTreeMap;
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
@@ -14,9 +18,20 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut direction = None;
     let mut body: Option<usize> = None;
     let mut body_origin = None;
+    let mut notes: Vec<GraphNote> = Vec::new();
+    let mut note_block: Option<OpenNote> = None;
     for line in block.lines {
         let text = line.text.trim();
         let result = (|| -> Result<(), Diagnostic> {
+            if let Some(open) = note_block.as_mut() {
+                if text == "end note" {
+                    let done = note_block.take().expect("open note").finish()?;
+                    notes.push(done);
+                } else {
+                    open.push(text);
+                }
+                return Ok(());
+            }
             if let Some(id) = body {
                 if text == "}" {
                     body = None;
@@ -27,6 +42,18 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 return Ok(());
             }
             if syntax::direction_statement(&mut direction, text)? {
+                return Ok(());
+            }
+            if let Some(started) = graph_notes::start(
+                text,
+                &line,
+                |alias| aliases.get(alias).copied(),
+                &mut budget,
+            )? {
+                match started {
+                    Started::Inline(note) => notes.push(note),
+                    Started::Block(open) => note_block = Some(open),
+                }
                 return Ok(());
             }
             if let Some(label) = text.strip_prefix("title ") {
@@ -176,6 +203,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             return Err(err);
         }
     }
+    if let Some(open) = note_block {
+        return Err(open.unclosed());
+    }
     if body.is_some() {
         return Err(body_origin
             .expect("body has source")
@@ -189,6 +219,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             nodes,
             relations,
             direction: direction.unwrap_or_default(),
+            notes,
         }),
     })
 }

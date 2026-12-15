@@ -1,11 +1,13 @@
 //! Flat state-machine semantics: simple states, initial/final pseudostates and transitions.
-use crate::{DiagnosticContext, SourceSpan};
+use crate::{DiagnosticContext, GraphNote, SourceSpan};
 #[derive(Debug)]
 pub struct StateDiagram {
     pub nodes: Vec<StateNode>,
     pub transitions: Vec<StateTransition>,
     /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
     pub direction: crate::GraphDirection,
+    /// Notes on named nodes in source order; empty when the block has none.
+    pub notes: Vec<GraphNote>,
 }
 #[derive(Debug)]
 pub struct StateNode {

@@ -1,11 +1,12 @@
 //! Flat use-case diagrams: actors, use cases and plain links.
 use super::{
     blocks::{Block, SourceLine},
+    graph_notes::{self, OpenNote, Started},
     presentation::decode,
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, UseCaseDiagram, UseCaseLink,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphNote, UseCaseDiagram, UseCaseLink,
     UseCaseLinkKind as Link, UseCaseNode, UseCaseNodeKind as Kind,
 };
 use std::collections::BTreeMap;
@@ -59,6 +60,9 @@ struct Builder {
     keys: BTreeMap<String, (usize, bool)>,
     links: Vec<PendingLink>,
     budget: ModelBudget,
+    notes: Vec<GraphNote>,
+    /// Block note whose literal body continues until `end note`.
+    note: Option<OpenNote>,
 }
 impl Builder {
     fn node(
@@ -168,6 +172,27 @@ impl Builder {
         line: &SourceLine,
         title: &mut Option<String>,
     ) -> Result<(), Diagnostic> {
+        if let Some(open) = self.note.as_mut() {
+            if text == "end note" {
+                let done = self.note.take().expect("open note").finish()?;
+                self.notes.push(done);
+            } else {
+                open.push(text);
+            }
+            return Ok(());
+        }
+        if let Some(started) = graph_notes::start(
+            text,
+            line,
+            |key| self.keys.get(key).map(|(id, _)| *id),
+            &mut self.budget,
+        )? {
+            match started {
+                Started::Inline(note) => self.notes.push(note),
+                Started::Block(open) => self.note = Some(open),
+            }
+            return Ok(());
+        }
         if let Some(label) = text.strip_prefix("title ") {
             if title.is_some() {
                 return Err(syntax_error("duplicate title"));
@@ -259,6 +284,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         keys: BTreeMap::new(),
         links: Vec::new(),
         budget: ModelBudget::new(remaining),
+        notes: Vec::new(),
+        note: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -295,6 +322,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             context: link.line.context,
         });
     }
+    if let Some(open) = build.note {
+        return Err(open.unclosed());
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -303,6 +333,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             nodes: build.nodes,
             links,
             direction: direction.unwrap_or_default(),
+            notes: build.notes,
         }),
     })
 }
@@ -358,6 +389,7 @@ mod tests {
             nodes: vec![node(Kind::Actor)],
             links: vec![link(0, 3, Link::Directed)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         let err = validate(&bad_index).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -366,6 +398,7 @@ mod tests {
             nodes: vec![node(Kind::Actor), node(Kind::UseCase)],
             links: vec![link(0, 1, Link::Generalization)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         assert_eq!(validate(&mixed).unwrap_err().code, DiagnosticCode::Syntax);
     }

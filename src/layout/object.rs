@@ -1,4 +1,5 @@
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_notes;
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::{Diagnostic, Limits, ObjectDiagram, ObjectLinkKind as Kind, Scene, TextMeasurer};
@@ -70,20 +71,16 @@ pub(crate) fn layout(
             to_label_size: size(l.to_cardinality.as_deref())?,
         });
     }
+    let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];
+    graph_notes::extend(&o.notes, &mut sizes, &mut policies, &mut specs, m)?;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry = layout_geometry_directed(
-        &sizes,
-        &specs,
-        &vec![AttachmentPolicy::Spread; sizes.len()],
-        o.direction,
-        pt(35.0, y),
-        limits,
-    )?;
+    let geometry =
+        layout_geometry_directed(&sizes, &specs, &policies, o.direction, pt(35.0, y), limits)?;
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (l, route) in o.links.iter().zip(&geometry.edges) {
         let points = &route.points;
@@ -156,5 +153,12 @@ pub(crate) fn layout(
             scene.line(vec![pt(divider, top), pt(divider, y)], false)?;
         }
     }
+    graph_notes::draw(
+        &mut scene,
+        m,
+        &o.notes,
+        &geometry.nodes[o.nodes.len()..],
+        &geometry.edges[o.links.len()..],
+    )?;
     Ok(scene)
 }

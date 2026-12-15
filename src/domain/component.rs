@@ -1,11 +1,13 @@
 //! Flat component semantics: named components and their links.
-use crate::{DiagnosticContext, SourceSpan};
+use crate::{DiagnosticContext, GraphNote, SourceSpan};
 #[derive(Debug)]
 pub struct ComponentDiagram {
     pub nodes: Vec<ComponentNode>,
     pub links: Vec<ComponentLink>,
     /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
     pub direction: crate::GraphDirection,
+    /// Notes on named nodes in source order; empty when the block has none.
+    pub notes: Vec<GraphNote>,
 }
 #[derive(Debug)]
 pub struct ComponentNode {

@@ -124,6 +124,8 @@ pub struct ClassDiagram {
     pub relations: Vec<ClassRelation>,
     /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
     pub direction: GraphDirection,
+    /// Notes on named nodes in source order; empty when the block has none.
+    pub notes: Vec<GraphNote>,
 }
 #[derive(Debug)]
 pub struct ClassNode {
@@ -279,4 +281,25 @@ pub struct ActivityEdge {
     pub to: usize,
     pub label: String,
     pub back_edge: bool,
+}
+
+/// Side of a graph-family node that a note is attached to. Placement is a gap row, so the side
+/// only chooses which end of the dashed connector ranks first. Added with graph notes; exhaustive
+/// matches need an arm per variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphNoteSide {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+/// Note attached to a named node of the class, object, state, component or use-case family.
+/// `target` indexes the family's node list; the text is literal and never evaluated.
+#[derive(Debug)]
+pub struct GraphNote {
+    pub target: usize,
+    pub side: GraphNoteSide,
+    pub text: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
 }

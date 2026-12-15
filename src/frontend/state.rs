@@ -1,11 +1,12 @@
 //! Flat state diagrams: simple states, descriptions, `[*]` pseudostates and transitions.
 use super::{
     blocks::{Block, SourceLine},
+    graph_notes::{self, OpenNote, Started},
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, StateDescription, StateDiagram,
-    StateNode, StateNodeKind, StateTransition,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphNote, StateDescription,
+    StateDiagram, StateNode, StateNodeKind, StateTransition,
 };
 use std::collections::BTreeMap;
 const ARROWS: [&str; 2] = ["-->", "->"];
@@ -37,6 +38,9 @@ struct Builder {
     initial: Option<usize>,
     terminal: Option<usize>,
     budget: ModelBudget,
+    notes: Vec<GraphNote>,
+    /// Block note whose literal body continues until `end note`.
+    note: Option<OpenNote>,
 }
 impl Builder {
     fn insert(
@@ -204,6 +208,27 @@ impl Builder {
         line: &SourceLine,
         title: &mut Option<String>,
     ) -> Result<(), Diagnostic> {
+        if let Some(open) = self.note.as_mut() {
+            if text == "end note" {
+                let done = self.note.take().expect("open note").finish()?;
+                self.notes.push(done);
+            } else {
+                open.push(text);
+            }
+            return Ok(());
+        }
+        if let Some(started) = graph_notes::start(
+            text,
+            line,
+            |alias| self.aliases.get(alias).map(|(id, _)| *id),
+            &mut self.budget,
+        )? {
+            match started {
+                Started::Inline(note) => self.notes.push(note),
+                Started::Block(open) => self.note = Some(open),
+            }
+            return Ok(());
+        }
         if let Some(label) = text.strip_prefix("title ") {
             if title.is_some() {
                 return Err(Diagnostic::new(DiagnosticCode::Syntax, "duplicate title"));
@@ -272,6 +297,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         initial: None,
         terminal: None,
         budget: ModelBudget::new(remaining),
+        notes: Vec::new(),
+        note: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -285,6 +312,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             .statement(line.text.trim(), line, &mut title)
             .map_err(|e| line.error(e.code, e.message))?;
     }
+    if let Some(open) = build.note {
+        return Err(open.unclosed());
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -293,6 +323,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             nodes: build.nodes,
             transitions: build.transitions,
             direction: direction.unwrap_or_default(),
+            notes: build.notes,
         }),
     })
 }
@@ -391,6 +422,7 @@ mod tests {
             nodes: vec![simple()],
             transitions: vec![transition(0, 0), transition(0, 7)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -399,6 +431,7 @@ mod tests {
             nodes: vec![simple(), node(StateNodeKind::Final)],
             transitions: vec![transition(1, 0)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         assert_eq!(
             validate(&reversed).unwrap_err().code,
@@ -408,12 +441,14 @@ mod tests {
             nodes: vec![node(StateNodeKind::Initial), node(StateNodeKind::Initial)],
             transitions: Vec::new(),
             direction: Default::default(),
+            notes: Vec::new(),
         };
         assert!(validate(&doubled).is_err());
         let direct = StateDiagram {
             nodes: vec![node(StateNodeKind::Initial), node(StateNodeKind::Final)],
             transitions: vec![transition(0, 1)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         assert_eq!(
             validate(&direct).unwrap_err().code,

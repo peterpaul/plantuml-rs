@@ -184,7 +184,6 @@ fn excluded_and_malformed_object_syntax_is_diagnosed() {
         "object A\nunion U",
         "object A\ndiamond D",
         "object A\npackage P {",
-        "object A\nnote left of A : x",
         "object A #red",
         "object A <<x>> <<y>>",
         "object A\nobject B\nA -> B",
@@ -460,4 +459,40 @@ fn left_to_right_targets_have_larger_x() {
     assert_eq!(nodes.len(), 3);
     assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
     assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}
+
+#[test]
+fn note_targets_declared_node() {
+    let p = parse("object A\nobject B\nA --> B\nnote right of B : hi\nnote left of A\nline one\nobject X\nend note")
+        .unwrap();
+    let Diagram::Object(o) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(o.notes.len(), 2);
+    assert_eq!(o.notes[0].target, 1);
+    assert_eq!(o.notes[0].side, GraphNoteSide::Right);
+    assert_eq!(o.notes[0].text, "hi");
+    assert_eq!(o.notes[1].target, 0);
+    assert_eq!(o.notes[1].text, "line one\nobject X");
+}
+
+#[test]
+fn note_on_unknown_alias_is_unknown_identifier() {
+    let err = parse("object A\nnote left of Missing : x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+}
+
+#[test]
+fn note_box_clear_of_all_nodes_and_routes() {
+    for dir in ["", "left to right direction\n"] {
+        for side in ["left", "right", "top", "bottom"] {
+            let p = parse(&format!(
+                "{dir}object A\nobject B\nobject C\nA --> B\nB --> C\nnote {side} of B : a note on B"
+            ))
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap();
+            common::assert_note_boxes_clear(&p.scenes()[0]);
+        }
+    }
 }

@@ -43,7 +43,7 @@ Declarations are exactly `state Id` or `state "Display name" as Id`; reversed (`
 
 Pseudostate stereotypes are exactly `choice`, `fork`, `join` and `end`; the declaration takes an identifier alias only, an implicit state referenced earlier is converted in place, and a pseudostate takes no description or second declaration. Transitions attach to a choice diamond on its outline, not at the bounding box corner. Fork and join degrees are not validated: any number of incoming and outgoing transitions is accepted, and the bar is drawn as is. `end` is a state, not a second `[*]` final, so it does not count toward the one-final limit; it has no outgoing transitions.
 
-Composite braces, regions, history `[H]`/`[H*]`, the `entry`, `exit`, `sdlreceive`, `sdlsend` and `history` stereotypes, colors, notes, other arrow forms and `[*] --> [*]` return `UnsupportedFeature`. Validation rejects out-of-range indexes, transitions into an initial or out of a final or end node, and duplicate pseudostates.
+Composite braces, regions, history `[H]`/`[H*]`, the `entry`, `exit`, `sdlreceive`, `sdlsend` and `history` stereotypes, colors, floating notes, other arrow forms and `[*] --> [*]` return `UnsupportedFeature`. Notes on named states are described in the graph notes section below. Validation rejects out-of-range indexes, transitions into an initial or out of a final or end node, and duplicate pseudostates.
 
 States draw as rounded rectangles, with a separator only when descriptions exist. The initial node is a filled circle; the final node is an outer ring with a filled center. Element budget: nodes + description lines + transitions, charged before each insertion.
 
@@ -62,9 +62,13 @@ States draw as rounded rectangles, with a separator only when descriptions exist
 
 Links take an optional `: label`. Endpoints are bare keys or bracket expressions. Bracket endpoints create implicit components; bare unknown keys are `UnknownIdentifier`. Keys may be declared after the links that use them. One explicit declaration may upgrade an implicit bracket component; a bare bracket declaration counts as explicit. Reversed arrows are normalized so the arrowhead is at `to`. Quote and bracket scopes are tokenized: arrows and colons inside them stay text. Bracket names decode `\n` once while parsing; quoted names use string escapes. Empty, unterminated or nested bracket names are diagnosed.
 
-Declarations without brackets are exactly `component Id` or `component "Name" as Id`; other alias forms are `UnsupportedFeature`. A bracket label may end with an escaped backslash (`[A\\]`) but not an escaped bracket. Compact `--o`/`..o` is an upstream decoration and is `UnsupportedFeature`, not a link to an `o...` component. Interfaces, lollipops, ports, packages, nodes, nesting, stereotypes, colors, notes, `->` and direction arrows return `UnsupportedFeature`. Components draw as rectangles with the standard component symbol in a reserved header corner. Element budget: nodes + links.
+Declarations without brackets are exactly `component Id` or `component "Name" as Id`; other alias forms are `UnsupportedFeature`. A bracket label may end with an escaped backslash (`[A\\]`) but not an escaped bracket. Compact `--o`/`..o` is an upstream decoration and is `UnsupportedFeature`, not a link to an `o...` component. Interfaces, lollipops, ports, packages, nodes, nesting, stereotypes, colors, floating or link notes, `->` and direction arrows return `UnsupportedFeature`. Notes on named components are described in the graph notes section below. Components draw as rectangles with the standard component symbol in a reserved header corner. Element budget: nodes + links.
 
 [Source](../examples/diagrams/components.puml) · [SVG](../examples/diagrams/components.svg) · [Class routing source](../examples/diagrams/class-routing.puml) · [SVG](../examples/diagrams/class-routing.svg)
+
+## Graph notes
+
+`note left|right|top|bottom of Id : text` and the block form closed by `end note` attach to a node declared earlier in the block. An unknown target is `UnknownIdentifier`. Note bodies are literal and are not scanned for family markers. Each note is an extra measured node in the shared geometry with a dashed connector to its target (decision D8). Top and left notes rank before their target and bottom and right notes rank after it, so a note sits in a gap row next to the target, and the shared geometry keeps it clear of nodes and routes. One model unit is charged per note. The side is not a same-row constraint; PlantUML's exact note placement is not reproduced.
 
 ## Family selection
 
@@ -135,8 +139,8 @@ Medians shown; p95 and all samples are in the raw files. Outputs of both engines
 
 ## Remaining gaps
 
-- States: hierarchy, regions, history, choice/fork/join/entry/exit, notes, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.
-- Components: interfaces, ports, packages and other containers, deployment shapes, stereotypes, notes, `->` and direction hints, C4/macros.
+- States: hierarchy, regions, history, choice/fork/join/entry/exit, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.
+- Components: interfaces, ports, packages and other containers, deployment shapes, stereotypes, `->` and direction hints, C4/macros.
 - Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length optimization. Rank direction supports `left to right direction` and `top to bottom direction` only. Routes can cross labels, and dense endpoint labels stack into tall gap margins.
 - Text: plain labels only; Java interprets some markup (for example quotes in link labels).
 - All other gaps in [compatibility](compatibility.md) remain.

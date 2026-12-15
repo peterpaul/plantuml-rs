@@ -1,11 +1,13 @@
 //! Flat use-case semantics: actors, use cases and their links.
-use crate::{DiagnosticContext, SourceSpan};
+use crate::{DiagnosticContext, GraphNote, SourceSpan};
 #[derive(Debug)]
 pub struct UseCaseDiagram {
     pub nodes: Vec<UseCaseNode>,
     pub links: Vec<UseCaseLink>,
     /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
     pub direction: crate::GraphDirection,
+    /// Notes on named nodes in source order; empty when the block has none.
+    pub notes: Vec<GraphNote>,
 }
 #[derive(Debug)]
 pub struct UseCaseNode {

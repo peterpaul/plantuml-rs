@@ -1,4 +1,5 @@
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
@@ -89,20 +90,16 @@ pub(crate) fn layout(
             to_label_size: None,
         });
     }
+    let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];
+    graph_notes::extend(&s.notes, &mut sizes, &mut policies, &mut specs, m)?;
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let mut geometry = layout_geometry_directed(
-        &sizes,
-        &specs,
-        &vec![AttachmentPolicy::Spread; sizes.len()],
-        s.direction,
-        pt(35.0, y),
-        limits,
-    )?;
+    let mut geometry =
+        layout_geometry_directed(&sizes, &specs, &policies, s.direction, pt(35.0, y), limits)?;
     let boxes = geometry.nodes.clone();
     for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
         let last = route.points.len() - 1;
@@ -187,5 +184,12 @@ pub(crate) fn layout(
             }
         }
     }
+    graph_notes::draw(
+        &mut scene,
+        m,
+        &s.notes,
+        &geometry.nodes[s.nodes.len()..],
+        &geometry.edges[s.transitions.len()..],
+    )?;
     Ok(scene)
 }

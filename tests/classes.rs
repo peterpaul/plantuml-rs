@@ -863,3 +863,40 @@ fn left_to_right_targets_have_larger_x() {
     assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
     assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
 }
+
+#[test]
+fn note_targets_declared_node() {
+    let p = parse("class A\nclass B\nA --> B\nnote right of B : hi\nnote left of A\nline one\nclass X\nend note")
+        .unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.notes.len(), 2);
+    assert_eq!(c.notes[0].target, 1);
+    assert_eq!(c.notes[0].side, GraphNoteSide::Right);
+    assert_eq!(c.notes[0].text, "hi");
+    assert_eq!(c.notes[1].target, 0);
+    assert_eq!(c.notes[1].side, GraphNoteSide::Left);
+    assert_eq!(c.notes[1].text, "line one\nclass X");
+}
+
+#[test]
+fn note_on_unknown_alias_is_unknown_identifier() {
+    let err = parse("class A\nnote left of Missing : x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+}
+
+#[test]
+fn note_box_clear_of_all_nodes_and_routes() {
+    for dir in ["", "left to right direction\n"] {
+        for side in ["left", "right", "top", "bottom"] {
+            let p = parse(&format!(
+                "{dir}class A\nclass B\nclass C\nA --> B\nB --> C\nnote {side} of B : a note on B"
+            ))
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap();
+            common::assert_note_boxes_clear(&p.scenes()[0]);
+        }
+    }
+}

@@ -1,11 +1,12 @@
 //! Object diagrams: declared objects, literal field lines and structural links.
 use super::{
     blocks::{Block, SourceLine},
+    graph_notes::{self, OpenNote, Started},
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, MapEntry, ObjectDiagram, ObjectField,
-    ObjectLink, ObjectLinkKind as Kind, ObjectNode, ObjectNodeKind,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphNote, MapEntry, ObjectDiagram,
+    ObjectField, ObjectLink, ObjectLinkKind as Kind, ObjectNode, ObjectNodeKind,
 };
 use std::collections::BTreeMap;
 const ARROWS: [&str; 10] = [
@@ -70,6 +71,9 @@ struct Builder {
     budget: ModelBudget,
     /// Object receiving body lines, with the line that opened the body.
     body: Option<(usize, SourceLine)>,
+    notes: Vec<GraphNote>,
+    /// Block note whose literal body continues until `end note`.
+    note: Option<OpenNote>,
 }
 impl Builder {
     fn declare(
@@ -162,6 +166,15 @@ impl Builder {
         title: &mut Option<String>,
     ) -> Result<(), Diagnostic> {
         let text = raw.trim();
+        if let Some(open) = self.note.as_mut() {
+            if text == "end note" {
+                let done = self.note.take().expect("open note").finish()?;
+                self.notes.push(done);
+            } else {
+                open.push(text);
+            }
+            return Ok(());
+        }
         if let Some((id, _)) = self.body.clone() {
             if text == "}" {
                 self.body = None;
@@ -177,6 +190,18 @@ impl Builder {
                     },
                     line.clone(),
                 ));
+            }
+            return Ok(());
+        }
+        if let Some(started) = graph_notes::start(
+            text,
+            line,
+            |alias| self.aliases.get(alias).copied(),
+            &mut self.budget,
+        )? {
+            match started {
+                Started::Inline(note) => self.notes.push(note),
+                Started::Block(open) => self.note = Some(open),
             }
             return Ok(());
         }
@@ -263,6 +288,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         pending: Vec::new(),
         budget: ModelBudget::new(remaining),
         body: None,
+        notes: Vec::new(),
+        note: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -280,6 +307,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     }
     if let Some((_, origin)) = build.body {
         return Err(origin.error(DiagnosticCode::Syntax, "unclosed object body"));
+    }
+    if let Some(open) = build.note {
+        return Err(open.unclosed());
     }
     // Fields and links may precede the declarations they reference.
     let mut links = Vec::new();
@@ -336,6 +366,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             nodes: build.nodes,
             links,
             direction: direction.unwrap_or_default(),
+            notes: build.notes,
         }),
     })
 }
@@ -387,6 +418,7 @@ mod tests {
             nodes: vec![node],
             links: vec![link(0, 0), link(0, 4)],
             direction: Default::default(),
+            notes: Vec::new(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);

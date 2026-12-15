@@ -44,7 +44,9 @@ impl LiteralScope {
         }
         if (text.starts_with("note over ")
             || text.starts_with("note left of ")
-            || text.starts_with("note right of "))
+            || text.starts_with("note right of ")
+            || text.starts_with("note top of ")
+            || text.starts_with("note bottom of "))
             && super::syntax::split_label(text).1.is_empty()
             && super::syntax::split_label(text).0.len() == text.len()
         {

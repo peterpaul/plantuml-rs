@@ -172,3 +172,49 @@ pub fn arrow_tips(scene: &Scene) -> Vec<Point> {
         })
         .collect()
 }
+
+/// Asserts every note box (role `note`) is clear of every other box and of every solid route,
+/// and that a dashed connector meets it. Returns the note boxes.
+pub fn assert_note_boxes_clear(scene: &Scene) -> Vec<Bounds> {
+    let notes = rects_with_role(scene, &["note"]);
+    assert!(!notes.is_empty(), "missing note box");
+    let mut nodes: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } | Primitive::RoundedRect { bounds, role, .. }
+                if role != "note" =>
+            {
+                Some(*bounds)
+            }
+            Primitive::Ellipse { bounds, .. } => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    nodes.retain(|b| !notes.contains(b));
+    let connectors = polylines_with(scene, true);
+    let solid = polylines_with(scene, false);
+    for note in &notes {
+        for n in &nodes {
+            assert!(
+                rect_gap_at_least(note, n, 1.0),
+                "note overlaps node: {note:?} {n:?}"
+            );
+        }
+        for route in &solid {
+            for w in route.windows(2) {
+                assert!(
+                    !segment_hits(note, w[0], w[1], 0.0),
+                    "route crosses note {note:?}"
+                );
+            }
+        }
+        assert!(
+            connectors
+                .iter()
+                .any(|c| c.iter().any(|p| on_boundary(note, *p))),
+            "no dashed connector meets note {note:?}"
+        );
+    }
+    notes
+}
