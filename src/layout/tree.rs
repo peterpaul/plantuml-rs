@@ -1,6 +1,6 @@
 use super::text;
 use crate::domain::scene::pt;
-use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer, TreeSide};
+use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer, TreeNodeStyle, TreeSide};
 pub(crate) fn layout(
     tree: &MindMap,
     title: Option<&str>,
@@ -106,7 +106,11 @@ pub(crate) fn layout(
         }
     }
     for (i, node) in tree.nodes.iter().enumerate() {
-        scene.node(boxes[i], "mindmap")?;
+        match &node.style {
+            TreeNodeStyle::Boxed => scene.node(boxes[i], "mindmap")?,
+            TreeNodeStyle::Filled(fill) => scene.rect(boxes[i], fill, "mindmap")?,
+            TreeNodeStyle::Unboxed => {}
+        }
         text::draw(
             &mut scene,
             m,

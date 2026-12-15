@@ -175,11 +175,24 @@ pub enum TreeSide {
     Left,
 }
 
+/// Visual style of a mind-map node.
+///
+/// `Boxed` is the default rectangle. `Unboxed` (`_` marker) draws text without a
+/// rectangle. `Filled` (`[#color]`) replaces the family fill with a validated color.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TreeNodeStyle {
+    Boxed,
+    Unboxed,
+    Filled(String),
+}
+
 #[derive(Debug)]
 pub struct TreeNode {
     pub label: String,
     pub parent: Option<usize>,
     pub side: TreeSide,
+    /// Node style; `TreeNodeStyle::Boxed` for every node without `_` or `[#color]`.
+    pub style: TreeNodeStyle,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

@@ -1,5 +1,9 @@
 use super::{blocks::Block, syntax::ModelBudget};
-use crate::{CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, MindMap, TreeNode, TreeSide};
+use crate::domain::presentation::valid_color;
+use crate::{
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, MindMap, TreeNode, TreeNodeStyle,
+    TreeSide,
+};
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     let mut nodes: Vec<TreeNode> = Vec::new();
     let mut ancestors: Vec<usize> = Vec::new();
@@ -46,12 +50,10 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 "mind-map node needs a nonempty label after its markers",
             ));
         }
-        if label.starts_with(['[', '_']) {
-            return Err(line.error(
-                DiagnosticCode::UnsupportedFeature,
-                "styled/unboxed mind-map nodes are not implemented",
-            ));
-        }
+        let (label, style) = match node_style(label) {
+            Ok(parsed) => parsed,
+            Err((code, message)) => return Err(line.error(code, message)),
+        };
         if (nodes.is_empty() && depth != 1)
             || (!nodes.is_empty() && depth == 1)
             || depth > ancestors.len() + 1
@@ -100,6 +102,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             label: label.into(),
             parent,
             side,
+            style,
             span: line.span,
             context: line.context,
         });
@@ -126,4 +129,59 @@ pub(crate) fn validate(tree: &MindMap) -> Result<(), Diagnostic> {
         }
     }
     Ok(())
+}
+
+/// Splits the `_` (unboxed) and `[#color]` (filled) prefixes from a node label.
+///
+/// `_` must be followed by whitespace or `[` to be a marker; otherwise the text stays literal.
+/// A `[` prefix holds one color (validated with the presentation color grammar) and closes
+/// with `]`; other style keys are unsupported.
+fn node_style(label: &str) -> Result<(&str, TreeNodeStyle), (DiagnosticCode, &'static str)> {
+    let (unboxed, rest) = match label.strip_prefix('_') {
+        Some(after) if after.is_empty() || after.starts_with(['[', ' ', '\t']) => {
+            (true, after.trim_start())
+        }
+        _ => (false, label),
+    };
+    let (fill, text) = if let Some(inner) = rest.strip_prefix('[') {
+        let end = inner.find(']').ok_or((
+            DiagnosticCode::Syntax,
+            "mind-map node color needs a closing ]",
+        ))?;
+        let spec = &inner[..end];
+        if spec.contains(',') {
+            return Err((
+                DiagnosticCode::UnsupportedFeature,
+                "mind-map node style keys other than a color are not implemented",
+            ));
+        }
+        let color = spec.trim();
+        if !valid_color(color) {
+            return Err((
+                DiagnosticCode::Syntax,
+                "unsupported color in mind-map node fill; use #RGB, #RRGGBB or a supported basic name",
+            ));
+        }
+        (Some(color), inner[end + 1..].trim_start())
+    } else {
+        (None, rest)
+    };
+    if unboxed && fill.is_some() {
+        return Err((
+            DiagnosticCode::Syntax,
+            "mind-map node cannot be both unboxed and filled",
+        ));
+    }
+    if text.is_empty() {
+        return Err((
+            DiagnosticCode::Syntax,
+            "mind-map node needs a nonempty label after its style",
+        ));
+    }
+    let style = match (unboxed, fill) {
+        (true, _) => TreeNodeStyle::Unboxed,
+        (false, Some(color)) => TreeNodeStyle::Filled(color.into()),
+        (false, None) => TreeNodeStyle::Boxed,
+    };
+    Ok((text, style))
 }

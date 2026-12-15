@@ -131,6 +131,7 @@ fn mindmap_of(source: &str) -> Result<MindMap, Diagnostic> {
                 label: n.label.clone(),
                 parent: n.parent,
                 side: n.side,
+                style: n.style.clone(),
                 span: n.span.clone(),
                 context: n.context.clone(),
             })
@@ -269,5 +270,62 @@ fn mixed_or_misplaced_side_markers_are_syntax() {
     ] {
         let err = parse(&format!("@startmindmap\n{text}\n@endmindmap")).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::Syntax, "{text}");
+    }
+}
+
+#[test]
+fn unboxed_node_emits_no_rectangle() {
+    let source = "@startmindmap\n* Root\n** _ Bare\n** Boxed\n@endmindmap";
+    let tree = mindmap_of(source).unwrap();
+    assert_eq!(tree.nodes[1].style, TreeNodeStyle::Unboxed);
+    assert_eq!(tree.nodes[2].style, TreeNodeStyle::Boxed);
+    let p = parse(source).unwrap().layout(&BundledFont).unwrap();
+    let scene = &p.scenes()[0];
+    let rects: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "mindmap" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rects.len(), 2, "only Root and Boxed have rectangles");
+    let bare_text = scene
+        .primitives()
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Text { position, text, .. } if text == "Bare" => Some(*position),
+            _ => None,
+        })
+        .expect("unboxed label is drawn");
+    let root = rects[0];
+    assert!(bare_text.x >= root.x + root.width, "Bare is right of Root");
+}
+
+#[test]
+fn fill_color_is_validated() {
+    let err = mindmap_of("@startmindmap\n* Root\n** [#zzz] Bad\n@endmindmap").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+    assert!(err.message.contains("unsupported color"), "{}", err.message);
+
+    let tree = mindmap_of("@startmindmap\n* Root\n** [#ff0000] Red\n@endmindmap").unwrap();
+    assert_eq!(tree.nodes[1].style, TreeNodeStyle::Filled("#ff0000".into()));
+    assert_eq!(tree.nodes[1].label, "Red");
+    let p = parse("@startmindmap\n* Root\n** [#ff0000] Red\n@endmindmap")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let filled = p.scenes()[0].primitives().iter().any(|p| {
+        matches!(p, Primitive::Rect { fill, role, .. } if role == "mindmap" && fill == "#ff0000")
+    });
+    assert!(filled, "filled node uses its own fill color");
+}
+
+#[test]
+fn unboxed_and_filled_is_syntax() {
+    for label in ["_[#red] Both", "_ [#red] Both", "[#red] _ Both"] {
+        let err =
+            mindmap_of(&format!("@startmindmap\n* Root\n** {label}\n@endmindmap")).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::Syntax, "{label}");
     }
 }
