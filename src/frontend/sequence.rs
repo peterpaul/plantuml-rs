@@ -1,13 +1,25 @@
 use super::{blocks::Block, syntax};
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, Participant, Sequence, SequenceEvent,
-    SequenceEventKind as Event,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, Participant, ParticipantKind, Sequence,
+    SequenceEvent, SequenceEventKind as Event,
 };
 use std::collections::BTreeMap;
 
 /// Message arrows, longest first so that `-->>` and `->>` win over `-->` and `->`.
 /// `->>`/`-->>` take the standard arrowhead (same semantics as `->`/`-->`; see compatibility).
 const ARROWS: &[&str] = &["-->>", "-->", "<--", "->>", "->", "<-"];
+
+/// Participant declaration keywords and the glyph each one draws.
+const PARTICIPANT_KEYWORDS: &[(&str, ParticipantKind)] = &[
+    ("participant ", ParticipantKind::Plain),
+    ("actor ", ParticipantKind::Actor),
+    ("database ", ParticipantKind::Database),
+    ("entity ", ParticipantKind::Entity),
+    ("control ", ParticipantKind::Control),
+    ("boundary ", ParticipantKind::Boundary),
+    ("queue ", ParticipantKind::Queue),
+    ("collections ", ParticipantKind::Collections),
+];
 
 /// Keywords that open an interaction fragment with a label (`opt <label>`).
 const FRAGMENTS: &[&str] = &["alt", "opt", "loop", "break", "critical", "par", "group"];
@@ -117,6 +129,7 @@ fn ensure_participant(
         alias: name.clone(),
         label: name.clone(),
         actor: false,
+        kind: ParticipantKind::Plain,
     });
     Ok(id)
 }
@@ -187,7 +200,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 title = Some(label.to_owned());
                 return Ok(());
             }
-            for (prefix, actor) in [("participant ", false), ("actor ", true)] {
+            for (prefix, kind) in PARTICIPANT_KEYWORDS {
                 if let Some(rest) = text.strip_prefix(prefix) {
                     let (alias, label) = syntax::declaration(rest)?;
                     if aliases.contains_key(&alias) {
@@ -202,7 +215,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     participants.push(Participant {
                         alias,
                         label,
-                        actor,
+                        actor: *kind == ParticipantKind::Actor,
+                        kind: *kind,
                     });
                     return Ok(());
                 }

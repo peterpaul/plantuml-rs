@@ -1,9 +1,100 @@
 use super::{arrow, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Primitive, Scene, Sequence, SequenceEventKind as Event,
-    TextMeasurer,
+    Bounds, Diagnostic, Limits, ParticipantKind, Primitive, Scene, Sequence,
+    SequenceEventKind as Event, TextMeasurer,
 };
+
+/// Header space reserved left of the label for a glyph (14 px glyph at 8 px from the left edge).
+const GLYPH_INSET: f64 = 20.0;
+
+/// Header glyph for a non-plain participant kind, drawn inside a 14 by 14 square at `(x, y)`.
+/// Only existing primitives are used: ellipses and polylines.
+fn draw_glyph(
+    scene: &mut Scene,
+    background: &str,
+    kind: ParticipantKind,
+    x: f64,
+    y: f64,
+) -> Result<(), Diagnostic> {
+    let ellipse = |scene: &mut Scene, bounds: Bounds| {
+        scene.push(Primitive::Ellipse {
+            bounds,
+            fill: background.to_owned(),
+        })
+    };
+    let bounds = |bx: f64, by: f64, width: f64, height: f64| Bounds {
+        x: bx,
+        y: by,
+        width,
+        height,
+    };
+    match kind {
+        // Plain and actor headers have their own drawing paths.
+        ParticipantKind::Plain | ParticipantKind::Actor => Ok(()),
+        ParticipantKind::Database => {
+            scene.line(vec![pt(x, y + 2.0), pt(x, y + 12.0)], false)?;
+            scene.line(vec![pt(x + 14.0, y + 2.0), pt(x + 14.0, y + 12.0)], false)?;
+            ellipse(scene, bounds(x, y, 14.0, 4.0))?;
+            ellipse(scene, bounds(x, y + 10.0, 14.0, 4.0))
+        }
+        ParticipantKind::Entity => {
+            ellipse(scene, bounds(x, y, 14.0, 14.0))?;
+            scene.line(vec![pt(x, y + 11.0), pt(x + 14.0, y + 11.0)], false)
+        }
+        ParticipantKind::Control => {
+            ellipse(scene, bounds(x, y, 14.0, 14.0))?;
+            scene.line(
+                vec![
+                    pt(x + 4.0, y + 3.0),
+                    pt(x + 10.0, y + 7.0),
+                    pt(x + 4.0, y + 11.0),
+                ],
+                false,
+            )
+        }
+        ParticipantKind::Boundary => {
+            scene.line(vec![pt(x, y + 1.0), pt(x, y + 13.0)], false)?;
+            scene.line(vec![pt(x, y + 7.0), pt(x + 4.0, y + 7.0)], false)?;
+            ellipse(scene, bounds(x + 4.0, y, 10.0, 14.0))
+        }
+        ParticipantKind::Queue => {
+            scene.line(
+                vec![
+                    pt(x, y + 2.0),
+                    pt(x + 14.0, y + 2.0),
+                    pt(x + 14.0, y + 12.0),
+                    pt(x, y + 12.0),
+                    pt(x, y + 2.0),
+                ],
+                false,
+            )?;
+            scene.line(vec![pt(x, y + 7.0), pt(x + 14.0, y + 7.0)], false)
+        }
+        ParticipantKind::Collections => {
+            scene.line(
+                vec![
+                    pt(x + 4.0, y),
+                    pt(x + 14.0, y),
+                    pt(x + 14.0, y + 10.0),
+                    pt(x + 4.0, y + 10.0),
+                    pt(x + 4.0, y),
+                ],
+                false,
+            )?;
+            scene.line(
+                vec![
+                    pt(x, y + 4.0),
+                    pt(x + 10.0, y + 4.0),
+                    pt(x + 10.0, y + 14.0),
+                    pt(x, y + 14.0),
+                    pt(x, y + 4.0),
+                ],
+                false,
+            )
+        }
+    }
+}
 fn message_label(label: &str, number: Option<u64>) -> String {
     number.map_or_else(|| label.to_owned(), |n| format!("{n}. {label}"))
 }
@@ -18,7 +109,11 @@ pub(crate) fn layout(
     let mut heights = Vec::with_capacity(n);
     for p in &s.participants {
         let (w, h) = text::dimensions(m, &p.label)?;
-        widths.push((w + 24.0).max(70.0));
+        let inset = match p.kind {
+            ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
+            _ => GLYPH_INSET,
+        };
+        widths.push((w + 24.0 + inset).max(70.0));
         heights.push(h + if p.actor { 65.0 } else { 20.0 });
     }
     for e in &s.events {
@@ -149,7 +244,21 @@ pub(crate) fn layout(
             text::draw(&mut scene, m, &p.label, b.x + 12.0, top + 55.0)?;
         } else {
             scene.node(b, "participant")?;
-            text::draw(&mut scene, m, &p.label, b.x + 12.0, b.y + 10.0)?;
+            let inset = match p.kind {
+                ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
+                _ => GLYPH_INSET,
+            };
+            if inset > 0.0 {
+                let glyph_y = b.y + b.height / 2.0 - 7.0;
+                draw_glyph(
+                    &mut scene,
+                    &m.presentation.background_color,
+                    p.kind,
+                    b.x + 8.0,
+                    glyph_y,
+                )?;
+            }
+            text::draw(&mut scene, m, &p.label, b.x + 12.0 + inset, b.y + 10.0)?;
         }
         scene.line(vec![pt(x[i], lifeline_top), pt(x[i], bottom)], true)?;
     }

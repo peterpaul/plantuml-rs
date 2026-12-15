@@ -30,11 +30,28 @@ pub enum Diagram {
     /// include. Added before 1.0; exhaustive matches on [`Diagram`] need a new arm.
     C4(C4Diagram),
 }
+/// Sequence participant glyph. `Plain` is a box; `Actor` a stick figure; the others are boxes
+/// with a glyph inside the header. Added before 1.0; exhaustive matches on [`ParticipantKind`]
+/// need an arm per variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParticipantKind {
+    Plain,
+    Actor,
+    Database,
+    Entity,
+    Control,
+    Boundary,
+    Queue,
+    Collections,
+}
 #[derive(Debug)]
 pub struct Participant {
     pub alias: String,
     pub label: String,
+    /// Kept for compatibility; always `kind == ParticipantKind::Actor`.
     pub actor: bool,
+    /// Header glyph kind; `actor` is derived from it.
+    pub kind: ParticipantKind,
 }
 #[derive(Debug)]
 pub struct Sequence {

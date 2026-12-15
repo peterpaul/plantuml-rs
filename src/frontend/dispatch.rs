@@ -83,7 +83,18 @@ fn markers(text: &str) -> Marker {
     {
         return Marker::One(Family::Activity);
     }
-    if text.starts_with("participant ") {
+    if [
+        "participant ",
+        "database ",
+        "entity ",
+        "control ",
+        "boundary ",
+        "queue ",
+        "collections ",
+    ]
+    .iter()
+    .any(|keyword| text.starts_with(keyword))
+    {
         return Marker::One(Family::Sequence);
     }
     if text.starts_with("actor ") {

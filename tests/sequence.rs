@@ -485,3 +485,47 @@ fn unsupported_note_forms_stay_explicit() {
         assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
     }
 }
+
+#[test]
+fn database_declaration_sets_kind_and_alias() {
+    let p = parse("database \"Main DB\" as DB\nA -> DB: query").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(s.participants[0].alias, "DB");
+    assert_eq!(s.participants[0].label, "Main DB");
+    assert_eq!(s.participants[0].kind, ParticipantKind::Database);
+    assert!(!s.participants[0].actor);
+    assert_eq!(s.participants[1].kind, ParticipantKind::Plain);
+    assert_eq!(messages(s), vec![(1, 0, false, "query")]);
+}
+
+#[test]
+fn participant_kinds_keep_actor_flag_consistent() {
+    let p = parse(
+        "actor Alice\nparticipant Bob\nentity E\ncontrol C\nboundary B\nqueue Q\ncollections K\nAlice -> Bob: hi",
+    )
+    .unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let kinds: Vec<_> = s.participants.iter().map(|p| (p.kind, p.actor)).collect();
+    assert_eq!(
+        kinds,
+        vec![
+            (ParticipantKind::Actor, true),
+            (ParticipantKind::Plain, false),
+            (ParticipantKind::Entity, false),
+            (ParticipantKind::Control, false),
+            (ParticipantKind::Boundary, false),
+            (ParticipantKind::Queue, false),
+            (ParticipantKind::Collections, false),
+        ]
+    );
+}
+
+#[test]
+fn participant_order_clause_is_unsupported() {
+    let error = parse("participant X order 2\nX -> X: x").unwrap_err();
+    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+}

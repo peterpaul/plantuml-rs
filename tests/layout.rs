@@ -300,3 +300,27 @@ fn span_note_covers_both_lifelines() {
     assert!(note.x <= centers[0]);
     assert!(note.x + note.width >= centers[2]);
 }
+
+#[test]
+fn database_glyph_inside_header_box() {
+    let p = layout("database DB\nA -> DB: q").unwrap();
+    let scene = &p.scenes()[0];
+    let header = scene
+        .primitives()
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "participant" => Some(*bounds),
+            _ => None,
+        })
+        .expect("participant header");
+    let inside = scene.primitives().iter().any(|p| match p {
+        Primitive::Ellipse { bounds, .. } => {
+            bounds.x >= header.x
+                && bounds.y >= header.y
+                && bounds.x + bounds.width <= header.x + header.width
+                && bounds.y + bounds.height <= header.y + header.height
+        }
+        _ => false,
+    });
+    assert!(inside, "database glyph must sit inside its header box");
+}
