@@ -2,7 +2,7 @@
 
 An entirely native Rust PlantUML-to-SVG compiler, built for embedding and low rendering latency. The renderer uses no JVM, Graphviz process, browser, or network renderer. Optional development benchmarks can invoke the official Java implementation.
 
-**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map, activity, flat state, flat component, object and flat use-case subsets render today. Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
+**Status: an initial working milestone, not a complete PlantUML replacement.** Sequence, class/interface, mind-map, activity, flat state, flat component, object, flat use-case and C4 context/container/component subsets render today ([C4 details](docs/c4.md)). Other diagram families and much of the full language remain unimplemented. Unsupported statements return diagnostics. See [compatibility and closure analysis](docs/compatibility.md) before choosing this for existing diagrams.
 
 ## CLI
 
@@ -15,6 +15,7 @@ cargo run --release --features cli -- examples/diagrams/state.puml -o state.svg
 cargo run --release --features cli -- examples/diagrams/components.puml -o components.svg
 cargo run --release --features cli -- examples/diagrams/objects.puml -o objects.svg
 cargo run --release --features cli -- examples/diagrams/usecases.puml -o usecases.svg
+cargo run --release --features cli -- examples/diagrams/c4-container.puml -o c4-container.svg
 printf '@startuml\nAlice -> Bob: hello\n@enduml\n' | cargo run --release --features cli
 cargo run --release --features cli -- input.puml --output-dir diagrams
 cargo run --release --features cli -- input.puml --include-root ./includes --diagnostics json
