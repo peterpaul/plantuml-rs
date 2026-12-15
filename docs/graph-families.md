@@ -8,6 +8,8 @@ Implementation revision for all measurements: `22f61f5` (source). Evidence commi
 
 `src/layout/graph_core.rs` holds family-independent geometry. Inputs are measured rectangular node envelopes, directed endpoint indexes and optional measured label sizes. The core knows no class, state or component semantics. Family adapters (`layout/graph.rs`, `layout/state.rs`, `layout/component.rs`) own node sizing, glyphs, line styles, endpoint decorations and text emission. Invalid endpoint indexes return `UnknownIdentifier`; non-finite or negative sizes return `InvalidMetrics`.
 
+Rank direction: `layout_geometry_directed` lays out `LeftToRight` in the transposed space (node, label and origin coordinates swapped) and maps nodes, routes and label rectangles back, so measured text keeps its final orientation. Routes and clearances are preserved by the swap. Only the five graph families carry a direction; C4 uses the top-to-bottom path.
+
 Ranking is unchanged: the iterative strongly connected component decomposition places each component in one row, and four bounded barycenter sweeps order rows with source-order tie breaks. Cyclic groups therefore still form one wide row.
 
 Routing reserves all space before node placement:
@@ -133,9 +135,9 @@ Medians shown; p95 and all samples are in the raw files. Outputs of both engines
 
 ## Remaining gaps
 
-- States: hierarchy, regions, history, choice/fork/join/entry/exit, notes, colors, direction and dashed arrows, concurrent states.
+- States: hierarchy, regions, history, choice/fork/join/entry/exit, notes, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.
 - Components: interfaces, ports, packages and other containers, deployment shapes, stereotypes, notes, `->` and direction hints, C4/macros.
-- Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length optimization, no direction syntax. Routes can cross labels, and dense endpoint labels stack into tall gap margins.
+- Layout: cycles collapse into one row; no crossing minimization beyond four sweeps, no route-length optimization. Rank direction supports `left to right direction` and `top to bottom direction` only. Routes can cross labels, and dense endpoint labels stack into tall gap margins.
 - Text: plain labels only; Java interprets some markup (for example quotes in link labels).
 - All other gaps in [compatibility](compatibility.md) remain.
 

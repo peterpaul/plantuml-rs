@@ -4,6 +4,8 @@ use crate::{DiagnosticContext, SourceSpan};
 pub struct ObjectDiagram {
     pub nodes: Vec<ObjectNode>,
     pub links: Vec<ObjectLink>,
+    /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
+    pub direction: crate::GraphDirection,
 }
 #[derive(Debug)]
 pub struct ObjectNode {

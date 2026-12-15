@@ -108,10 +108,22 @@ pub enum SequenceEventKind {
     Else(String),
     FragmentEnd,
 }
+/// Rank direction of a graph diagram. Added before 1.0; exhaustive matches must handle every variant.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum GraphDirection {
+    /// Ranks run along y; the default.
+    #[default]
+    TopToBottom,
+    /// Ranks run along x (`left to right direction`).
+    LeftToRight,
+}
+
 #[derive(Debug)]
 pub struct ClassDiagram {
     pub nodes: Vec<ClassNode>,
     pub relations: Vec<ClassRelation>,
+    /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
+    pub direction: GraphDirection,
 }
 #[derive(Debug)]
 pub struct ClassNode {

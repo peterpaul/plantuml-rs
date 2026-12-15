@@ -393,3 +393,37 @@ fn component_stereotype_is_stored() {
     assert_eq!(c.nodes[0].label, "Web");
     assert_eq!(c.nodes[1].stereotype.as_deref(), Some("rest"));
 }
+
+#[test]
+fn direction_sets_model_field() {
+    let p = parse("left to right direction\n[A] --> [B]").unwrap();
+    assert_eq!(components(&p).direction, GraphDirection::LeftToRight);
+    let p = parse("[A] --> [B]").unwrap();
+    assert_eq!(components(&p).direction, GraphDirection::TopToBottom);
+}
+
+#[test]
+fn second_direction_statement_is_syntax() {
+    let err = parse("left to right direction\ntop to bottom direction\n[A] --> [B]").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unsupported_directions_stay_unsupported() {
+    for direction in ["right to left direction", "bottom to top direction"] {
+        let err = parse(&format!("{direction}\n[A] --> [B]")).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{direction}");
+    }
+}
+
+#[test]
+fn left_to_right_targets_have_larger_x() {
+    let p = parse("left to right direction\n[A] --> [B]\n[B] --> [C]")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let nodes = common::rects_with_role(&p.scenes()[0], &["component"]);
+    assert_eq!(nodes.len(), 3);
+    assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
+    assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}

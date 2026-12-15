@@ -4,6 +4,8 @@ use crate::{DiagnosticContext, SourceSpan};
 pub struct StateDiagram {
     pub nodes: Vec<StateNode>,
     pub transitions: Vec<StateTransition>,
+    /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
+    pub direction: crate::GraphDirection,
 }
 #[derive(Debug)]
 pub struct StateNode {

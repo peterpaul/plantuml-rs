@@ -265,7 +265,15 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         body: None,
     };
     let mut title = None;
+    let mut direction = None;
     for line in &block.lines {
+        // Body lines are literal fields or map rows, so direction applies only outside bodies.
+        if build.body.is_none()
+            && syntax::direction_statement(&mut direction, line.text.trim())
+                .map_err(|e| line.error(e.code, e.message))?
+        {
+            continue;
+        }
         build
             .statement(&line.text, line, &mut title)
             .map_err(|e| line.error(e.code, e.message))?;
@@ -327,6 +335,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::Object(ObjectDiagram {
             nodes: build.nodes,
             links,
+            direction: direction.unwrap_or_default(),
         }),
     })
 }
@@ -377,6 +386,7 @@ mod tests {
         let diagram = ObjectDiagram {
             nodes: vec![node],
             links: vec![link(0, 0), link(0, 4)],
+            direction: Default::default(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);

@@ -5,7 +5,7 @@
 use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
 use super::graph_lanes::{LaneInterval, assign_lanes};
 use crate::domain::scene::pt;
-use crate::{Bounds, Diagnostic, DiagnosticCode, Limits, Point};
+use crate::{Bounds, Diagnostic, DiagnosticCode, GraphDirection, Limits, Point};
 pub(crate) struct GraphEdgeSpec {
     pub from: usize,
     pub to: usize,
@@ -144,6 +144,7 @@ pub(crate) enum AttachmentPolicy {
     /// an inscribed ellipse.
     Cardinal,
 }
+#[cfg(test)]
 pub(crate) fn layout_geometry(
     sizes: &[(f64, f64)],
     edges: &[GraphEdgeSpec],
@@ -162,6 +163,62 @@ pub(crate) fn layout_geometry_with_attachments(
 ) -> Result<GraphGeometry, Diagnostic> {
     layout_core(sizes, edges, policies, None, origin, limits).map(|(geometry, _)| geometry)
 }
+/// Lays out in the requested rank direction. `LeftToRight` lays out in the transposed space
+/// (node, label and origin coordinates swapped) and maps nodes, routes and label rectangles
+/// back. Routes and clearances are preserved by the swap, and text keeps the orientation it
+/// was measured in because only the geometry is transposed.
+pub(crate) fn layout_geometry_directed(
+    sizes: &[(f64, f64)],
+    edges: &[GraphEdgeSpec],
+    policies: &[AttachmentPolicy],
+    direction: GraphDirection,
+    origin: Point,
+    limits: &Limits,
+) -> Result<GraphGeometry, Diagnostic> {
+    if direction == GraphDirection::TopToBottom {
+        return layout_geometry_with_attachments(sizes, edges, policies, origin, limits);
+    }
+    let swap = |(w, h): (f64, f64)| (h, w);
+    let transposed_sizes: Vec<(f64, f64)> = sizes.iter().copied().map(swap).collect();
+    let transposed_edges: Vec<GraphEdgeSpec> = edges
+        .iter()
+        .map(|e| GraphEdgeSpec {
+            from: e.from,
+            to: e.to,
+            label_size: e.label_size.map(swap),
+            from_label_size: e.from_label_size.map(swap),
+            to_label_size: e.to_label_size.map(swap),
+        })
+        .collect();
+    let flat = layout_geometry_with_attachments(
+        &transposed_sizes,
+        &transposed_edges,
+        policies,
+        pt(origin.y, origin.x),
+        limits,
+    )?;
+    let flip_point = |p: Point| pt(p.y, p.x);
+    let flip_rect = |b: Bounds| Bounds {
+        x: b.y,
+        y: b.x,
+        width: b.height,
+        height: b.width,
+    };
+    Ok(GraphGeometry {
+        nodes: flat.nodes.into_iter().map(flip_rect).collect(),
+        edges: flat
+            .edges
+            .into_iter()
+            .map(|e| EdgeGeometry {
+                points: e.points.into_iter().map(flip_point).collect(),
+                label: e.label.map(flip_rect),
+                from_label: e.from_label.map(flip_rect),
+                to_label: e.to_label.map(flip_rect),
+            })
+            .collect(),
+    })
+}
+
 /// Shared layout. Without a plan this is the flat layout; a [`GroupPlan`] reorders rows,
 /// reserves border and header space in the gaps and places nodes in group bands. Ranking,
 /// track allocation, lanes, ports and routing are the same in both cases.

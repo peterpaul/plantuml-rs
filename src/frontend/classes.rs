@@ -11,6 +11,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut declared: Vec<bool> = Vec::new();
     let mut relations = Vec::new();
     let mut title = None;
+    let mut direction = None;
     let mut body: Option<usize> = None;
     let mut body_origin = None;
     for line in block.lines {
@@ -23,6 +24,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     budget.charge()?;
                     nodes[id].members.push(text.into());
                 }
+                return Ok(());
+            }
+            if syntax::direction_statement(&mut direction, text)? {
                 return Ok(());
             }
             if let Some(label) = text.strip_prefix("title ") {
@@ -181,7 +185,11 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         presentation: crate::Presentation::default(),
         name: block.name,
         title,
-        model: Diagram::Class(ClassDiagram { nodes, relations }),
+        model: Diagram::Class(ClassDiagram {
+            nodes,
+            relations,
+            direction: direction.unwrap_or_default(),
+        }),
     })
 }
 

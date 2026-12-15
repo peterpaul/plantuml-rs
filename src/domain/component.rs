@@ -4,6 +4,8 @@ use crate::{DiagnosticContext, SourceSpan};
 pub struct ComponentDiagram {
     pub nodes: Vec<ComponentNode>,
     pub links: Vec<ComponentLink>,
+    /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
+    pub direction: crate::GraphDirection,
 }
 #[derive(Debug)]
 pub struct ComponentNode {

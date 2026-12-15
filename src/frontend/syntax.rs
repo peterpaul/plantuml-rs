@@ -324,3 +324,30 @@ impl ModelBudget {
         Ok(())
     }
 }
+/// Consumes a rank-direction statement for a graph family. Returns `Ok(false)` for any other
+/// line. `left to right direction` and `top to bottom direction` set `slot` once per block;
+/// a second direction statement is `Syntax`. The reversed directions are `UnsupportedFeature`.
+pub(crate) fn direction_statement(
+    slot: &mut Option<crate::GraphDirection>,
+    text: &str,
+) -> Result<bool, Diagnostic> {
+    let direction = match text {
+        "left to right direction" => crate::GraphDirection::LeftToRight,
+        "top to bottom direction" => crate::GraphDirection::TopToBottom,
+        "right to left direction" | "bottom to top direction" => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                format!("unsupported direction {text:?}; use left to right or top to bottom"),
+            ));
+        }
+        _ => return Ok(false),
+    };
+    if slot.is_some() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "a diagram takes at most one direction statement",
+        ));
+    }
+    *slot = Some(direction);
+    Ok(true)
+}

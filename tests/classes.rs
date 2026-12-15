@@ -817,3 +817,49 @@ fn decorated_dotted_link_is_unsupported() {
         assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
     }
 }
+
+#[test]
+fn direction_sets_model_field() {
+    let p = parse("left to right direction\nclass A\nclass B\nA --> B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.direction, GraphDirection::LeftToRight);
+    let p = parse("top to bottom direction\nclass A\nclass B\nA --> B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.direction, GraphDirection::TopToBottom);
+    let p = parse("class A\nclass B\nA --> B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.direction, GraphDirection::TopToBottom);
+}
+
+#[test]
+fn second_direction_statement_is_syntax() {
+    let err = parse("left to right direction\ntop to bottom direction\nclass A\nclass B\nA --> B")
+        .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unsupported_directions_stay_unsupported() {
+    for direction in ["right to left direction", "bottom to top direction"] {
+        let err = parse(&format!("{direction}\nclass A\nclass B\nA --> B")).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{direction}");
+    }
+}
+
+#[test]
+fn left_to_right_targets_have_larger_x() {
+    let p = parse("left to right direction\nclass A\nclass B\nclass C\nA --> B\nB --> C")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let nodes = class_rects(&p.scenes()[0]);
+    assert_eq!(nodes.len(), 3);
+    assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
+    assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}

@@ -425,3 +425,39 @@ fn map_inside_class_block_is_ambiguous() {
         assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}: {err}");
     }
 }
+
+#[test]
+fn direction_sets_model_field() {
+    let p = parse("left to right direction\nobject A\nobject B\nA --> B").unwrap();
+    assert_eq!(objects(&p).direction, GraphDirection::LeftToRight);
+    let p = parse("object A\nobject B\nA --> B").unwrap();
+    assert_eq!(objects(&p).direction, GraphDirection::TopToBottom);
+}
+
+#[test]
+fn second_direction_statement_is_syntax() {
+    let err =
+        parse("left to right direction\ntop to bottom direction\nobject A\nobject B\nA --> B")
+            .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unsupported_directions_stay_unsupported() {
+    for direction in ["right to left direction", "bottom to top direction"] {
+        let err = parse(&format!("{direction}\nobject A\nobject B\nA --> B")).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{direction}");
+    }
+}
+
+#[test]
+fn left_to_right_targets_have_larger_x() {
+    let p = parse("left to right direction\nobject A\nobject B\nobject C\nA --> B\nB --> C")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let nodes = common::rects_with_role(&p.scenes()[0], &["object"]);
+    assert_eq!(nodes.len(), 3);
+    assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
+    assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}

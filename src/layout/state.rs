@@ -1,4 +1,4 @@
-use super::graph_core::{GraphEdgeSpec, layout_geometry};
+use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
@@ -95,7 +95,14 @@ pub(crate) fn layout(
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let mut geometry = layout_geometry(&sizes, &specs, pt(35.0, y), limits)?;
+    let mut geometry = layout_geometry_directed(
+        &sizes,
+        &specs,
+        &vec![AttachmentPolicy::Spread; sizes.len()],
+        s.direction,
+        pt(35.0, y),
+        limits,
+    )?;
     let boxes = geometry.nodes.clone();
     for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
         let last = route.points.len() - 1;

@@ -4,6 +4,8 @@ use crate::{DiagnosticContext, SourceSpan};
 pub struct UseCaseDiagram {
     pub nodes: Vec<UseCaseNode>,
     pub links: Vec<UseCaseLink>,
+    /// Rank direction from `left to right direction`; defaults to `TopToBottom`.
+    pub direction: crate::GraphDirection,
 }
 #[derive(Debug)]
 pub struct UseCaseNode {

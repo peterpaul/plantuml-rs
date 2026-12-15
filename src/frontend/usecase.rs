@@ -261,7 +261,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
     };
     let mut title = None;
+    let mut direction = None;
     for line in &block.lines {
+        if syntax::direction_statement(&mut direction, line.text.trim())
+            .map_err(|e| line.error(e.code, e.message))?
+        {
+            continue;
+        }
         build
             .statement(line.text.trim(), line, &mut title)
             .map_err(|e| line.error(e.code, e.message))?;
@@ -296,6 +302,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::UseCase(UseCaseDiagram {
             nodes: build.nodes,
             links,
+            direction: direction.unwrap_or_default(),
         }),
     })
 }
@@ -350,6 +357,7 @@ mod tests {
         let bad_index = UseCaseDiagram {
             nodes: vec![node(Kind::Actor)],
             links: vec![link(0, 3, Link::Directed)],
+            direction: Default::default(),
         };
         let err = validate(&bad_index).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -357,6 +365,7 @@ mod tests {
         let mixed = UseCaseDiagram {
             nodes: vec![node(Kind::Actor), node(Kind::UseCase)],
             links: vec![link(0, 1, Link::Generalization)],
+            direction: Default::default(),
         };
         assert_eq!(validate(&mixed).unwrap_err().code, DiagnosticCode::Syntax);
     }

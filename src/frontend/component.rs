@@ -238,7 +238,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
     };
     let mut title = None;
+    let mut direction = None;
     for line in &block.lines {
+        if syntax::direction_statement(&mut direction, line.text.trim())
+            .map_err(|e| line.error(e.code, e.message))?
+        {
+            continue;
+        }
         build
             .statement(line.text.trim(), line, &mut title)
             .map_err(|e| line.error(e.code, e.message))?;
@@ -273,6 +279,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::Component(ComponentDiagram {
             nodes: build.nodes,
             links,
+            direction: direction.unwrap_or_default(),
         }),
     })
 }
@@ -318,6 +325,7 @@ mod tests {
         let diagram = ComponentDiagram {
             nodes: vec![node],
             links: vec![link(0, 0), link(3, 0)],
+            direction: Default::default(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -325,7 +333,8 @@ mod tests {
         assert!(
             validate(&ComponentDiagram {
                 nodes: Vec::new(),
-                links: vec![link(0, 1)]
+                links: vec![link(0, 1)],
+                direction: Default::default(),
             })
             .is_err()
         );

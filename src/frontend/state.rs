@@ -274,7 +274,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
     };
     let mut title = None;
+    let mut direction = None;
     for line in &block.lines {
+        if syntax::direction_statement(&mut direction, line.text.trim())
+            .map_err(|e| line.error(e.code, e.message))?
+        {
+            continue;
+        }
         build
             .statement(line.text.trim(), line, &mut title)
             .map_err(|e| line.error(e.code, e.message))?;
@@ -286,6 +292,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::State(StateDiagram {
             nodes: build.nodes,
             transitions: build.transitions,
+            direction: direction.unwrap_or_default(),
         }),
     })
 }
@@ -383,6 +390,7 @@ mod tests {
         let diagram = StateDiagram {
             nodes: vec![simple()],
             transitions: vec![transition(0, 0), transition(0, 7)],
+            direction: Default::default(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -390,6 +398,7 @@ mod tests {
         let reversed = StateDiagram {
             nodes: vec![simple(), node(StateNodeKind::Final)],
             transitions: vec![transition(1, 0)],
+            direction: Default::default(),
         };
         assert_eq!(
             validate(&reversed).unwrap_err().code,
@@ -398,11 +407,13 @@ mod tests {
         let doubled = StateDiagram {
             nodes: vec![node(StateNodeKind::Initial), node(StateNodeKind::Initial)],
             transitions: Vec::new(),
+            direction: Default::default(),
         };
         assert!(validate(&doubled).is_err());
         let direct = StateDiagram {
             nodes: vec![node(StateNodeKind::Initial), node(StateNodeKind::Final)],
             transitions: vec![transition(0, 1)],
+            direction: Default::default(),
         };
         assert_eq!(
             validate(&direct).unwrap_err().code,

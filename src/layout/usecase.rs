@@ -1,4 +1,4 @@
-use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_with_attachments};
+use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
@@ -59,7 +59,7 @@ pub(crate) fn layout(
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let geometry =
-        layout_geometry_with_attachments(&sizes, &specs, &policies, pt(35.0, y), limits)?;
+        layout_geometry_directed(&sizes, &specs, &policies, u.direction, pt(35.0, y), limits)?;
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (l, route) in u.links.iter().zip(&geometry.edges) {
         let points = &route.points;

@@ -519,3 +519,45 @@ fn dotted_link_is_undirected_dashed() {
     let p = parse("(A) as A\n(B) as B\nA..B").unwrap();
     assert_eq!(links(usecases(&p)), vec![(0, 1, DashedUndirected, "")]);
 }
+
+#[test]
+fn direction_sets_model_field() {
+    let p = parse("left to right direction\n(A) --> (B)").unwrap();
+    assert_eq!(usecases(&p).direction, GraphDirection::LeftToRight);
+    let p = parse("(A) --> (B)").unwrap();
+    assert_eq!(usecases(&p).direction, GraphDirection::TopToBottom);
+}
+
+#[test]
+fn second_direction_statement_is_syntax() {
+    let err = parse("left to right direction\ntop to bottom direction\n(A) --> (B)").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unsupported_directions_stay_unsupported() {
+    for direction in ["right to left direction", "bottom to top direction"] {
+        let err = parse(&format!("{direction}\n(A) --> (B)")).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{direction}");
+    }
+}
+
+#[test]
+fn left_to_right_targets_have_larger_x() {
+    let p = parse("left to right direction\n(A) --> (B)\n(B) --> (C)")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let nodes: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Ellipse { bounds, .. } => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(nodes.len(), 3);
+    assert!(nodes[1].x >= nodes[0].x + nodes[0].width);
+    assert!(nodes[2].x >= nodes[1].x + nodes[1].width);
+}
