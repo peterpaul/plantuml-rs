@@ -900,3 +900,64 @@ fn note_box_clear_of_all_nodes_and_routes() {
         }
     }
 }
+
+#[test]
+fn class_records_innermost_package() {
+    let p = parse(
+        "package A {\nclass X\npackage \"Inner Part\" as B {\nclass Y\n}\n}\nnamespace N {\nclass W\n}\nclass Z\nX --> Y\nY --> Z",
+    )
+    .unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(c.packages.len(), 3);
+    assert_eq!(c.packages[0].alias, "A");
+    assert_eq!(c.packages[0].parent, None);
+    assert_eq!(c.packages[1].alias, "B");
+    assert_eq!(c.packages[1].label, "Inner Part");
+    assert_eq!(c.packages[1].parent, Some(0));
+    assert_eq!(c.packages[2].alias, "N");
+    assert_eq!(c.packages[2].parent, None);
+    let package_of = |alias: &str| {
+        c.nodes
+            .iter()
+            .find(|n| n.alias == alias)
+            .unwrap_or_else(|| panic!("no class {alias}"))
+            .package
+    };
+    assert_eq!(package_of("X"), Some(0));
+    assert_eq!(package_of("Y"), Some(1));
+    assert_eq!(package_of("W"), Some(2));
+    assert_eq!(package_of("Z"), None);
+    assert_eq!(c.relations.len(), 2);
+    assert_eq!(c.relations[0].from, package_of_index(c, "X"));
+    assert_eq!(c.relations[0].to, package_of_index(c, "Y"));
+}
+
+fn package_of_index(c: &ClassDiagram, alias: &str) -> usize {
+    c.nodes.iter().position(|n| n.alias == alias).unwrap()
+}
+
+#[test]
+fn package_relation_is_unsupported() {
+    let err = parse("package A {\nclass X\n}\nclass Y\nA --> Y").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn package_note_is_unsupported() {
+    let err = parse("package A {\nclass X\nnote right of X : hi\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn unclosed_package_is_syntax() {
+    let err = parse("package A {\nclass X").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn package_with_left_to_right_direction_is_unsupported() {
+    let err = parse("left to right direction\npackage A {\nclass X\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}

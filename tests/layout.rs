@@ -499,3 +499,45 @@ fn destroyed_lifeline_ends_at_destroy_event() {
         "destroy draws an X mark at the end of the lifeline"
     );
 }
+
+#[test]
+fn packaged_class_inside_package_frame_with_padding() {
+    let p = layout("package A {\nclass X\nclass Y\n}\nclass Z\nX --> Z").unwrap();
+    let scene = &p.scenes()[0];
+    let frames = role_rects(scene, "package");
+    assert_eq!(frames.len(), 1);
+    let frame = frames[0];
+    let classes: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect { bounds, role, .. } if role == "class" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(classes.len(), 3);
+    for inner in &classes[..2] {
+        assert!(inner.x - frame.x >= 8.0, "{inner:?} in {frame:?}");
+        assert!(inner.y - frame.y >= 8.0, "{inner:?} in {frame:?}");
+        assert!(frame.x + frame.width - (inner.x + inner.width) >= 8.0);
+        assert!(frame.y + frame.height - (inner.y + inner.height) >= 8.0);
+    }
+    let outside = classes[2];
+    let disjoint = outside.x + outside.width <= frame.x
+        || frame.x + frame.width <= outside.x
+        || outside.y + outside.height <= frame.y
+        || frame.y + frame.height <= outside.y;
+    assert!(disjoint, "{outside:?} overlaps {frame:?}");
+}
+
+#[test]
+fn sibling_packages_are_disjoint() {
+    let p = layout("package A {\nclass X\n}\npackage B {\nclass Y\n}\nX --> Y").unwrap();
+    let frames = role_rects(&p.scenes()[0], "package");
+    assert_eq!(frames.len(), 2);
+    let (a, b) = (frames[0], frames[1]);
+    assert!(
+        a.x + a.width <= b.x || b.x + b.width <= a.x,
+        "sibling frames overlap horizontally: {a:?} {b:?}"
+    );
+}

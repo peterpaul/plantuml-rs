@@ -130,6 +130,11 @@ pub struct ClassDiagram {
     pub direction: GraphDirection,
     /// Notes on named nodes in source order; empty when the block has none.
     pub notes: Vec<GraphNote>,
+    /// Packages and namespaces in source order. A package's `parent` is an index lower than
+    /// its own, so the packages form a tree. Empty when the block declares none.
+    ///
+    /// New in the class-packages slice; struct literals must set this field.
+    pub packages: Vec<ClassPackage>,
 }
 #[derive(Debug)]
 pub struct ClassNode {
@@ -141,6 +146,20 @@ pub struct ClassNode {
     pub members: Vec<String>,
     /// Declaration keyword family; `Class` for plain classes, interfaces and implicit nodes.
     pub kind: ClassKind,
+    /// Innermost enclosing package in `ClassDiagram::packages`; `None` outside packages.
+    ///
+    /// New in the class-packages slice; struct literals must set this field.
+    pub package: Option<usize>,
+}
+/// A `package` or `namespace` frame grouping classes and nested packages.
+#[derive(Debug)]
+pub struct ClassPackage {
+    pub alias: String,
+    pub label: String,
+    /// Enclosing package; always an index lower than this package's own index.
+    pub parent: Option<usize>,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
 }
 /// Kind of a class-diagram node, chosen by its declaration keyword.
 ///

@@ -1,10 +1,18 @@
-use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_geometry_directed};
+use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::domain::scene::{FontStyle, FontWeight};
-use crate::{ClassDiagram, ClassKind, Diagnostic, Limits, RelationKind, Scene, TextMeasurer};
+use crate::{
+    ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, GraphDirection, Limits, RelationKind,
+    Scene, TextMeasurer,
+};
 use text::Run;
+/// Horizontal and vertical padding around a package label inside its header.
+const PACKAGE_HEADER_PAD: (f64, f64) = (8.0, 4.0);
+/// Minimum package frame size, also used for an empty package.
+const MIN_PACKAGE: (f64, f64) = (80.0, 40.0);
 pub(crate) fn layout(
     c: &ClassDiagram,
     title: Option<&str>,
@@ -41,15 +49,62 @@ pub(crate) fn layout(
     }
     let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];
     graph_notes::extend(&c.notes, &mut sizes, &mut policies, &mut specs, m)?;
+    // Notes are top-level: they belong to no package.
+    let mut node_group: Vec<Option<usize>> = c.nodes.iter().map(|n| n.package).collect();
+    node_group.resize(sizes.len(), None);
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry =
-        layout_geometry_directed(&sizes, &specs, &policies, c.direction, pt(35.0, y), limits)?;
+    let (geometry, frames) = if c.packages.is_empty() {
+        (
+            layout_geometry_directed(&sizes, &specs, &policies, c.direction, pt(35.0, y), limits)?,
+            Vec::new(),
+        )
+    } else {
+        if c.direction != GraphDirection::TopToBottom {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "left to right direction is unsupported with packages",
+            ));
+        }
+        let mut groups = Vec::with_capacity(c.packages.len());
+        for package in &c.packages {
+            let (w, h) = text::dimensions(m, &package.label)?;
+            groups.push(GroupSpec {
+                parent: package.parent,
+                header_size: (
+                    w + 2.0 * PACKAGE_HEADER_PAD.0,
+                    h + 2.0 * PACKAGE_HEADER_PAD.1,
+                ),
+                min_size: MIN_PACKAGE,
+            });
+        }
+        let group_edges: Vec<GroupEdgeSpec> = specs.iter().map(GroupEdgeSpec::from).collect();
+        let (geometry, frames): (GraphGeometry, _) = layout_grouped(
+            &sizes,
+            &node_group,
+            &groups,
+            &group_edges,
+            &policies,
+            pt(35.0, y),
+            limits,
+        )?;
+        (geometry, frames)
+    };
     let bounds = geometry.nodes.clone();
+    for (package, frame) in c.packages.iter().zip(&frames) {
+        scene.rect(frame.bounds, "none", "package")?;
+        text::draw(
+            &mut scene,
+            m,
+            &package.label,
+            frame.header.x + PACKAGE_HEADER_PAD.0,
+            frame.header.y + PACKAGE_HEADER_PAD.1,
+        )?;
+    }
     // Edges first, then opaque nodes keep routes out of node interiors.
     for (e, route) in c.relations.iter().zip(&geometry.edges) {
         let points = route.points.clone();

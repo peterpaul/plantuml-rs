@@ -4,8 +4,8 @@ use super::{
     syntax,
 };
 use crate::{
-    ClassDiagram, ClassKind, ClassNode, ClassRelation, CompiledDiagram, Diagnostic, DiagnosticCode,
-    Diagram, GraphNote, RelationKind,
+    ClassDiagram, ClassKind, ClassNode, ClassPackage, ClassRelation, CompiledDiagram, Diagnostic,
+    DiagnosticCode, Diagram, GraphNote, RelationKind,
 };
 use std::collections::BTreeMap;
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
@@ -20,6 +20,11 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut body_origin = None;
     let mut notes: Vec<GraphNote> = Vec::new();
     let mut note_block: Option<OpenNote> = None;
+    let mut packages: Vec<ClassPackage> = Vec::new();
+    let mut package_aliases: BTreeMap<String, usize> = BTreeMap::new();
+    // Open package ids, innermost last, and the source line that opened each one.
+    let mut open_packages: Vec<usize> = Vec::new();
+    let mut package_origins = Vec::new();
     for line in block.lines {
         let text = line.text.trim();
         let result = (|| -> Result<(), Diagnostic> {
@@ -41,6 +46,11 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 }
                 return Ok(());
             }
+            if text == "}" && !open_packages.is_empty() {
+                open_packages.pop();
+                package_origins.pop();
+                return Ok(());
+            }
             if syntax::direction_statement(&mut direction, text)? {
                 return Ok(());
             }
@@ -50,6 +60,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 |alias| aliases.get(alias).copied(),
                 &mut budget,
             )? {
+                if !open_packages.is_empty() {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "notes inside packages are unsupported",
+                    ));
+                }
                 match started {
                     Started::Inline(note) => notes.push(note),
                     Started::Block(open) => note_block = Some(open),
@@ -63,6 +79,35 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 title = Some(label.into());
                 return Ok(());
             }
+            for keyword in ["package ", "namespace "] {
+                let Some(rest) = text
+                    .strip_prefix(keyword)
+                    .and_then(|rest| rest.strip_suffix('{'))
+                else {
+                    continue;
+                };
+                let (alias, label) = syntax::declaration(rest.trim())?;
+                if package_aliases.contains_key(&alias) {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::DuplicateAlias,
+                        format!("duplicate package {alias}"),
+                    ));
+                }
+                let id = packages.len();
+                budget.charge()?;
+                package_aliases.insert(alias.clone(), id);
+                packages.push(ClassPackage {
+                    alias,
+                    label,
+                    parent: open_packages.last().copied(),
+                    span: line.span.clone(),
+                    context: line.context.clone(),
+                });
+                open_packages.push(id);
+                package_origins.push(line.clone());
+                return Ok(());
+            }
+            let current_package = open_packages.last().copied();
             for (prefix, interface, kind) in [
                 ("class ", false, ClassKind::Class),
                 ("interface ", true, ClassKind::Class),
@@ -101,6 +146,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         nodes[id].label = label;
                         nodes[id].interface = interface;
                         nodes[id].kind = kind;
+                        nodes[id].package = current_package;
                         if stereotype.is_some() {
                             nodes[id].stereotype = stereotype;
                         }
@@ -117,6 +163,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                             stereotype,
                             members: Vec::new(),
                             kind,
+                            package: current_package,
                         });
                         declared.push(true);
                         id
@@ -151,6 +198,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         "unsupported class identifier or relationship",
                     ));
                 }
+                if package_aliases.contains_key(&token.value) {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "relations to packages are unsupported",
+                    ));
+                }
                 if let Some(id) = aliases.get(&token.value) {
                     return Ok(*id);
                 }
@@ -164,6 +217,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     stereotype: None,
                     members: Vec::new(),
                     kind: ClassKind::Class,
+                    package: current_package,
                 });
                 declared.push(false);
                 Ok(id)
@@ -211,6 +265,15 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             .expect("body has source")
             .error(DiagnosticCode::Syntax, "unclosed class body"));
     }
+    if let Some(origin) = package_origins.last() {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed package"));
+    }
+    if !packages.is_empty() && direction == Some(crate::GraphDirection::LeftToRight) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "left to right direction is unsupported with packages",
+        ));
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -220,6 +283,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             relations,
             direction: direction.unwrap_or_default(),
             notes,
+            packages,
         }),
     })
 }

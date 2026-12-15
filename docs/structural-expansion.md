@@ -4,6 +4,10 @@ This records the slice specified in `docs/superpowers/specs/2026-10-20-structura
 
 Implementation revisions: product code `57a1ba8..2f685ed`, a development-tool timeout option in `c3e7cdf`, and independent-review fixes in `0ce6354`. Paired native timings and the first native table were measured on `2f685ed`; Java comparisons ran on `f4dcbc9` and `c3e7cdf` (same product code as `2f685ed`); the new-fixture native table was rerun on `0ce6354`. The spec and plan documents were committed together with the object slice in `3c5c2df` because they were staged in the worktree at that time.
 
+## Class packages and namespaces
+
+`package Name {`, `package "Display" as Alias {` and `namespace Name {` open a frame closed by `}`; frames nest and every class belongs to its innermost frame (`ClassNode::package`, `ClassDiagram::packages`). Frames use the shared compound engine `layout::graph_groups::layout_grouped` (decision D18), so frames are padded around their members and sibling frames are disjoint. A diagram without packages keeps the existing graph path and byte-identical output. Package-level relations, notes inside packages, `left to right direction` combined with packages, and every other package modifier are `UnsupportedFeature`; an unclosed package is `Syntax`. Example: `examples/diagrams/class-packages.puml`.
+
 ## Cyclic ranks
 
 `src/layout/graph_rank.rs` replaces one-row strongly connected components. An iterative DFS visits roots and outgoing edges in source order. Its reverse finishing order is a total node order. Each non-self edge is oriented from the earlier to the later node in a temporary ranking copy only; longest-path ranks and the four bounded barycenter sweeps run on that copy. Original edges, endpoint indexes, decorations and cardinalities are untouched, so feedback edges simply become upward routes. Self edges do not affect ranks.
