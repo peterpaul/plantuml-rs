@@ -714,3 +714,125 @@ fn branches_do_not_overlap() {
         }
     }
 }
+
+fn lane_names(a: &Activity) -> Vec<&str> {
+    a.lanes.iter().map(String::as_str).collect()
+}
+
+#[test]
+fn lane_assignment_follows_source_order() {
+    let p = parse("|Customer|\nstart\n:order;\n|Clerk|\n:check;\n|Customer|\n:pay;\nstop").unwrap();
+    let a = activity_of(&p);
+    assert_eq!(lane_names(a), ["Customer", "Clerk"]);
+    let lane_of = |text: &str| {
+        a.nodes
+            .iter()
+            .find(|n| matches!(&n.kind, ActivityNodeKind::Action(l) if l == text))
+            .and_then(|n| n.lane)
+    };
+    assert_eq!(lane_of("order"), Some(0));
+    assert_eq!(lane_of("check"), Some(1));
+    assert_eq!(lane_of("pay"), Some(0));
+    let start = a
+        .nodes
+        .iter()
+        .find(|n| matches!(n.kind, ActivityNodeKind::Start))
+        .unwrap();
+    assert_eq!(start.lane, Some(0));
+}
+
+#[test]
+fn lane_with_color_or_end_lane_is_unsupported() {
+    let err = parse("|#red|Customer|\nstart\n:a;\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::UnsupportedFeature);
+    let err = parse("|A|\nstart\nend lane\n:a;\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn lane_declared_after_first_node_is_unsupported() {
+    let err = parse("start\n|A|\n:a;\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn lane_change_inside_fork_branch_is_unsupported() {
+    let err =
+        parse("|A|\nstart\nfork\n:left;\n|B|\nfork again\n:right;\nend fork\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn empty_lane_name_is_syntax() {
+    let err = parse("|  |\nstart\n:a;\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::Syntax);
+}
+
+fn rounded_boxes(scene: &Scene) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn actions_centered_in_their_lane_column() {
+    let p = parse(
+        "|Left lane|\nstart\n:a short;\n|Right lane|\n:a considerably longer action label;\nstop",
+    )
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let boxes = rounded_boxes(scene);
+    assert_eq!(boxes.len(), 2);
+    let header_x = |name: &str| {
+        scene
+            .primitives()
+            .iter()
+            .find_map(|prim| match prim {
+                Primitive::Text { position, text, .. } if text == name => Some(position.x),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (left_header, right_header) = (header_x("Left lane"), header_x("Right lane"));
+    // The wider action must not push the narrower one out of its own column: both centres
+    // stay on their side of the boundary between the two lane headers.
+    let mid = |b: &Bounds| b.x + b.width / 2.0;
+    let boundary = (left_header + right_header) / 2.0;
+    assert!(mid(&boxes[0]) < boundary && mid(&boxes[1]) > boundary);
+    assert!(
+        boxes[0].x + boxes[0].width < boxes[1].x,
+        "lanes are separate columns"
+    );
+}
+
+#[test]
+fn lane_headers_in_declaration_order() {
+    let p = parse("|Zeta|\nstart\n|Alpha|\n:a;\n|Mid|\n:b;\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let xs: Vec<(String, f64)> = p.scenes()[0]
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::Text { position, text, .. }
+                if ["Zeta", "Alpha", "Mid"].contains(&text.as_str()) =>
+            {
+                Some((text.clone(), position.x))
+            }
+            _ => None,
+        })
+        .collect();
+    let pos = |name: &str| xs.iter().find(|(t, _)| t == name).unwrap().1;
+    assert!(
+        pos("Zeta") < pos("Alpha") && pos("Alpha") < pos("Mid"),
+        "{xs:?}"
+    );
+}

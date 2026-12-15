@@ -51,6 +51,9 @@ struct Builder {
     budget: ModelBudget,
     /// Most recent action or decision; notes attach to it.
     last_attachable: Option<usize>,
+    lanes: Vec<String>,
+    /// Lane selected by the latest `|Name|` statement.
+    current_lane: Option<usize>,
 }
 impl Builder {
     fn node(&mut self, kind: Kind, line: &SourceLine) -> Result<usize, Diagnostic> {
@@ -61,8 +64,15 @@ impl Builder {
         if matches!(kind, Kind::Action(_) | Kind::Decision(_)) {
             self.last_attachable = Some(id);
         }
+        // Notes are placed beside their target, so they never belong to a lane column.
+        let lane = if matches!(kind, Kind::Note { .. }) {
+            None
+        } else {
+            self.current_lane
+        };
         self.nodes.push(ActivityNode {
             kind,
+            lane,
             span: line.span.clone(),
             context: line.context.clone(),
         });
@@ -175,6 +185,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         edges: Vec::new(),
         budget: ModelBudget::new(remaining),
         last_attachable: None,
+        lanes: Vec::new(),
+        current_lane: None,
     };
     let mut frontier = Vec::new();
     let mut stack: Vec<Frame> = Vec::new();
@@ -222,6 +234,64 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             }
             let id = build.node(Kind::Start, &line)?;
             frontier.push((id, String::new()));
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix('|') {
+            if rest.trim_start().starts_with('#') {
+                return Err(line.error(
+                    DiagnosticCode::UnsupportedFeature,
+                    "swimlane colors are not supported",
+                ));
+            }
+            let Some(name) = rest.strip_suffix('|') else {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "swimlane statement must have the form |Name|",
+                ));
+            };
+            if name.contains('|') {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "swimlane statement must have the form |Name|",
+                ));
+            }
+            let name = name.trim();
+            if name.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "swimlane name must not be empty"));
+            }
+            if stack
+                .iter()
+                .any(|frame| matches!(frame, Frame::Fork { .. }))
+            {
+                return Err(line.error(
+                    DiagnosticCode::UnsupportedFeature,
+                    "swimlane change inside a fork branch is not supported",
+                ));
+            }
+            let lane = match build.lanes.iter().position(|lane| lane == name) {
+                Some(index) => index,
+                None => {
+                    // Nodes created before the first lane would have no column.
+                    if build.lanes.is_empty()
+                        && build
+                            .nodes
+                            .iter()
+                            .any(|n| !matches!(n.kind, Kind::Note { .. }))
+                    {
+                        return Err(line.error(
+                            DiagnosticCode::UnsupportedFeature,
+                            "swimlanes must be declared before the first activity node",
+                        ));
+                    }
+                    build
+                        .budget
+                        .charge()
+                        .map_err(|e| line.error(e.code, e.message))?;
+                    build.lanes.push(name.to_owned());
+                    build.lanes.len() - 1
+                }
+            };
+            build.current_lane = Some(lane);
             continue;
         }
         // Legacy `(*)` endpoints; action text starting with `:` stays literal.
@@ -555,6 +625,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::Activity(Activity {
             nodes: build.nodes,
             edges: build.edges,
+            lanes: build.lanes,
             open_exits: frontier.into_iter().map(|(id, _)| id).collect(),
         }),
     })

@@ -270,11 +270,15 @@ impl Diagram {
 pub struct Activity {
     pub nodes: Vec<ActivityNode>,
     pub edges: Vec<ActivityEdge>,
+    /// Swimlane names in declaration order; empty when the diagram has no lanes.
+    pub lanes: Vec<String>,
     pub(crate) open_exits: Vec<usize>,
 }
 #[derive(Debug)]
 pub struct ActivityNode {
     pub kind: ActivityNodeKind,
+    /// Index into `Activity::lanes`; `None` for notes and when the diagram has no lanes.
+    pub lane: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

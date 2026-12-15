@@ -17,6 +17,10 @@ const NOTE_GAP: f64 = 20.0;
 const FORK_BAR_HEIGHT: f64 = 6.0;
 /// Horizontal overhang of a bar beyond the outermost branch centers.
 const FORK_BAR_OVERHANG: f64 = 12.0;
+/// Horizontal padding on each side of a swimlane header label.
+const LANE_HEADER_PADDING: f64 = 12.0;
+/// Vertical padding above and below a swimlane header label.
+const LANE_HEADER_VERTICAL_PADDING: f64 = 6.0;
 
 pub(crate) fn layout(
     a: &Activity,
@@ -124,34 +128,101 @@ pub(crate) fn layout(
         .collect();
     let bypass_count = bypass.iter().filter(|v| **v).count();
     let left_margin = 35.0 + edge_label_width + bypass_count as f64 * 25.0;
+    // With swimlanes, each lane is a column whose width fits its widest node (with note pads)
+    // and its header. Rows keep the rank structure; nodes are centred in their lane column.
+    let laned = !a.lanes.is_empty();
+    let mut lane_of = vec![0usize; n];
+    let mut lane_left = vec![0.0; a.lanes.len()];
+    let mut lane_width = vec![0.0; a.lanes.len()];
+    let mut header_height = 0.0;
+    let total = if laned {
+        for (id, node) in a.nodes.iter().enumerate() {
+            if !is_flow(id) {
+                continue;
+            }
+            let lane = node.lane.ok_or_else(|| {
+                Diagnostic::new(DiagnosticCode::Syntax, "activity node has no swimlane")
+            })?;
+            lane_of[id] = lane;
+            lane_width[lane] =
+                f64::max(lane_width[lane], sizes[id].0 + left_pad[id] + right_pad[id]);
+        }
+        for (lane, name) in a.lanes.iter().enumerate() {
+            let (w, h) = text::dimensions(m, name)?;
+            lane_width[lane] = f64::max(lane_width[lane], w + 2.0 * LANE_HEADER_PADDING);
+            header_height = f64::max(header_height, h + 2.0 * LANE_HEADER_VERTICAL_PADDING);
+        }
+        let mut x = left_margin;
+        for lane in 0..a.lanes.len() {
+            lane_left[lane] = x;
+            x += lane_width[lane] + gap;
+        }
+        x - left_margin - gap
+    } else {
+        total
+    };
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 30.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 20.0;
     }
+    let header_top = y;
+    if laned {
+        for (lane, name) in a.lanes.iter().enumerate() {
+            let (w, _) = text::dimensions(m, name)?;
+            text::draw(
+                &mut scene,
+                m,
+                name,
+                lane_left[lane] + (lane_width[lane] - w) / 2.0,
+                y + LANE_HEADER_VERTICAL_PADDING,
+            )?;
+        }
+        y += header_height + vertical_gap / 3.0;
+    }
     let mut boxes = vec![Bounds::default(); n];
     let mut row_tops = vec![0.0; rows.len()];
     let mut row_bottoms = vec![0.0; rows.len()];
     for (row_index, row) in rows.iter().enumerate() {
         row_tops[row_index] = y;
-        let mut x = left_margin + (total - widths[row_index]) / 2.0;
         let h = row
             .iter()
             .map(|id| f64::max(sizes[*id].1, note_height[*id]))
             .fold(0.0, f64::max);
-        for &id in row {
-            x += left_pad[id];
-            boxes[id] = Bounds {
-                x,
-                y: y + (h - sizes[id].1) / 2.0,
-                width: sizes[id].0,
-                height: sizes[id].1,
-            };
-            x += sizes[id].0 + right_pad[id] + gap;
+        if laned {
+            for &id in row {
+                let lane = lane_of[id];
+                let block = sizes[id].0 + left_pad[id] + right_pad[id];
+                boxes[id] = Bounds {
+                    x: lane_left[lane] + (lane_width[lane] - block) / 2.0 + left_pad[id],
+                    y: y + (h - sizes[id].1) / 2.0,
+                    width: sizes[id].0,
+                    height: sizes[id].1,
+                };
+            }
+        } else {
+            let mut x = left_margin + (total - widths[row_index]) / 2.0;
+            for &id in row {
+                x += left_pad[id];
+                boxes[id] = Bounds {
+                    x,
+                    y: y + (h - sizes[id].1) / 2.0,
+                    width: sizes[id].0,
+                    height: sizes[id].1,
+                };
+                x += sizes[id].0 + right_pad[id] + gap;
+            }
         }
         row_bottoms[row_index] = y + h;
         y += h + vertical_gap;
+    }
+    if laned {
+        let bottom = row_bottoms.last().copied().unwrap_or(header_top);
+        for &left in lane_left.iter().skip(1) {
+            let x = left - gap / 2.0;
+            scene.line(vec![pt(x, header_top), pt(x, bottom)], false)?;
+        }
     }
     for (id, node) in a.nodes.iter().enumerate() {
         if let Kind::Note {

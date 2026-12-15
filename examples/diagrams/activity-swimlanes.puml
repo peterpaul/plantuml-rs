@@ -1,0 +1,11 @@
+@startuml
+|Customer|
+start
+:place order;
+|Clerk|
+:check stock;
+:confirm order;
+|Customer|
+:pay;
+stop
+@enduml
