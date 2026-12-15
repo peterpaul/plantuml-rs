@@ -21,6 +21,10 @@ const FORK_BAR_OVERHANG: f64 = 12.0;
 const LANE_HEADER_PADDING: f64 = 12.0;
 /// Vertical padding above and below a swimlane header label.
 const LANE_HEADER_VERTICAL_PADDING: f64 = 6.0;
+/// Horizontal spacing between the back-edge loops of one swimlane.
+const LANE_LOOP_SPACING: f64 = 25.0;
+/// Margin between a lane's nodes and its first loop, and after its last loop.
+const LANE_LOOP_MARGIN: f64 = 12.0;
 
 pub(crate) fn layout(
     a: &Activity,
@@ -134,6 +138,10 @@ pub(crate) fn layout(
     let mut lane_of = vec![0usize; n];
     let mut lane_left = vec![0.0; a.lanes.len()];
     let mut lane_width = vec![0.0; a.lanes.len()];
+    // Width of each lane without its loop gutter; nodes and headers are centred on it.
+    let mut lane_base = vec![0.0; a.lanes.len()];
+    let mut lane_loops = vec![0usize; a.lanes.len()];
+    let mut lane_loop_next = vec![0usize; a.lanes.len()];
     let mut header_height = 0.0;
     let total = if laned {
         for (id, node) in a.nodes.iter().enumerate() {
@@ -151,6 +159,17 @@ pub(crate) fn layout(
             let (w, h) = text::dimensions(m, name)?;
             lane_width[lane] = f64::max(lane_width[lane], w + 2.0 * LANE_HEADER_PADDING);
             header_height = f64::max(header_height, h + 2.0 * LANE_HEADER_VERTICAL_PADDING);
+        }
+        // A back edge runs in the gutter on the right of its source lane, so the loop stays in
+        // that lane's column. Each loop takes one slot; the gutter is zero for lanes without loops.
+        lane_base.clone_from(&lane_width);
+        for e in a.edges.iter().filter(|e| e.back_edge) {
+            lane_loops[lane_of[e.from]] += 1;
+        }
+        for lane in 0..a.lanes.len() {
+            if lane_loops[lane] > 0 {
+                lane_width[lane] += LANE_LOOP_MARGIN + lane_loops[lane] as f64 * LANE_LOOP_SPACING;
+            }
         }
         let mut x = left_margin;
         for lane in 0..a.lanes.len() {
@@ -175,7 +194,7 @@ pub(crate) fn layout(
                 &mut scene,
                 m,
                 name,
-                lane_left[lane] + (lane_width[lane] - w) / 2.0,
+                lane_left[lane] + (lane_base[lane] - w) / 2.0,
                 y + LANE_HEADER_VERTICAL_PADDING,
             )?;
         }
@@ -195,7 +214,7 @@ pub(crate) fn layout(
                 let lane = lane_of[id];
                 let block = sizes[id].0 + left_pad[id] + right_pad[id];
                 boxes[id] = Bounds {
-                    x: lane_left[lane] + (lane_width[lane] - block) / 2.0 + left_pad[id],
+                    x: lane_left[lane] + (lane_base[lane] - block) / 2.0 + left_pad[id],
                     y: y + (h - sizes[id].1) / 2.0,
                     width: sizes[id].0,
                     height: sizes[id].1,
@@ -270,7 +289,17 @@ pub(crate) fn layout(
         let from = boxes[e.from];
         let to = boxes[e.to];
         let points = if e.back_edge {
-            let x = left_margin + total + 35.0 + back_lane as f64 * 25.0;
+            let x = if laned {
+                let lane = lane_of[e.from];
+                let slot = lane_loop_next[lane];
+                lane_loop_next[lane] += 1;
+                lane_left[lane]
+                    + lane_base[lane]
+                    + LANE_LOOP_MARGIN
+                    + slot as f64 * LANE_LOOP_SPACING
+            } else {
+                left_margin + total + 35.0 + back_lane as f64 * 25.0
+            };
             back_lane += 1;
             let below = row_bottoms[ranks[e.from]] + vertical_gap / 3.0;
             let above = row_tops[ranks[e.to]] - vertical_gap / 3.0;
@@ -298,7 +327,13 @@ pub(crate) fn layout(
         } else {
             let start = pt(from.x + from.width / 2.0, from.y + from.height);
             let end = pt(to.x + to.width / 2.0, to.y);
-            let mid = (start.y + end.y) / 2.0;
+            // With swimlanes the horizontal run sits in the gap below the source row, so it cannot
+            // cross a taller node of another lane that shares the source row.
+            let mid = if laned {
+                row_bottoms[ranks[e.from]] + vertical_gap / 3.0
+            } else {
+                (start.y + end.y) / 2.0
+            };
             vec![start, pt(start.x, mid), pt(end.x, mid), end]
         };
         scene.line(points.clone(), false)?;

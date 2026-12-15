@@ -4,15 +4,15 @@
 <text x="55.68" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Customer</text>
 <text x="257.94" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Clerk</text>
 <polyline fill="none" points="177.04,30.00 177.04,643.70 "/>
-<polyline fill="none" points="86.02,98.73 86.02,133.38 86.02,133.38 86.02,168.02 "/>
+<polyline fill="none" points="86.02,98.73 86.02,121.83 86.02,121.83 86.02,168.02 "/>
 <polygon fill="#334155" points="86.02,168.02 81.52,159.02 90.52,159.02 "/>
-<polyline fill="none" points="86.02,211.66 86.02,246.30 274.28,246.30 274.28,280.94 "/>
+<polyline fill="none" points="86.02,211.66 86.02,234.75 274.28,234.75 274.28,280.94 "/>
 <polygon fill="#334155" points="274.28,280.94 269.78,271.94 278.78,271.94 "/>
-<polyline fill="none" points="274.28,324.58 274.28,359.22 274.28,359.22 274.28,393.86 "/>
+<polyline fill="none" points="274.28,324.58 274.28,347.67 274.28,347.67 274.28,393.86 "/>
 <polygon fill="#334155" points="274.28,393.86 269.78,384.86 278.78,384.86 "/>
-<polyline fill="none" points="274.28,437.50 274.28,472.14 86.02,472.14 86.02,506.78 "/>
+<polyline fill="none" points="274.28,437.50 274.28,460.59 86.02,460.59 86.02,506.78 "/>
 <polygon fill="#334155" points="86.02,506.78 81.52,497.78 90.52,497.78 "/>
-<polyline fill="none" points="86.02,550.42 86.02,585.06 86.02,585.06 86.02,619.70 "/>
+<polyline fill="none" points="86.02,550.42 86.02,573.52 86.02,573.52 86.02,619.70 "/>
 <polygon fill="#334155" points="86.02,619.70 81.52,610.70 90.52,610.70 "/>
 <ellipse cx="86.02" cy="91.73" rx="7.00" ry="7.00" fill="#334155"/>
 <rect x="35.00" y="168.02" width="102.04" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>

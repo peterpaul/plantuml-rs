@@ -836,3 +836,149 @@ fn lane_headers_in_declaration_order() {
         "{xs:?}"
     );
 }
+
+/// Rounded action boxes, decision diamonds and fork bars, as bounds.
+fn flow_boxes(scene: &Scene) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
+            Primitive::Polygon { points, .. } if points.len() == 4 => {
+                let xs = points.iter().map(|q| q.x);
+                let ys = points.iter().map(|q| q.y);
+                let x = xs.clone().fold(f64::INFINITY, f64::min);
+                let y = ys.clone().fold(f64::INFINITY, f64::min);
+                Some(Bounds {
+                    x,
+                    y,
+                    width: xs.fold(f64::NEG_INFINITY, f64::max) - x,
+                    height: ys.fold(f64::NEG_INFINITY, f64::max) - y,
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Vertical lane separators: two-point, non-filled vertical polylines.
+fn lane_separators(scene: &Scene) -> Vec<f64> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline { points, .. }
+                if points.len() == 2 && (points[0].x - points[1].x).abs() < 0.01 =>
+            {
+                Some(points[0].x)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn cross_lane_edges_avoid_nodes() {
+    // The short source in lane A shares a row with the tall node in lane B, so a naive
+    // mid-point between the source and the merge lands inside the tall node.
+    let p = parse(
+        "|A|\nstart\nif (x?) then (yes)\n:short;\nelse (no)\n|B|\n:a tall node\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10;\nendif\nstop",
+    )
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let boxes = flow_boxes(scene);
+    assert!(boxes.len() >= 4, "expected nodes, got {boxes:?}");
+    for prim in scene.primitives() {
+        if let Primitive::Polyline { points, .. } = prim {
+            for pair in points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                for r in &boxes {
+                    let hit_x = a.x.min(b.x) < r.x + r.width - 0.5 && a.x.max(b.x) > r.x + 0.5;
+                    let hit_y = a.y.min(b.y) < r.y + r.height - 0.5 && a.y.max(b.y) > r.y + 0.5;
+                    assert!(!(hit_x && hit_y), "route {a:?}-{b:?} crosses box {r:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn loop_back_edge_stays_in_lane_region() {
+    let p =
+        parse("|A|\nstart\n|B|\nwhile (more?) is (yes)\n:work;\nendwhile (no)\n|C|\n:done;\nstop")
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap();
+    let scene = &p.scenes()[0];
+    let seps = lane_separators(scene);
+    assert_eq!(seps.len(), 2, "two lane boundaries: {seps:?}");
+    let (left, right) = (seps[0], seps[1]);
+    let work = rounded_boxes(scene)
+        .into_iter()
+        .find(|b| b.x > left && b.x + b.width < right)
+        .expect("lane B action");
+    // The back edge leaves the bottom centre of the lane B action and must stay in lane B.
+    let loop_route = scene
+        .primitives()
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Polyline { points, .. }
+                if points.len() > 2
+                    && (points[0].x - (work.x + work.width / 2.0)).abs() < 0.01
+                    && (points[0].y - (work.y + work.height)).abs() < 0.01 =>
+            {
+                Some(points.clone())
+            }
+            _ => None,
+        })
+        .expect("back edge from the lane B action");
+    for q in &loop_route {
+        assert!(
+            q.x > left && q.x < right,
+            "loop point {q:?} leaves lane B ({left}, {right})"
+        );
+    }
+}
+
+#[test]
+fn cross_lane_label_clear_of_nodes() {
+    let p = parse(
+        "|A|\nstart\n:src;\nif (x?) then (yes)\n:short;\nelse (no)\n|B|\n:a tall node\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10;\nendif\nstop",
+    )
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let boxes = flow_boxes(scene);
+    for prim in scene.primitives() {
+        if let Primitive::Text {
+            position,
+            text,
+            style,
+            ..
+        } = prim
+        {
+            if text != "yes" && text != "no" {
+                continue;
+            }
+            // Conservative text box: one glyph of width per character, the full line height.
+            let w = text.chars().count() as f64 * style.size * 0.6;
+            let h = style.size * 1.2;
+            let label = Bounds {
+                x: position.x,
+                y: position.y,
+                width: w,
+                height: h,
+            };
+            for r in &boxes {
+                let overlap = label.x < r.x + r.width
+                    && label.x + label.width > r.x
+                    && label.y < r.y + r.height
+                    && label.y + label.height > r.y;
+                assert!(!overlap, "label {text:?} {label:?} overlaps node {r:?}");
+            }
+        }
+    }
+}
