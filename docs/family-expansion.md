@@ -4,7 +4,7 @@ Implemented the user's requested order: mind maps, shared presentation, deeper s
 
 ## Mind maps
 
-Use `@startmindmap` / `@endmindmap`, one `* root` and `**` / `***` descendants. Children retain source order. Labels must be nonempty; skipped depths and multiple roots fail with source diagnostics. Layout is rightward, measured, iterative and based on subtree extents. No recursive tree walk is used. Left/right splitting, Markdown markers, unboxed/styled node syntax and WBS remain unsupported.
+Use `@startmindmap` / `@endmindmap`, one `* root` and `**` / `***` descendants. Children retain source order. Labels must be nonempty; skipped depths and multiple roots fail with source diagnostics. Depth-1 nodes may instead use `+`/`++` (right side) or `-`/`--` (left side) markers, with the root still written as `*` (D12: `+` is right, `-` is left). A descendant inherits the side of its depth-1 ancestor. Mixing `*` depth markers with `+`/`-` in one tree, or changing side below depth 1, is a `Syntax` error. Layout is measured, iterative and based on subtree extents. No recursive tree walk is used. Markdown markers, unboxed/styled node syntax and WBS remain unsupported.
 
 [Source example](../examples/diagrams/mindmap.puml) · [SVG](../examples/diagrams/mindmap.svg).
 

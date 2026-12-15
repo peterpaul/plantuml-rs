@@ -164,10 +164,22 @@ pub struct ClassRelation {
 pub struct MindMap {
     pub nodes: Vec<TreeNode>,
 }
+/// Side of the root a mind-map node is placed on.
+///
+/// `Root` is the depth-0 node; `Right` and `Left` are assigned from the `+`/`-`
+/// marker of a depth-1 node and inherited by its descendants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreeSide {
+    Root,
+    Right,
+    Left,
+}
+
 #[derive(Debug)]
 pub struct TreeNode {
     pub label: String,
     pub parent: Option<usize>,
+    pub side: TreeSide,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

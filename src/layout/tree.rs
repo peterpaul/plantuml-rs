@@ -1,6 +1,6 @@
 use super::text;
 use crate::domain::scene::pt;
-use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer};
+use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer, TreeSide};
 pub(crate) fn layout(
     tree: &MindMap,
     title: Option<&str>,
@@ -12,7 +12,10 @@ pub(crate) fn layout(
     let mut depth = vec![0usize; n];
     let mut widths = Vec::with_capacity(n);
     let mut heights = Vec::with_capacity(n);
-    let mut columns: Vec<f64> = Vec::new();
+    // Column widths per depth, separately for the right side (including the root at
+    // depth 0) and the left side.
+    let mut right_columns: Vec<f64> = Vec::new();
+    let mut left_columns: Vec<f64> = Vec::new();
     for (i, node) in tree.nodes.iter().enumerate() {
         if let Some(parent) = node.parent {
             depth[i] = depth[parent] + 1;
@@ -21,8 +24,12 @@ pub(crate) fn layout(
         let (w, h) = text::dimensions(m, &node.label)?;
         widths.push(w.max(40.0) + 24.0);
         heights.push(h + 20.0);
+        let columns = match node.side {
+            TreeSide::Left => &mut left_columns,
+            TreeSide::Root | TreeSide::Right => &mut right_columns,
+        };
         if columns.len() <= depth[i] {
-            columns.push(0.0);
+            columns.resize(depth[i] + 1, 0.0);
         }
         columns[depth[i]] = columns[depth[i]].max(widths[i]);
     }
@@ -34,9 +41,20 @@ pub(crate) fn layout(
             extents[i] = extents[i].max(total);
         }
     }
-    let mut column_x = vec![35.0; columns.len()];
-    for i in 1..columns.len() {
-        column_x[i] = column_x[i - 1] + columns[i - 1] + 60.0;
+    // Left-side columns extend leftward from the root; the root moves right so the
+    // widest left column still starts at the 35-point margin.
+    let left_span: f64 = left_columns.iter().skip(1).map(|w| w + 60.0).sum();
+    let mut right_x = vec![35.0 + left_span; right_columns.len()];
+    for i in 1..right_columns.len() {
+        right_x[i] = right_x[i - 1] + right_columns[i - 1] + 60.0;
+    }
+    // Left column d is right-aligned at `left_edge[d]`.
+    let mut left_edge = vec![0.0; left_columns.len()];
+    if left_columns.len() > 1 {
+        left_edge[1] = right_x[0] - 60.0;
+        for d in 2..left_columns.len() {
+            left_edge[d] = left_edge[d - 1] - left_columns[d - 1] - 60.0;
+        }
     }
     let mut scene = Scene::new(limits, m.presentation);
     let mut start = 30.0;
@@ -47,8 +65,12 @@ pub(crate) fn layout(
     let mut tops = vec![start; n];
     let mut boxes = vec![Bounds::default(); n];
     for i in 0..n {
+        let x = match tree.nodes[i].side {
+            TreeSide::Left => left_edge[depth[i]] - widths[i],
+            TreeSide::Root | TreeSide::Right => right_x[depth[i]],
+        };
         boxes[i] = Bounds {
-            x: column_x[depth[i]],
+            x,
             y: tops[i] + (extents[i] - heights[i]) / 2.0,
             width: widths[i],
             height: heights[i],
@@ -65,14 +87,19 @@ pub(crate) fn layout(
         if let Some(parent) = node.parent {
             let a = boxes[parent];
             let b = boxes[i];
-            let x = a.x + a.width;
-            let mid = (x + b.x) / 2.0;
+            // Connectors leave the parent's side facing the child.
+            let (start, end) = if node.side == TreeSide::Left {
+                (a.x, b.x + b.width)
+            } else {
+                (a.x + a.width, b.x)
+            };
+            let mid = (start + end) / 2.0;
             scene.line(
                 vec![
-                    pt(x, a.y + a.height / 2.0),
+                    pt(start, a.y + a.height / 2.0),
                     pt(mid, a.y + a.height / 2.0),
                     pt(mid, b.y + b.height / 2.0),
-                    pt(b.x, b.y + b.height / 2.0),
+                    pt(end, b.y + b.height / 2.0),
                 ],
                 false,
             )?;
