@@ -108,6 +108,9 @@ pub struct C4Relation {
     pub label: String,
     /// `$techn`; `None` when absent or empty.
     pub technology: Option<String>,
+    /// Positional `descr`, the fifth argument of `Rel_*` and `BiRel_*`; `None` when absent or
+    /// empty. Drawn as a line below the technology.
+    pub description: Option<String>,
     /// Accepted direction hint, kept for diagnostics and future layout; not used now.
     pub hint: Option<C4Direction>,
     pub span: SourceSpan,

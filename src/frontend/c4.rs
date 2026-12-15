@@ -264,7 +264,7 @@ const RELATION: Signature = Signature {
     params: &[
         "from", "to", "label", "techn", "descr", "sprite", "tags", "link",
     ],
-    supported: 4,
+    supported: 5,
     required: 3,
 };
 const NONE: Signature = Signature {
@@ -411,6 +411,7 @@ struct PendingRelation {
     bidirectional: bool,
     label: String,
     technology: Option<String>,
+    description: Option<String>,
     hint: Option<C4Direction>,
     line: SourceLine,
 }
@@ -554,9 +555,19 @@ impl Builder {
                 bidirectional,
                 hint,
             } => {
+                if call
+                    .args
+                    .iter()
+                    .any(|arg| arg.name.as_deref() == Some("descr"))
+                {
+                    return Err(unsupported(format!(
+                        "argument $descr of {name} is not supported; use the fifth positional argument"
+                    )));
+                }
                 let mut values = RELATION.bind(call)?.into_iter();
                 let mut next = || values.next().unwrap_or_default();
-                let (from, to, label, technology) = (next(), next(), next(), next());
+                let (from, to, label, technology, description) =
+                    (next(), next(), next(), next(), next());
                 valid_alias(&from)?;
                 valid_alias(&to)?;
                 // Charged while buffering, before aliases resolve.
@@ -568,6 +579,7 @@ impl Builder {
                     bidirectional,
                     label,
                     technology: optional(technology),
+                    description: optional(description),
                     hint,
                     line: line.clone(),
                 });
@@ -654,6 +666,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             bidirectional: pending.bidirectional,
             label: pending.label,
             technology: pending.technology,
+            description: pending.description,
             hint: pending.hint,
             span: pending.line.span,
             context: pending.line.context,
@@ -773,6 +786,7 @@ mod tests {
             bidirectional: false,
             label: String::new(),
             technology: None,
+            description: None,
             hint: None,
             span: span(),
             context: context(),

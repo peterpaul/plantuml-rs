@@ -1401,3 +1401,115 @@ fn custom_measurers_receive_the_drawn_styles() {
         }
     }
 }
+
+#[test]
+fn relation_description_is_stored() {
+    let source = concat!(
+        "Person(a, \"A\")\nSystem(b, \"B\")\n",
+        "Rel(a, b, \"Uses\", \"HTTPS\", \"Reads the catalog\")\n",
+        "BiRel_Neighbor(b, a, \"Syncs\", \"\", \"Both ways\")\n",
+        "Rel_Back(a, b, \"Asks\", \"\", \"\")\n",
+        "Rel(a, b, \"Plain\")",
+    );
+    let p = c4(source).unwrap_or_else(|e| panic!("{e}"));
+    let relations = &model(&p).relations;
+    assert_eq!(
+        relations[0].description.as_deref(),
+        Some("Reads the catalog")
+    );
+    assert_eq!(relations[0].technology.as_deref(), Some("HTTPS"));
+    assert_eq!(relations[1].description.as_deref(), Some("Both ways"));
+    assert_eq!(relations[1].technology, None);
+    assert_eq!(relations[2].description, None);
+    assert_eq!(relations[3].description, None);
+}
+
+#[test]
+fn dollar_descr_on_rel_is_unsupported() {
+    for source in [
+        "Person(a, \"A\")\nSystem(b, \"B\")\nRel(a, b, \"x\", $descr=\"d\")",
+        "Person(a, \"A\")\nSystem(b, \"B\")\nRel_Back(a, b, \"x\", \"t\", $descr=\"d\")",
+        "Person(a, \"A\")\nSystem(b, \"B\")\nBiRel(a, b, \"x\", $descr=\"\")",
+    ] {
+        let e = err(source);
+        assert_eq!(e.code, DiagnosticCode::UnsupportedFeature, "{source}: {e}");
+        assert!(e.message.contains("$descr"), "{source}: {e}");
+    }
+}
+
+#[test]
+fn person_and_system_captions_are_drawn_above_names_inside_elements() {
+    let body = concat!(
+        "Person(p, \"Visitor\")\n",
+        "Person_Ext(q, \"Guest\")\n",
+        "SystemDb(s, \"Store\")\n",
+        "System_Ext(t, \"Bank\")\n",
+        "Container(c, \"Web\", \"Rust\")\n",
+    );
+    for font in FONTS {
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        for (name, caption) in [
+            ("Visitor", "«person»"),
+            ("Guest", "«person»"),
+            ("Store", "«system»"),
+            ("Bank", "«system»"),
+        ] {
+            let (name_bounds, _) = text_named(scene, name);
+            let (envelope, ..) = element(scene, name);
+            let inside_element: Vec<_> = texts(scene)
+                .into_iter()
+                .filter(|(t, b, _)| *t == caption && inside(b, &envelope, 0.0))
+                .collect();
+            assert_eq!(inside_element.len(), 1, "{caption} of {name} at {font}");
+            let (_, cap, style) = inside_element[0];
+            assert_eq!(style.weight, FontWeight::Regular, "{caption} at {font}");
+            assert!(
+                cap.y + cap.height <= name_bounds.y + E,
+                "{caption} above {name} at {font}"
+            );
+        }
+        let captions = texts(scene)
+            .into_iter()
+            .filter(|(t, ..)| t.starts_with('«'))
+            .count();
+        assert_eq!(captions, 4, "only Person and System kinds are captioned");
+    }
+}
+
+#[test]
+fn relation_description_inside_label_band() {
+    let body = concat!(
+        "Person(a, \"Alice\")\n",
+        "System(b, \"Bank\")\n",
+        "Rel(a, b, \"Uses\", \"HTTPS\", \"Reads the catalog\")",
+    );
+    for font in FONTS {
+        let p = laid_out(body, font);
+        let scene = &p.scenes()[0];
+        let (uses, _) = text_named(scene, "Uses");
+        let (tech, _) = text_named(scene, "[HTTPS]");
+        let (descr, descr_style) = text_named(scene, "Reads the catalog");
+        assert_eq!(descr_style.weight, FontWeight::Regular, "font {font}");
+        assert!(tech.y >= uses.y + uses.height - E, "technology below label");
+        assert!(
+            descr.y >= tech.y + tech.height - E,
+            "description below technology"
+        );
+        for (e, ..) in envelopes(scene) {
+            let overlap = descr.x < e.x + e.width
+                && e.x < descr.x + descr.width
+                && descr.y < e.y + e.height
+                && e.y < descr.y + descr.height;
+            assert!(!overlap, "description overlaps an element at font {font}");
+        }
+        for r in routes(scene) {
+            for s in r.windows(2) {
+                assert!(
+                    !common::segment_hits(&descr, s[0], s[1], 0.0),
+                    "route crosses the description at font {font}"
+                );
+            }
+        }
+    }
+}

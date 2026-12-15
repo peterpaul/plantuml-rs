@@ -140,6 +140,15 @@ struct ElementBox {
     cap: f64,
     size: (f64, f64),
 }
+/// Caption drawn above the name, using the `«...»` convention of other families.
+fn stereotype_caption(kind: C4ElementKind) -> Option<&'static str> {
+    match kind {
+        C4ElementKind::Person => Some("«person»"),
+        C4ElementKind::System => Some("«system»"),
+        C4ElementKind::Container | C4ElementKind::Component => None,
+    }
+}
+
 fn element_box(
     e: &C4Element,
     m: &TextLayout<'_, impl TextMeasurer>,
@@ -151,6 +160,9 @@ fn element_box(
         r
     };
     let mut text = Block::new();
+    if let Some(caption) = stereotype_caption(e.kind) {
+        text.push(m, colored(italic(caption, SMALL_SCALE)))?;
+    }
     text.push_lines(m, &e.label, |l| colored(bold(l, NAME_SCALE)))?;
     if let Some(t) = &e.technology {
         text.push_lines(m, &format!("[{t}]"), |l| colored(italic(l, SMALL_SCALE)))?;
@@ -344,6 +356,9 @@ pub(crate) fn layout(
         }
         if let Some(t) = &r.technology {
             label.push_lines(m, &format!("[{t}]"), |l| italic(l, SMALL_SCALE))?;
+        }
+        if let Some(d) = &r.description {
+            label.push_lines(m, d, |l| regular(l, 1.0))?;
         }
         edges.push(GroupEdgeSpec {
             from: end(r.from),
