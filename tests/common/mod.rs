@@ -1,6 +1,8 @@
 //! Shared geometry assertions for graph-family integration tests.
 #![allow(dead_code)]
 use plantuml_rs::*;
+
+pub mod crossings;
 const E: f64 = 0.01;
 pub fn rects_with_role(scene: &Scene, wanted: &[&str]) -> Vec<Bounds> {
     scene

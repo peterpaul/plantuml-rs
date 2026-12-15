@@ -139,6 +139,27 @@ A fresh pre-change baseline at `f2c3765` ([raw](benchmark-data/graph-families-ba
 
 Medians shown; p95 and all samples are in the raw files. Outputs of both engines were validated for SVG structure and every expected node and edge label before timing. The engines produce different layouts and feature sets: Java is the full implementation with Graphviz, the native renderer is a subset. These numbers are fixture-specific observations, not a general speedup or parity claim. Earlier comparison files remain historical and are not replaced.
 
+## Edge crossing metric and ratchet
+
+`tests/common/crossings.rs` measures edge crossings from scene geometry through the native pipeline. An edge route is a `Primitive::Polyline` of at least three points, or a two-point line whose endpoint is the tip of the following arrowhead polygon; closed frames, chevron arrowheads, node boxes, labels, lifelines and separators are excluded. The count is the number of proper interior crossings between straight segments of different routes; shared endpoints, collinear overlaps, T-touches and self-crossings are not counted. `tests/crossing_budget.rs` ratchets each example in `examples/diagrams`: a measured count may not exceed its recorded value, and zero-crossing examples must stay at zero. `tests/crossings.rs` checks the metric on hand-built segments and on the class-routing, components and endpoint-labels examples.
+
+Scene-geometry baseline at the time of measurement (the earlier SVG-text heuristic gave 50 crossings in 10 files; the two counts differ only where noted):
+
+| Example | Scene count | Heuristic |
+| --- | --- | --- |
+| class-routing | 12 | 12 |
+| c4-container | 7 | 8 |
+| endpoint-labels | 8 | 8 |
+| c4-component | 5 | 5 |
+| components | 5 | 5 |
+| usecase-boundary | 4 | 4 |
+| c4-context | 2 | 2 |
+| cyclic-classes | 2 | 2 |
+| objects | 2 | 2 |
+| state | 2 | 2 |
+
+All other examples measure 0. The c4-container difference is one arrowless straight relationship (`Delivers`) that the metric excludes by definition, because a two-point line without an arrowhead cannot be told apart from a separator or lifeline. Database-cylinder outlines are also counted as routes; none of them crosses an edge in these examples. The ratchet is a regression guard only and is not a layout quality target.
+
 ## Remaining gaps
 
 - States: hierarchy, regions, history, choice/fork/join/entry/exit, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.
