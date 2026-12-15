@@ -160,6 +160,8 @@ Scene-geometry baseline at the time of measurement (the earlier SVG-text heurist
 
 All other examples measure 0. The c4-container difference is one arrowless straight relationship (`Delivers`) that the metric excludes by definition, because a two-point line without an arrowhead cannot be told apart from a separator or lifeline. Database-cylinder outlines are also counted as routes; none of them crosses an edge in these examples. The ratchet is a regression guard only and is not a layout quality target.
 
+Slice B (rank node ordering): `src/layout/graph_rank.rs` refines the barycenter order by alternating top-down and bottom-up sweeps and strict adjacent transpositions, keeping the best order seen and only when it has fewer adjacent-rank crossings than the original four-sweep order. The refinement is skipped above 2000 adjacent-rank edges. Measured result: no example changed scene crossings, so every SVG stays byte-identical and the ratchet values are unchanged. The fixture `avoidable_crossing_is_removed` (rank unit test) fails on the old order and passes now. Remaining crossings in the examples are not visible to rank ordering: `rank_rows` has no virtual nodes, so edges spanning several ranks (for example `bypass`, `warm` and `log` in class-routing) are routed through gaps after ordering. Reducing them needs dummy-node ordering in the layout core.
+
 ## Remaining gaps
 
 - States: hierarchy, regions, history, choice/fork/join/entry/exit, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.
