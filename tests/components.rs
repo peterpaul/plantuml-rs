@@ -173,7 +173,7 @@ fn unknown_component_aliases_and_excluded_shapes_fail() {
         ("interface I #red\ncomponent A", 2),
         ("component A\nA --( I", 3),
         ("component A\nport p", 3),
-        ("package P {\n[A]\n}", 2),
+        ("package P {\npackage Q {\n[A]\n}\n}", 3),
         ("component A <<x>> <<y>>", 2),
         ("component A {", 2),
         ("component A #red", 2),
@@ -538,4 +538,50 @@ fn lollipop_route_ends_on_circle_boundary() {
         (distance - r).abs() < 1e-6,
         "route ends {distance} from centre"
     );
+}
+
+#[test]
+fn component_records_package_membership() {
+    let p =
+        parse("package Core {\n[Parser]\ninterface Api\n}\n[Printer]\n[Parser] --> [Printer]\n")
+            .unwrap();
+    let c = components(&p);
+    assert_eq!(c.packages.len(), 1);
+    assert_eq!(c.packages[0].alias, "Core");
+    assert_eq!(c.packages[0].label, "Core");
+    let package_of = |alias: &str| c.nodes.iter().find(|n| n.alias == alias).unwrap().package;
+    assert_eq!(package_of("Parser"), Some(0));
+    assert_eq!(package_of("Api"), Some(0));
+    assert_eq!(package_of("Printer"), None);
+    assert_eq!(c.nodes[1].kind, ComponentNodeKind::Interface);
+}
+
+#[test]
+fn nested_package_is_unsupported() {
+    let err = parse("package A {\npackage B {\n[X]\n}\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn package_note_is_unsupported() {
+    let err = parse("package A {\n[X]\nnote right of X : hi\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn unclosed_component_package_is_syntax() {
+    let err = parse("package A {\n[X]").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn component_package_with_left_to_right_direction_is_unsupported() {
+    let err = parse("left to right direction\npackage A {\n[X]\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn duplicate_component_package_is_duplicate_alias() {
+    let err = parse("package A {\n[X]\n}\npackage A {\n[Y]\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::DuplicateAlias);
 }

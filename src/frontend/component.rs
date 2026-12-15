@@ -7,7 +7,8 @@ use super::{
 };
 use crate::{
     CompiledDiagram, ComponentDiagram, ComponentLink, ComponentLinkKind, ComponentNode,
-    ComponentNodeKind, Diagnostic, DiagnosticCode, Diagram, GraphNote,
+    ComponentNodeKind, ComponentPackage, Diagnostic, DiagnosticCode, Diagram, GraphDirection,
+    GraphNote,
 };
 use std::collections::BTreeMap;
 fn unsupported(message: impl Into<String>) -> Diagnostic {
@@ -57,6 +58,13 @@ struct Builder {
     notes: Vec<GraphNote>,
     /// Block note whose literal body continues until `end note`.
     note: Option<OpenNote>,
+    packages: Vec<ComponentPackage>,
+    /// Package alias to index; aliases are unique across packages.
+    package_keys: BTreeMap<String, usize>,
+    /// Open package from a `package Name {` block; packages do not nest.
+    package: Option<usize>,
+    /// Line that opened the open package, for the unclosed-block diagnostic.
+    package_origin: Option<SourceLine>,
 }
 impl Builder {
     fn node(
@@ -77,6 +85,7 @@ impl Builder {
                     *seen = true;
                     self.nodes[*id].label = label;
                     self.nodes[*id].kind = kind;
+                    self.nodes[*id].package = self.package;
                 }
                 Ok(*id)
             }
@@ -88,6 +97,7 @@ impl Builder {
                     label,
                     stereotype: None,
                     kind,
+                    package: self.package,
                     span: line.span.clone(),
                     context: line.context.clone(),
                 });
@@ -139,6 +149,31 @@ impl Builder {
         let (alias, label) = syntax::display_declaration(rest)?;
         let id = self.node(alias, label, true, kind, line)?;
         self.nodes[id].stereotype = stereotype;
+        Ok(())
+    }
+    /// `package Name {` or `package "Name" as Id {`; the block closes with `}`.
+    fn open_package(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        if self.package.is_some() {
+            return Err(unsupported("nested component packages are not supported"));
+        }
+        let (alias, label) = syntax::declaration(rest.trim())?;
+        if self.package_keys.contains_key(&alias) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate package {alias}"),
+            ));
+        }
+        self.budget.charge()?;
+        let id = self.packages.len();
+        self.package_keys.insert(alias.clone(), id);
+        self.packages.push(ComponentPackage {
+            alias,
+            label,
+            span: line.span.clone(),
+            context: line.context.clone(),
+        });
+        self.package = Some(id);
+        self.package_origin = Some(line.clone());
         Ok(())
     }
     fn alias_suffix(&self, tail: &str) -> Result<String, Diagnostic> {
@@ -202,12 +237,20 @@ impl Builder {
             }
             return Ok(());
         }
+        if text == "}" && self.package.is_some() {
+            self.package = None;
+            self.package_origin = None;
+            return Ok(());
+        }
         if let Some(started) = graph_notes::start(
             text,
             line,
             |key| self.keys.get(key).map(|(id, _)| *id),
             &mut self.budget,
         )? {
+            if self.package.is_some() {
+                return Err(unsupported("notes inside packages are not supported"));
+            }
             match started {
                 Started::Inline(note) => self.notes.push(note),
                 Started::Block(open) => self.note = Some(open),
@@ -220,6 +263,11 @@ impl Builder {
             }
             *title = Some(label.into());
             return Ok(());
+        }
+        if let Some(rest) = text.strip_prefix("package ")
+            && let Some(rest) = rest.strip_suffix('{')
+        {
+            return self.open_package(rest, line);
         }
         if let Some(rest) = text.strip_prefix("interface")
             && rest.starts_with(char::is_whitespace)
@@ -301,6 +349,10 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
         notes: Vec::new(),
         note: None,
+        packages: Vec::new(),
+        package_keys: BTreeMap::new(),
+        package: None,
+        package_origin: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -340,6 +392,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some(open) = build.note {
         return Err(open.unclosed());
     }
+    if let Some(origin) = build.package_origin.take() {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed package"));
+    }
+    if !build.packages.is_empty() && direction == Some(GraphDirection::LeftToRight) {
+        return Err(unsupported(
+            "left to right direction is unsupported with packages",
+        ));
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -349,6 +409,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             links,
             direction: direction.unwrap_or_default(),
             notes: build.notes,
+            packages: build.packages,
         }),
     })
 }
@@ -378,6 +439,7 @@ mod tests {
             label: "A".into(),
             stereotype: None,
             kind: ComponentNodeKind::Component,
+            package: None,
             span: span.clone(),
             context: Vec::new(),
         };
@@ -397,6 +459,7 @@ mod tests {
             links: vec![link(0, 0), link(3, 0)],
             direction: Default::default(),
             notes: Vec::new(),
+            packages: Vec::new(),
         };
         let err = validate(&diagram).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -407,6 +470,7 @@ mod tests {
                 links: vec![link(0, 1)],
                 direction: Default::default(),
                 notes: Vec::new(),
+                packages: Vec::new(),
             })
             .is_err()
         );

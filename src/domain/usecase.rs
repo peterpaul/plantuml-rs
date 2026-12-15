@@ -8,6 +8,21 @@ pub struct UseCaseDiagram {
     pub direction: crate::GraphDirection,
     /// Notes on named nodes in source order; empty when the block has none.
     pub notes: Vec<GraphNote>,
+    /// System boundaries from `rectangle Name {` blocks in source order; empty when none.
+    ///
+    /// New in the use-case-boundaries slice; struct literals must set this field.
+    pub boundaries: Vec<UseCaseBoundary>,
+}
+
+/// A system boundary frame that contains use cases (`rectangle Name { ... }`).
+///
+/// Boundaries are flat: a boundary cannot nest in another, and actors are never members.
+#[derive(Debug)]
+pub struct UseCaseBoundary {
+    pub alias: String,
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
 }
 #[derive(Debug)]
 pub struct UseCaseNode {
@@ -15,6 +30,10 @@ pub struct UseCaseNode {
     pub alias: String,
     pub label: String,
     pub kind: UseCaseNodeKind,
+    /// Enclosing boundary in `UseCaseDiagram::boundaries`; `None` outside boundaries.
+    ///
+    /// New in the use-case-boundaries slice; struct literals must set this field.
+    pub boundary: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

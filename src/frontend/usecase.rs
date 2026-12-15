@@ -6,8 +6,9 @@ use super::{
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphNote, UseCaseDiagram, UseCaseLink,
-    UseCaseLinkKind as Link, UseCaseNode, UseCaseNodeKind as Kind,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphDirection, GraphNote,
+    UseCaseBoundary, UseCaseDiagram, UseCaseLink, UseCaseLinkKind as Link, UseCaseNode,
+    UseCaseNodeKind as Kind,
 };
 use std::collections::BTreeMap;
 /// Longest operators first at each position.
@@ -63,6 +64,13 @@ struct Builder {
     notes: Vec<GraphNote>,
     /// Block note whose literal body continues until `end note`.
     note: Option<OpenNote>,
+    boundaries: Vec<UseCaseBoundary>,
+    /// Boundary alias to index; aliases are unique across boundaries.
+    boundary_keys: BTreeMap<String, usize>,
+    /// Innermost open boundary, when inside a `rectangle Name {` block.
+    boundary: Option<usize>,
+    /// Line that opened the open boundary, for the unclosed-block diagnostic.
+    boundary_origin: Option<SourceLine>,
 }
 impl Builder {
     fn node(
@@ -85,6 +93,7 @@ impl Builder {
                 if explicit {
                     *seen = true;
                     self.nodes[*id].label = label;
+                    self.nodes[*id].boundary = self.boundary;
                 }
                 Ok(*id)
             }
@@ -95,6 +104,7 @@ impl Builder {
                     alias: key.clone(),
                     label,
                     kind,
+                    boundary: self.boundary,
                     span: line.span.clone(),
                     context: line.context.clone(),
                 });
@@ -105,6 +115,7 @@ impl Builder {
     }
     /// `Id` or `"Name" as Id` after `usecase` or `actor`.
     fn declare(&mut self, rest: &str, kind: Kind, line: &SourceLine) -> Result<(), Diagnostic> {
+        self.reject_actor_in_boundary(kind)?;
         for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
             let v = token.value.as_str();
             if v.starts_with("<<") || v.starts_with('#') || v.contains(['{', '}']) {
@@ -115,6 +126,40 @@ impl Builder {
         }
         let (alias, label) = syntax::display_declaration(rest)?;
         self.node(alias, label, kind, true, line).map(drop)
+    }
+    /// Actors stay outside system boundaries; they cannot be declared inside one.
+    fn reject_actor_in_boundary(&self, kind: Kind) -> Result<(), Diagnostic> {
+        if kind == Kind::Actor && self.boundary.is_some() {
+            return Err(unsupported(
+                "actors inside system boundaries are not supported; declare the actor outside",
+            ));
+        }
+        Ok(())
+    }
+    /// `rectangle Name {` or `rectangle "Name" as Id {`; the block closes with `}`.
+    fn open_boundary(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        if self.boundary.is_some() {
+            return Err(unsupported("nested system boundaries are not supported"));
+        }
+        let (alias, label) = syntax::declaration(rest.trim())?;
+        if self.boundary_keys.contains_key(&alias) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::DuplicateAlias,
+                format!("duplicate system boundary {alias}"),
+            ));
+        }
+        self.budget.charge()?;
+        let id = self.boundaries.len();
+        self.boundary_keys.insert(alias.clone(), id);
+        self.boundaries.push(UseCaseBoundary {
+            alias,
+            label,
+            span: line.span.clone(),
+            context: line.context.clone(),
+        });
+        self.boundary = Some(id);
+        self.boundary_origin = Some(line.clone());
+        Ok(())
     }
     /// `(Name)` or `(Name) as Id`.
     fn declare_paren(&mut self, text: &str, line: &SourceLine) -> Result<(), Diagnostic> {
@@ -181,12 +226,22 @@ impl Builder {
             }
             return Ok(());
         }
+        if text == "}" && self.boundary.is_some() {
+            self.boundary = None;
+            self.boundary_origin = None;
+            return Ok(());
+        }
         if let Some(started) = graph_notes::start(
             text,
             line,
             |key| self.keys.get(key).map(|(id, _)| *id),
             &mut self.budget,
         )? {
+            if self.boundary.is_some() {
+                return Err(unsupported(
+                    "notes inside system boundaries are not supported",
+                ));
+            }
             match started {
                 Started::Inline(note) => self.notes.push(note),
                 Started::Block(open) => self.note = Some(open),
@@ -200,6 +255,11 @@ impl Builder {
             *title = Some(label.into());
             return Ok(());
         }
+        if let Some(rest) = text.strip_prefix("rectangle ")
+            && let Some(rest) = rest.strip_suffix('{')
+        {
+            return self.open_boundary(rest, line);
+        }
         for (keyword, kind) in [("usecase", Kind::UseCase), ("actor", Kind::Actor)] {
             if let Some(rest) = text.strip_prefix(keyword)
                 && rest.starts_with(char::is_whitespace)
@@ -210,6 +270,7 @@ impl Builder {
         // `:Name:` is a colon actor; its text is literal, like a parenthesized name.
         if text.len() >= 2 && text.starts_with(':') && text.ends_with(':') && !text.contains(';') {
             let name = decode(text[1..text.len() - 1].trim());
+            self.reject_actor_in_boundary(Kind::Actor)?;
             if name.is_empty() {
                 return Err(syntax_error("actor name must not be empty"));
             }
@@ -286,6 +347,10 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         budget: ModelBudget::new(remaining),
         notes: Vec::new(),
         note: None,
+        boundaries: Vec::new(),
+        boundary_keys: BTreeMap::new(),
+        boundary: None,
+        boundary_origin: None,
     };
     let mut title = None;
     let mut direction = None;
@@ -325,6 +390,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some(open) = build.note {
         return Err(open.unclosed());
     }
+    if let Some(origin) = build.boundary_origin.take() {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed system boundary"));
+    }
+    if !build.boundaries.is_empty() && direction == Some(GraphDirection::LeftToRight) {
+        return Err(unsupported(
+            "left to right direction is unsupported with system boundaries",
+        ));
+    }
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,
@@ -334,6 +407,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             links,
             direction: direction.unwrap_or_default(),
             notes: build.notes,
+            boundaries: build.boundaries,
         }),
     })
 }
@@ -371,6 +445,7 @@ mod tests {
             alias: "A".into(),
             label: "A".into(),
             kind,
+            boundary: None,
             span: span.clone(),
             context: Vec::new(),
         };
@@ -390,6 +465,7 @@ mod tests {
             links: vec![link(0, 3, Link::Directed)],
             direction: Default::default(),
             notes: Vec::new(),
+            boundaries: Vec::new(),
         };
         let err = validate(&bad_index).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
@@ -399,6 +475,7 @@ mod tests {
             links: vec![link(0, 1, Link::Generalization)],
             direction: Default::default(),
             notes: Vec::new(),
+            boundaries: Vec::new(),
         };
         assert_eq!(validate(&mixed).unwrap_err().code, DiagnosticCode::Syntax);
     }

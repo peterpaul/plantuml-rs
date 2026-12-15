@@ -1,4 +1,5 @@
-use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_geometry_directed};
+use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
@@ -6,6 +7,10 @@ use crate::{
     Bounds, Diagnostic, Limits, Primitive, Scene, TextMeasurer, UseCaseDiagram,
     UseCaseLinkKind as Link, UseCaseNodeKind as Kind,
 };
+/// Horizontal and vertical padding around a boundary label inside its header.
+const BOUNDARY_HEADER_PAD: (f64, f64) = (8.0, 4.0);
+/// Minimum boundary frame size, also used for an empty boundary.
+const MIN_BOUNDARY: (f64, f64) = (120.0, 60.0);
 /// Horizontal and vertical padding of the text rectangle inscribed in a use-case ellipse.
 const PAD_X: f64 = 12.0;
 const PAD_Y: f64 = 6.0;
@@ -54,14 +59,61 @@ pub(crate) fn layout(
         });
     }
     graph_notes::extend(&u.notes, &mut sizes, &mut policies, &mut specs, m)?;
+    // Notes are top-level: they belong to no boundary.
+    let mut node_group: Vec<Option<usize>> = u.nodes.iter().map(|n| n.boundary).collect();
+    node_group.resize(sizes.len(), None);
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry =
-        layout_geometry_directed(&sizes, &specs, &policies, u.direction, pt(35.0, y), limits)?;
+    let (geometry, frames) = if u.boundaries.is_empty() {
+        (
+            layout_geometry_directed(&sizes, &specs, &policies, u.direction, pt(35.0, y), limits)?,
+            Vec::new(),
+        )
+    } else {
+        if u.direction != crate::GraphDirection::TopToBottom {
+            return Err(Diagnostic::new(
+                crate::DiagnosticCode::UnsupportedFeature,
+                "left to right direction is unsupported with system boundaries",
+            ));
+        }
+        let mut groups = Vec::with_capacity(u.boundaries.len());
+        for boundary in &u.boundaries {
+            let (w, h) = text::dimensions(m, &boundary.label)?;
+            groups.push(GroupSpec {
+                parent: None,
+                header_size: (
+                    w + 2.0 * BOUNDARY_HEADER_PAD.0,
+                    h + 2.0 * BOUNDARY_HEADER_PAD.1,
+                ),
+                min_size: MIN_BOUNDARY,
+            });
+        }
+        let group_edges: Vec<GroupEdgeSpec> = specs.iter().map(GroupEdgeSpec::from).collect();
+        let (geometry, frames): (GraphGeometry, _) = layout_grouped(
+            &sizes,
+            &node_group,
+            &groups,
+            &group_edges,
+            &policies,
+            pt(35.0, y),
+            limits,
+        )?;
+        (geometry, frames)
+    };
+    for (boundary, frame) in u.boundaries.iter().zip(&frames) {
+        scene.rect(frame.bounds, "none", "system-boundary")?;
+        text::draw(
+            &mut scene,
+            m,
+            &boundary.label,
+            frame.header.x + BOUNDARY_HEADER_PAD.0,
+            frame.header.y + BOUNDARY_HEADER_PAD.1,
+        )?;
+    }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (l, route) in u.links.iter().zip(&geometry.edges) {
         let points = &route.points;

@@ -202,7 +202,6 @@ fn malformed_and_excluded_usecase_syntax_is_diagnosed() {
         "usecase U\nU -up-> (V)",
         "usecase/ U",
         "actor/ A\nusecase U",
-        "usecase U\nrectangle R {",
         "usecase U\npackage P {",
         "usecase U\nnote left of (U) : x",
         "usecase U #red",
@@ -596,4 +595,59 @@ fn note_box_clear_of_all_nodes_and_routes() {
             common::assert_note_boxes_clear(&p.scenes()[0]);
         }
     }
+}
+
+#[test]
+fn usecase_records_boundary_membership() {
+    let p = parse("rectangle Shop {\nusecase Buy\n}\nusecase Free\nBuy --> Free").unwrap();
+    let u = usecases(&p);
+    assert_eq!(u.boundaries.len(), 1);
+    assert_eq!(u.boundaries[0].alias, "Shop");
+    assert_eq!(u.boundaries[0].label, "Shop");
+    let boundary_of = |alias: &str| u.nodes.iter().find(|n| n.alias == alias).unwrap().boundary;
+    assert_eq!(boundary_of("Buy"), Some(0));
+    assert_eq!(boundary_of("Free"), None);
+    assert_eq!(u.links[0].from, 0);
+    assert_eq!(u.links[0].to, 1);
+}
+
+#[test]
+fn actor_inside_boundary_is_unsupported() {
+    for text in [
+        "usecase U\nrectangle S {\nactor A\n}",
+        "usecase U\nrectangle S {\n:Clerk:\n}",
+    ] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
+    }
+}
+
+#[test]
+fn nested_boundary_is_unsupported() {
+    let err = parse("rectangle A {\nrectangle B {\nusecase X\n}\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn boundary_note_is_unsupported() {
+    let err = parse("rectangle S {\nusecase X\nnote right of X : hi\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn unclosed_boundary_is_syntax() {
+    let err = parse("rectangle S {\nusecase X").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn boundary_with_left_to_right_direction_is_unsupported() {
+    let err = parse("left to right direction\nrectangle S {\nusecase X\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+
+#[test]
+fn duplicate_boundary_is_duplicate_alias() {
+    let err = parse("usecase U\nrectangle S {\n}\nrectangle S {\n}").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::DuplicateAlias);
 }

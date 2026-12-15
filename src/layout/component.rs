@@ -1,4 +1,5 @@
-use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
+use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_geometry_directed};
+use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
@@ -18,6 +19,10 @@ const ICON_RESERVE: f64 = 12.0 + TAB + ICON_WIDTH + 10.0;
 const INTERFACE_DIAMETER: f64 = 24.0;
 /// Gap between an interface circle and its label.
 const INTERFACE_GAP: f64 = 6.0;
+/// Horizontal and vertical padding around a package label inside its header.
+const PACKAGE_HEADER_PAD: (f64, f64) = (8.0, 4.0);
+/// Minimum package frame size, also used for an empty package.
+const MIN_PACKAGE: (f64, f64) = (80.0, 40.0);
 pub(crate) fn layout(
     c: &ComponentDiagram,
     title: Option<&str>,
@@ -64,14 +69,61 @@ pub(crate) fn layout(
         })
         .collect();
     graph_notes::extend(&c.notes, &mut sizes, &mut policies, &mut specs, m)?;
+    // Notes are top-level: they belong to no package.
+    let mut node_group: Vec<Option<usize>> = c.nodes.iter().map(|n| n.package).collect();
+    node_group.resize(sizes.len(), None);
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
         text::draw(&mut scene, m, title, 30.0, y)?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let geometry =
-        layout_geometry_directed(&sizes, &specs, &policies, c.direction, pt(35.0, y), limits)?;
+    let (geometry, frames) = if c.packages.is_empty() {
+        (
+            layout_geometry_directed(&sizes, &specs, &policies, c.direction, pt(35.0, y), limits)?,
+            Vec::new(),
+        )
+    } else {
+        if c.direction != crate::GraphDirection::TopToBottom {
+            return Err(Diagnostic::new(
+                crate::DiagnosticCode::UnsupportedFeature,
+                "left to right direction is unsupported with packages",
+            ));
+        }
+        let mut groups = Vec::with_capacity(c.packages.len());
+        for package in &c.packages {
+            let (w, h) = text::dimensions(m, &package.label)?;
+            groups.push(GroupSpec {
+                parent: None,
+                header_size: (
+                    w + 2.0 * PACKAGE_HEADER_PAD.0,
+                    h + 2.0 * PACKAGE_HEADER_PAD.1,
+                ),
+                min_size: MIN_PACKAGE,
+            });
+        }
+        let group_edges: Vec<GroupEdgeSpec> = specs.iter().map(GroupEdgeSpec::from).collect();
+        let (geometry, frames): (GraphGeometry, _) = layout_grouped(
+            &sizes,
+            &node_group,
+            &groups,
+            &group_edges,
+            &policies,
+            pt(35.0, y),
+            limits,
+        )?;
+        (geometry, frames)
+    };
+    for (package, frame) in c.packages.iter().zip(&frames) {
+        scene.rect(frame.bounds, "none", "package")?;
+        text::draw(
+            &mut scene,
+            m,
+            &package.label,
+            frame.header.x + PACKAGE_HEADER_PAD.0,
+            frame.header.y + PACKAGE_HEADER_PAD.1,
+        )?;
+    }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
     for (l, route) in c.links.iter().zip(&geometry.edges) {
         let points = &route.points;

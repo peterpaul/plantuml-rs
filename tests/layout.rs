@@ -541,3 +541,55 @@ fn sibling_packages_are_disjoint() {
         "sibling frames overlap horizontally: {a:?} {b:?}"
     );
 }
+
+#[test]
+fn usecase_inside_system_boundary_frame() {
+    let p = layout(
+        "rectangle Shop {\nusecase Buy\nusecase Pay\n}\nactor Customer\nCustomer --> Buy\nBuy ..> Pay",
+    )
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let frames = role_rects(scene, "system-boundary");
+    assert_eq!(frames.len(), 1);
+    let frame = frames[0];
+    // Use-case ellipses are at least 40 units tall; actor figures are 16 units tall.
+    let cases: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Ellipse { bounds, .. } if bounds.height >= 40.0 => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cases.len(), 2);
+    for inner in &cases {
+        assert!(inner.x - frame.x >= 8.0, "{inner:?} in {frame:?}");
+        assert!(inner.y - frame.y >= 8.0, "{inner:?} in {frame:?}");
+        assert!(frame.x + frame.width - (inner.x + inner.width) >= 8.0);
+        assert!(frame.y + frame.height - (inner.y + inner.height) >= 8.0);
+    }
+}
+
+#[test]
+fn component_inside_package_frame() {
+    let p =
+        layout("package Core {\n[Parser]\n[Lexer]\n}\n[Printer]\n[Parser] --> [Printer]").unwrap();
+    let scene = &p.scenes()[0];
+    let frames = role_rects(scene, "package");
+    assert_eq!(frames.len(), 1);
+    let frame = frames[0];
+    let components = role_rects(scene, "component");
+    assert_eq!(components.len(), 3);
+    for inner in &components[..2] {
+        assert!(inner.x - frame.x >= 8.0, "{inner:?} in {frame:?}");
+        assert!(inner.y - frame.y >= 8.0, "{inner:?} in {frame:?}");
+        assert!(frame.x + frame.width - (inner.x + inner.width) >= 8.0);
+        assert!(frame.y + frame.height - (inner.y + inner.height) >= 8.0);
+    }
+    let outside = components[2];
+    let disjoint = outside.x + outside.width <= frame.x
+        || frame.x + frame.width <= outside.x
+        || outside.y + outside.height <= frame.y
+        || frame.y + frame.height <= outside.y;
+    assert!(disjoint, "{outside:?} overlaps {frame:?}");
+}

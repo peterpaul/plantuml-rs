@@ -8,6 +8,21 @@ pub struct ComponentDiagram {
     pub direction: crate::GraphDirection,
     /// Notes on named nodes in source order; empty when the block has none.
     pub notes: Vec<GraphNote>,
+    /// Packages from `package Name {` blocks in source order; empty when none.
+    ///
+    /// New in the component-packages slice; struct literals must set this field.
+    pub packages: Vec<ComponentPackage>,
+}
+
+/// A package frame that contains components and interfaces (`package Name { ... }`).
+///
+/// Packages are flat: a package cannot nest in another.
+#[derive(Debug)]
+pub struct ComponentPackage {
+    pub alias: String,
+    pub label: String,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
 }
 #[derive(Debug)]
 pub struct ComponentNode {
@@ -19,6 +34,10 @@ pub struct ComponentNode {
     /// Declaration form: a box component or a lollipop interface. Added in slice 21; exhaustive
     /// matches on this field and struct literals of `ComponentNode` must name it.
     pub kind: ComponentNodeKind,
+    /// Enclosing package in `ComponentDiagram::packages`; `None` outside packages.
+    ///
+    /// New in the component-packages slice; struct literals must set this field.
+    pub package: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }
