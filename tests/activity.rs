@@ -291,3 +291,108 @@ fn colon_text_without_usecase_marker_stays_activity() {
     assert_eq!(err.code, plantuml_rs::DiagnosticCode::Syntax);
     assert!(err.message.contains("unterminated :action;"), "{err}");
 }
+fn activity_of(p: &Pipeline<Validated>) -> &Activity {
+    let Diagram::Activity(a) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    a
+}
+#[test]
+fn empty_branch_label_if_parses() {
+    let p = parse("start\nif (c) then\n:A;\nendif\nstop").unwrap();
+    let a = activity_of(&p);
+    assert!(a.edges.iter().any(|e| e.label.is_empty()
+        && matches!(&a.nodes[e.to].kind, ActivityNodeKind::Action(l) if l == "A")));
+}
+#[test]
+fn elseif_chain_has_one_merge_and_branch_labels() {
+    let p = parse(
+        "start\nif (a?) then (yes)\n:A;\nelseif (b?) then (second)\n:B;\nelseif (c?) then (third)\n:C;\nelse (none)\n:D;\nendif\nstop",
+    )
+    .unwrap();
+    let a = activity_of(&p);
+    let merges = a
+        .nodes
+        .iter()
+        .filter(|n| matches!(n.kind, ActivityNodeKind::Merge))
+        .count();
+    assert_eq!(merges, 1);
+    let decision = |text: &str| {
+        a.nodes
+            .iter()
+            .position(|n| matches!(&n.kind, ActivityNodeKind::Decision(l) if l == text))
+            .unwrap()
+    };
+    let (da, db, dc) = (decision("a?"), decision("b?"), decision("c?"));
+    let action = |text: &str| {
+        a.nodes
+            .iter()
+            .position(|n| matches!(&n.kind, ActivityNodeKind::Action(l) if l == text))
+            .unwrap()
+    };
+    let edge = |from: usize, label: &str| {
+        a.edges
+            .iter()
+            .find(|e| e.from == from && e.label == label)
+            .map(|e| e.to)
+    };
+    assert_eq!(edge(da, "yes"), Some(action("A")));
+    assert_eq!(edge(da, ""), Some(db));
+    assert_eq!(edge(db, "second"), Some(action("B")));
+    assert_eq!(edge(db, ""), Some(dc));
+    assert_eq!(edge(dc, "third"), Some(action("C")));
+    assert_eq!(edge(dc, "none"), Some(action("D")));
+}
+#[test]
+fn elseif_without_final_else_exits_through_last_decision() {
+    let p = parse("start\nif (a?) then (yes)\n:A;\nelseif (b?) then (second)\n:B;\nendif\nstop")
+        .unwrap();
+    let a = activity_of(&p);
+    let db = a
+        .nodes
+        .iter()
+        .position(|n| matches!(&n.kind, ActivityNodeKind::Decision(l) if l == "b?"))
+        .unwrap();
+    assert!(a.edges.iter().any(|e| e.from == db
+        && e.label.is_empty()
+        && matches!(a.nodes[e.to].kind, ActivityNodeKind::Merge)));
+}
+#[test]
+fn detach_ends_path_without_stop_node() {
+    let p = parse("start\nif (ok?) then (yes)\ndetach\nelse (no)\n:B;\nendif\nstop").unwrap();
+    let a = activity_of(&p);
+    assert!(!a.edges.iter().any(|e| e.label == "yes"));
+    assert_eq!(
+        a.nodes
+            .iter()
+            .filter(|n| matches!(n.kind, ActivityNodeKind::Stop))
+            .count(),
+        1
+    );
+}
+#[test]
+fn kill_and_end_draw_stop_nodes() {
+    let p = parse("start\nif (c?) then (y)\nkill\nelse (n)\nend\nendif").unwrap();
+    let a = activity_of(&p);
+    assert_eq!(
+        a.nodes
+            .iter()
+            .filter(|n| matches!(n.kind, ActivityNodeKind::Stop))
+            .count(),
+        2
+    );
+    let scene = p.layout(&BundledFont).unwrap();
+    let stops = scene.scenes()[0]
+        .primitives()
+        .iter()
+        .filter(|p| matches!(p, Primitive::Ellipse { bounds, .. } if bounds.width == 24.0))
+        .count();
+    assert_eq!(stops, 2);
+}
+#[test]
+fn elseif_after_else_is_syntax() {
+    let err =
+        parse("start\nif (a) then (y)\n:A;\nelse (n)\n:B;\nelseif (c) then (z)\n:C;\nendif\nstop")
+            .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}

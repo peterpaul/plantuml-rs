@@ -9,8 +9,11 @@ use crate::{
 type Frontier = Vec<(usize, String)>;
 enum Frame {
     If {
+        /// Decision whose next branch (else or elseif) is still open.
         decision: usize,
-        then_exits: Option<Frontier>,
+        /// Exits of branches already closed (then branch and earlier elseif branches).
+        exits: Frontier,
+        has_else: bool,
         origin: SourceLine,
     },
     While {
@@ -96,6 +99,17 @@ fn condition<'a>(text: &'a str, prefix: &str, separator: &str) -> Option<(&'a st
     let (label, branch) = rest.rsplit_once(separator)?;
     (!label.trim().is_empty()).then_some((label.trim(), branch.trim()))
 }
+/// `if (c) then` with an optional `(branch label)`; `prefix` is `if (` or `elseif (`.
+fn if_condition<'a>(text: &'a str, prefix: &str) -> Option<(&'a str, &'a str)> {
+    let rest = text.strip_prefix(prefix)?;
+    let (label, branch) = if let Some(label) = rest.strip_suffix(") then") {
+        (label, "")
+    } else {
+        let (label, branch) = rest.strip_suffix(')')?.rsplit_once(") then (")?;
+        (label, branch.trim())
+    };
+    (!label.trim().is_empty()).then_some((label.trim(), branch))
+}
 fn branch_label(text: &str, keyword: &str) -> Option<String> {
     if text == keyword {
         Some(String::new())
@@ -171,7 +185,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             }
             continue;
         }
-        if text == "stop" {
+        if text == "stop" || text == "kill" || text == "end" {
             if frontier.is_empty() {
                 return Err(line.error(DiagnosticCode::Syntax, "unreachable stop"));
             }
@@ -179,7 +193,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             build.connect(std::mem::take(&mut frontier), id, &line)?;
             continue;
         }
-        if let Some((label, branch)) = condition(text, "if (", ") then (") {
+        if text == "detach" {
+            if frontier.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "unreachable detach"));
+            }
+            frontier.clear();
+            continue;
+        }
+        if let Some((label, branch)) = if_condition(text, "if (") {
             if frontier.is_empty() {
                 return Err(line.error(DiagnosticCode::Syntax, "unreachable decision"));
             }
@@ -194,40 +215,72 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             frontier.push((id, branch.into()));
             stack.push(Frame::If {
                 decision: id,
-                then_exits: None,
+                exits: Vec::new(),
+                has_else: false,
                 origin: line,
             });
+            continue;
+        }
+        if text == "elseif" || text.starts_with("elseif ") || text.starts_with("elseif(") {
+            let Some(Frame::If {
+                decision,
+                exits,
+                has_else,
+                ..
+            }) = stack.last_mut()
+            else {
+                return Err(line.error(DiagnosticCode::Syntax, "elseif requires an open if"));
+            };
+            if *has_else {
+                return Err(line.error(DiagnosticCode::Syntax, "elseif after else"));
+            }
+            let Some((label, branch)) = if_condition(text, "elseif (") else {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "elseif must have the form elseif (condition) then [(label)]",
+                ));
+            };
+            if frontier.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "unreachable decision"));
+            }
+            exits.extend(std::mem::take(&mut frontier));
+            let id = build.node(Kind::Decision(label.into()), &line)?;
+            build.connect(vec![(*decision, String::new())], id, &line)?;
+            *decision = id;
+            frontier.push((id, branch.into()));
             continue;
         }
         if let Some(branch) = branch_label(text, "else") {
             let Some(Frame::If {
                 decision,
-                then_exits,
+                exits,
+                has_else,
                 ..
             }) = stack.last_mut()
             else {
                 return Err(line.error(DiagnosticCode::Syntax, "else requires an open if"));
             };
-            if then_exits.is_some() {
+            if *has_else {
                 return Err(line.error(DiagnosticCode::Syntax, "duplicate else"));
             }
-            *then_exits = Some(std::mem::take(&mut frontier));
+            *has_else = true;
+            exits.extend(std::mem::take(&mut frontier));
             frontier.push((*decision, branch));
             continue;
         }
         if text == "endif" {
             let Some(Frame::If {
                 decision,
-                then_exits,
+                exits: closed,
+                has_else,
                 ..
             }) = stack.pop()
             else {
                 return Err(line.error(DiagnosticCode::Syntax, "endif requires an open if"));
             };
             let mut exits = std::mem::take(&mut frontier);
-            if let Some(then) = then_exits {
-                exits.extend(then);
-            } else {
+            exits.extend(closed);
+            if !has_else {
                 exits.push((decision, String::new()));
             }
             if !exits.is_empty() {
