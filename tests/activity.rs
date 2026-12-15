@@ -482,3 +482,137 @@ fn repeat_back_edge_avoids_nodes() {
         }
     }
 }
+
+fn activity_note_node(a: &Activity) -> (usize, &ActivityNodeKind) {
+    a.nodes
+        .iter()
+        .enumerate()
+        .find(|(_, n)| matches!(n.kind, ActivityNodeKind::Note { .. }))
+        .map(|(i, n)| (i, &n.kind))
+        .expect("note node")
+}
+
+#[test]
+fn note_attaches_to_previous_action() {
+    let p = parse("start\n:first;\nnote left: about first\n:second;\nstop").unwrap();
+    let a = activity_of(&p);
+    let (note, kind) = activity_note_node(a);
+    let ActivityNodeKind::Note {
+        side,
+        text,
+        attached_to,
+    } = kind
+    else {
+        unreachable!()
+    };
+    assert!(matches!(side, NoteSide::Left));
+    assert_eq!(text, "about first");
+    assert!(matches!(&a.nodes[*attached_to].kind, ActivityNodeKind::Action(l) if l == "first"));
+    // Notes stay outside control flow: no edge touches the note.
+    assert!(a.edges.iter().all(|e| e.from != note && e.to != note));
+}
+
+#[test]
+fn note_block_form_keeps_body_literal() {
+    let p =
+        parse("start\n:first;\nnote right\n:not an action;\nif (x) then\nend note\nstop").unwrap();
+    let a = activity_of(&p);
+    let (_, kind) = activity_note_node(a);
+    assert!(matches!(
+        kind,
+        ActivityNodeKind::Note { side: NoteSide::Right, text, .. } if text == ":not an action;\nif (x) then"
+    ));
+}
+
+#[test]
+fn note_before_any_node_is_syntax() {
+    let e = parse("start\nnote left: early\n:A;\nstop").unwrap_err();
+    assert_eq!(e.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unclosed_note_block_is_syntax() {
+    let e = parse("start\n:A;\nnote left\nbody\nstop").unwrap_err();
+    assert_eq!(e.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn unsupported_note_positions_stay_unsupported() {
+    for line in ["note top: x", "note bottom: x", "floating note left: x"] {
+        let e = parse(&format!("start\n:A;\n{line}\nstop")).unwrap_err();
+        assert_eq!(e.code, DiagnosticCode::UnsupportedFeature, "{line}");
+    }
+}
+
+#[test]
+fn note_box_clear_of_nodes_and_routes() {
+    let p = parse(
+        "start\nrepeat\nif (ok?) then (yes)\n:retry this long action;\nnote right: keep this retry\nelse (no)\n:A;\nendif\nrepeat while (more?) is (again)\nstop",
+    )
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let mut notes = Vec::new();
+    let mut boxes = Vec::new();
+    for prim in scene.primitives() {
+        match prim {
+            Primitive::Rect { bounds, role, .. } if role == "note" => notes.push(*bounds),
+            Primitive::RoundedRect { bounds, .. } | Primitive::Ellipse { bounds, .. } => {
+                boxes.push(*bounds)
+            }
+            Primitive::Polygon { points, .. } if points.len() == 4 => {
+                let xs = points.iter().map(|q| q.x);
+                let ys = points.iter().map(|q| q.y);
+                let x = xs.clone().fold(f64::INFINITY, f64::min);
+                let y = ys.clone().fold(f64::INFINITY, f64::min);
+                boxes.push(Bounds {
+                    x,
+                    y,
+                    width: xs.fold(f64::NEG_INFINITY, f64::max) - x,
+                    height: ys.fold(f64::NEG_INFINITY, f64::max) - y,
+                });
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(notes.len(), 1);
+    let note = notes[0];
+    let overlaps = |r: &Bounds| {
+        note.x < r.x + r.width - 0.5
+            && note.x + note.width > r.x + 0.5
+            && note.y < r.y + r.height - 0.5
+            && note.y + note.height > r.y + 0.5
+    };
+    for r in &boxes {
+        assert!(!overlaps(r), "note {note:?} overlaps node {r:?}");
+    }
+    for prim in scene.primitives() {
+        if let Primitive::Polyline {
+            points,
+            dashed: false,
+        } = prim
+        {
+            for pair in points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let hit_x = a.x.min(b.x) < note.x + note.width - 0.5 && a.x.max(b.x) > note.x + 0.5;
+                let hit_y =
+                    a.y.min(b.y) < note.y + note.height - 0.5 && a.y.max(b.y) > note.y + 0.5;
+                assert!(!(hit_x && hit_y), "route {a:?}-{b:?} crosses note {note:?}");
+            }
+        }
+    }
+    assert!(
+        scene
+            .primitives()
+            .iter()
+            .any(|p| matches!(p, Primitive::Polyline { dashed: true, .. })),
+        "dashed connector"
+    );
+}
+
+#[test]
+fn second_note_on_same_side_is_unsupported() {
+    let e = parse("start\n:A;\nnote left: one\nnote left: two\nstop").unwrap_err();
+    assert_eq!(e.code, DiagnosticCode::UnsupportedFeature);
+}

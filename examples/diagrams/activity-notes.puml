@@ -1,0 +1,18 @@
+@startuml
+title Order checkout
+start
+:Validate cart;
+note left: Prices are checked
+if (Stock available?) then (yes)
+:Reserve items;
+note right
+Reservation holds
+for 15 minutes
+end note
+else (no)
+:Notify customer;
+endif
+:Charge payment;
+note right: Retries on timeout
+stop
+@enduml

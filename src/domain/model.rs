@@ -248,6 +248,18 @@ pub enum ActivityNodeKind {
     Decision(String),
     Merge,
     Stop,
+    /// Note attached to the action or decision `attached_to`; outside control flow.
+    Note {
+        side: NoteSide,
+        text: String,
+        attached_to: usize,
+    },
+}
+/// Side of the attached node on which an activity note is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteSide {
+    Left,
+    Right,
 }
 #[derive(Debug)]
 pub struct ActivityEdge {

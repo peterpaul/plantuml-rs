@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{
     Activity, ActivityEdge, ActivityNode, ActivityNodeKind as Kind, CompiledDiagram, Diagnostic,
-    DiagnosticCode, Diagram,
+    DiagnosticCode, Diagram, NoteSide,
 };
 type Frontier = Vec<(usize, String)>;
 enum Frame {
@@ -39,6 +39,8 @@ struct Builder {
     nodes: Vec<ActivityNode>,
     edges: Vec<ActivityEdge>,
     budget: ModelBudget,
+    /// Most recent action or decision; notes attach to it.
+    last_attachable: Option<usize>,
 }
 impl Builder {
     fn node(&mut self, kind: Kind, line: &SourceLine) -> Result<usize, Diagnostic> {
@@ -46,12 +48,43 @@ impl Builder {
             .charge()
             .map_err(|e| line.error(e.code, e.message))?;
         let id = self.nodes.len();
+        if matches!(kind, Kind::Action(_) | Kind::Decision(_)) {
+            self.last_attachable = Some(id);
+        }
         self.nodes.push(ActivityNode {
             kind,
             span: line.span.clone(),
             context: line.context.clone(),
         });
         Ok(id)
+    }
+    /// Adds a note outside control flow, attached to the most recent action or decision.
+    fn note(&mut self, side: NoteSide, text: String, line: &SourceLine) -> Result<(), Diagnostic> {
+        let Some(attached_to) = self.last_attachable else {
+            return Err(line.error(
+                DiagnosticCode::Syntax,
+                "activity note must follow an action or decision",
+            ));
+        };
+        let taken = self.nodes.iter().any(|n| {
+            matches!(&n.kind, Kind::Note { side: s, attached_to: t, .. }
+                if *s == side && *t == attached_to)
+        });
+        if taken {
+            return Err(line.error(
+                DiagnosticCode::UnsupportedFeature,
+                "only one note per side is supported on an activity node",
+            ));
+        }
+        self.node(
+            Kind::Note {
+                side,
+                text,
+                attached_to,
+            },
+            line,
+        )?;
+        Ok(())
     }
     fn edge(
         &mut self,
@@ -131,10 +164,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         nodes: Vec::new(),
         edges: Vec::new(),
         budget: ModelBudget::new(remaining),
+        last_attachable: None,
     };
     let mut frontier = Vec::new();
     let mut stack: Vec<Frame> = Vec::new();
     let mut action: Option<(String, SourceLine)> = None;
+    let mut note_block: Option<(NoteSide, Vec<String>, SourceLine)> = None;
     let mut title = None;
     for line in block.lines {
         let text = line.text.trim();
@@ -145,6 +180,19 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             if text.ends_with(';') {
                 build.action(std::mem::take(label), &mut frontier, origin)?;
                 action = None;
+            }
+            continue;
+        }
+        if let Some((_, body, _)) = &mut note_block {
+            if text == "end note" {
+                let (side, body, origin) = note_block.take().expect("open note block");
+                let body = body.join("\n");
+                if body.trim().is_empty() {
+                    return Err(origin.error(DiagnosticCode::Syntax, "note text must not be empty"));
+                }
+                build.note(side, body, &origin)?;
+            } else {
+                body.push(text.to_owned());
             }
             continue;
         }
@@ -191,6 +239,31 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 action = Some((label.into(), line));
             }
             continue;
+        }
+        if let Some(rest) = text.strip_prefix("note ") {
+            let side = if let Some(tail) = rest.strip_prefix("left") {
+                Some((NoteSide::Left, tail))
+            } else {
+                rest.strip_prefix("right")
+                    .map(|tail| (NoteSide::Right, tail))
+            };
+            if let Some((side, tail)) = side {
+                let tail = tail.trim();
+                if tail.is_empty() {
+                    note_block = Some((side, Vec::new(), line));
+                    continue;
+                }
+                if let Some(body) = tail.strip_prefix(':') {
+                    let body = body.trim();
+                    if body.is_empty() {
+                        return Err(
+                            line.error(DiagnosticCode::Syntax, "note text must not be empty")
+                        );
+                    }
+                    build.note(side, body.into(), &line)?;
+                    continue;
+                }
+            }
         }
         if text == "stop" || text == "kill" || text == "end" {
             if frontier.is_empty() {
@@ -390,6 +463,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some((_, origin)) = action {
         return Err(origin.error(DiagnosticCode::Syntax, "unterminated :action;"));
     }
+    if let Some((_, _, origin)) = note_block {
+        return Err(origin.error(
+            DiagnosticCode::Syntax,
+            "unclosed note block; expected end note",
+        ));
+    }
     if let Some(frame) = stack.last() {
         return Err(frame
             .origin()
@@ -421,6 +500,19 @@ pub(crate) fn validate(activity: &Activity) -> Result<(), Diagnostic> {
     if let Some(id) = activity.open_exits.first() {
         return Err(error(&activity.nodes[*id], "activity path requires stop"));
     }
+    for node in &activity.nodes {
+        if let Kind::Note { attached_to, .. } = node.kind
+            && !matches!(
+                activity.nodes[attached_to].kind,
+                Kind::Action(_) | Kind::Decision(_)
+            )
+        {
+            return Err(error(
+                node,
+                "activity note must attach to an action or decision",
+            ));
+        }
+    }
     let mut adj = vec![Vec::new(); activity.nodes.len()];
     for e in &activity.edges {
         adj[e.from].push(e.to);
@@ -442,7 +534,8 @@ pub(crate) fn validate(activity: &Activity) -> Result<(), Diagnostic> {
             }
         }
     }
-    if let Some(id) = seen.iter().position(|v| !*v) {
+    let is_note = |id: usize| matches!(activity.nodes[id].kind, Kind::Note { .. });
+    if let Some(id) = (0..seen.len()).find(|&id| !seen[id] && !is_note(id)) {
         return Err(error(&activity.nodes[id], "unreachable activity node"));
     }
     if !activity.nodes.iter().any(|n| matches!(n.kind, Kind::Stop)) {

@@ -1,8 +1,8 @@
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Activity, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits, Primitive,
-    Scene, TextMeasurer,
+    Activity, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits, NoteSide,
+    Primitive, Scene, TextMeasurer,
 };
 use std::collections::{BTreeSet, VecDeque};
 fn label(kind: &Kind) -> &str {
@@ -11,6 +11,9 @@ fn label(kind: &Kind) -> &str {
         _ => "",
     }
 }
+/// Horizontal space between an attached note and its target node.
+const NOTE_GAP: f64 = 20.0;
+
 pub(crate) fn layout(
     a: &Activity,
     title: Option<&str>,
@@ -18,6 +21,9 @@ pub(crate) fn layout(
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
     let n = a.nodes.len();
+    // Notes sit outside control flow: they have no edges and no rank or row.
+    let is_flow = |i: usize| !matches!(a.nodes[i].kind, Kind::Note { .. });
+    let flow_count = (0..n).filter(|i| is_flow(*i)).count();
     let mut adj = vec![Vec::new(); n];
     let mut indegree = vec![0usize; n];
     for e in &a.edges {
@@ -26,7 +32,9 @@ pub(crate) fn layout(
             indegree[e.to] += 1;
         }
     }
-    let mut queue: VecDeque<_> = (0..n).filter(|i| indegree[*i] == 0).collect();
+    let mut queue: VecDeque<_> = (0..n)
+        .filter(|i| is_flow(*i) && indegree[*i] == 0)
+        .collect();
     let mut ranks = vec![0usize; n];
     let mut visited = 0;
     while let Some(id) = queue.pop_front() {
@@ -39,7 +47,7 @@ pub(crate) fn layout(
             }
         }
     }
-    if visited != n {
+    if visited != flow_count {
         return Err(Diagnostic::new(
             DiagnosticCode::Syntax,
             "forward activity edges must be acyclic",
@@ -54,11 +62,34 @@ pub(crate) fn layout(
             Kind::Merge => (16.0, 16.0),
             Kind::Decision(_) => ((w * 2.0 + 48.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
             Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
+            Kind::Note { ref text, .. } => {
+                let (w, h) = text::dimensions(m, text)?;
+                (w + 24.0, h + 16.0)
+            }
         });
+    }
+    // Each attached note takes a horizontal pad beside its target, so neighbours keep clear.
+    let mut left_pad = vec![0.0; n];
+    let mut right_pad = vec![0.0; n];
+    let mut note_height = vec![0.0; n];
+    for (id, node) in a.nodes.iter().enumerate() {
+        if let Kind::Note {
+            side, attached_to, ..
+        } = &node.kind
+        {
+            let pad = sizes[id].0 + NOTE_GAP;
+            match side {
+                NoteSide::Left => left_pad[*attached_to] += pad,
+                NoteSide::Right => right_pad[*attached_to] += pad,
+            }
+            note_height[*attached_to] = f64::max(note_height[*attached_to], sizes[id].1);
+        }
     }
     let mut rows = vec![Vec::new(); ranks.iter().max().copied().unwrap_or(0) + 1];
     for (id, rank) in ranks.iter().enumerate() {
-        rows[*rank].push(id);
+        if is_flow(id) {
+            rows[*rank].push(id);
+        }
     }
     let mut edge_label_width: f64 = 0.0;
     let mut edge_label_height: f64 = 0.0;
@@ -72,7 +103,9 @@ pub(crate) fn layout(
     let widths: Vec<f64> = rows
         .iter()
         .map(|row| {
-            row.iter().map(|id| sizes[*id].0).sum::<f64>()
+            row.iter()
+                .map(|id| sizes[*id].0 + left_pad[*id] + right_pad[*id])
+                .sum::<f64>()
                 + gap * row.len().saturating_sub(1) as f64
         })
         .collect();
@@ -97,18 +130,41 @@ pub(crate) fn layout(
     for (row_index, row) in rows.iter().enumerate() {
         row_tops[row_index] = y;
         let mut x = left_margin + (total - widths[row_index]) / 2.0;
-        let h = row.iter().map(|id| sizes[*id].1).fold(0.0, f64::max);
+        let h = row
+            .iter()
+            .map(|id| f64::max(sizes[*id].1, note_height[*id]))
+            .fold(0.0, f64::max);
         for &id in row {
+            x += left_pad[id];
             boxes[id] = Bounds {
                 x,
                 y: y + (h - sizes[id].1) / 2.0,
                 width: sizes[id].0,
                 height: sizes[id].1,
             };
-            x += sizes[id].0 + gap;
+            x += sizes[id].0 + right_pad[id] + gap;
         }
         row_bottoms[row_index] = y + h;
         y += h + vertical_gap;
+    }
+    for (id, node) in a.nodes.iter().enumerate() {
+        if let Kind::Note {
+            side, attached_to, ..
+        } = &node.kind
+        {
+            let target = boxes[*attached_to];
+            let (w, h) = sizes[id];
+            let x = match side {
+                NoteSide::Left => target.x - NOTE_GAP - w,
+                NoteSide::Right => target.x + target.width + NOTE_GAP,
+            };
+            boxes[id] = Bounds {
+                x,
+                y: target.y + target.height / 2.0 - h / 2.0,
+                width: w,
+                height: h,
+            };
+        }
     }
     let mut back_lane = 0usize;
     let mut bypass_lane = 0usize;
@@ -238,6 +294,21 @@ pub(crate) fn layout(
                     ],
                     fill: m.presentation.node_fill.clone(),
                 })?;
+            }
+            Kind::Note {
+                side,
+                text,
+                attached_to,
+            } => {
+                let target = boxes[*attached_to];
+                let cy = target.y + target.height / 2.0;
+                let (start, end) = match side {
+                    NoteSide::Left => (pt(b.x + b.width, cy), pt(target.x, cy)),
+                    NoteSide::Right => (pt(target.x + target.width, cy), pt(b.x, cy)),
+                };
+                scene.line(vec![start, end], true)?;
+                scene.rect(b, "#fef9c3", "note")?;
+                text::draw(&mut scene, m, text, b.x + 12.0, b.y + 8.0)?;
             }
         }
     }
