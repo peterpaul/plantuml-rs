@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="686.24" height="542.77" viewBox="0 0 686.24 542.77" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
+<text x="28.00" y="40.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Side and span notes</text>
+<rect x="143.85" y="67.64" width="70.00" height="40.00" fill="#eff6ff" data-role="participant"/>
+<text x="155.85" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Client</text>
+<polyline fill="none" points="178.85,119.64 178.85,518.77 " stroke-dasharray="6 4"/>
+<rect x="263.85" y="67.64" width="79.25" height="40.00" fill="#eff6ff" data-role="participant"/>
+<text x="275.85" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Gateway</text>
+<polyline fill="none" points="303.48,119.64 303.48,518.77 " stroke-dasharray="6 4"/>
+<rect x="420.88" y="67.64" width="70.68" height="40.00" fill="#eff6ff" data-role="participant"/>
+<text x="432.88" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Service</text>
+<polyline fill="none" points="456.22,119.64 456.22,518.77 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="178.85,183.28 303.48,183.28 "/>
+<polygon fill="#334155" points="303.48,183.28 294.48,187.78 294.48,178.78 "/>
+<text x="190.85" y="156.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">request</text>
+<rect x="25.00" y="191.28" width="143.85" height="55.28" fill="#fef9c3" data-role="note"/>
+<text x="37.00" y="211.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retries are</text>
+<text x="37.00" y="231.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">owned by the client</text>
+<polyline fill="none" points="303.48,298.20 456.22,298.20 "/>
+<polygon fill="#334155" points="456.22,298.20 447.22,302.70 447.22,293.70 "/>
+<text x="315.48" y="271.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">forward</text>
+<rect x="291.48" y="306.20" width="176.74" height="35.64" fill="#fef9c3" data-role="note"/>
+<text x="303.48" y="326.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">one trust boundary</text>
+<rect x="466.22" y="353.84" width="196.02" height="35.64" fill="#fef9c3" data-role="note"/>
+<text x="478.22" y="374.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">cache lookups happen here</text>
+<polyline fill="none" points="456.22,441.12 303.48,441.12 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="303.48,441.12 312.48,436.62 312.48,445.62 "/>
+<text x="315.48" y="414.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">response</text>
+<polyline fill="none" points="303.48,488.77 178.85,488.77 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="178.85,488.77 187.85,484.27 187.85,493.27 "/>
+<text x="190.85" y="461.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reply</text>
+</g>
+</svg>

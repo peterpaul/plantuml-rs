@@ -39,7 +39,9 @@ impl LiteralScope {
         {
             self.class_body = true;
         }
-        if text.starts_with("note over ")
+        if (text.starts_with("note over ")
+            || text.starts_with("note left of ")
+            || text.starts_with("note right of "))
             && super::syntax::split_label(text).1.is_empty()
             && super::syntax::split_label(text).0.len() == text.len()
         {
@@ -130,6 +132,8 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
                 match &mut e.kind {
                     Event::Message { label, .. }
                     | Event::Note { label, .. }
+                    | Event::SideNote { label, .. }
+                    | Event::SpanNote { label, .. }
                     | Event::FragmentStart { label, .. }
                     | Event::Else(label) => *label = decode(label),
                     _ => {}

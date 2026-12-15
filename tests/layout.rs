@@ -246,3 +246,57 @@ fn empty_else_label_draws_no_bracket_text() {
     assert!(texts.contains(&"par [a]"), "{texts:?}");
     assert!(!texts.iter().any(|t| t.contains("[]")), "{texts:?}");
 }
+fn role_rects(scene: &Scene, role: &str) -> Vec<Bounds> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Rect {
+                bounds, role: r, ..
+            } if r == role => Some(*bounds),
+            _ => None,
+        })
+        .collect()
+}
+fn participant_centers(scene: &Scene) -> Vec<f64> {
+    role_rects(scene, "participant")
+        .iter()
+        .map(|b| b.x + b.width / 2.0)
+        .collect()
+}
+#[test]
+fn left_note_box_ends_before_its_lifeline() {
+    let p = layout("A -> B: hi\nnote left of B : side note text").unwrap();
+    let scene = &p.scenes()[0];
+    let lifeline = participant_centers(scene)[1];
+    let note = role_rects(scene, "note")[0];
+    assert!(note.x + note.width <= lifeline - 4.0);
+    assert!(note.x >= 0.0);
+}
+#[test]
+fn right_note_starts_after_lifeline() {
+    let p = layout("A -> B: hi\nnote right of A : side note text").unwrap();
+    let scene = &p.scenes()[0];
+    let lifeline = participant_centers(scene)[0];
+    let note = role_rects(scene, "note")[0];
+    assert!(note.x >= lifeline + 4.0);
+    assert!(note.x + note.width <= scene.bounds().width);
+}
+#[test]
+fn left_note_on_first_participant_fits_bounds() {
+    let p = layout("A -> B: hi\nnote left of A : a much longer side note text").unwrap();
+    let scene = &p.scenes()[0];
+    let note = role_rects(scene, "note")[0];
+    assert!(note.x >= 0.0);
+    assert!(note.x + note.width <= participant_centers(scene)[0] - 4.0);
+}
+#[test]
+fn span_note_covers_both_lifelines() {
+    let p =
+        layout("participant A\nparticipant B\nparticipant C\nnote over A, C : spanning").unwrap();
+    let scene = &p.scenes()[0];
+    let centers = participant_centers(scene);
+    let note = role_rects(scene, "note")[0];
+    assert!(note.x <= centers[0]);
+    assert!(note.x + note.width >= centers[2]);
+}

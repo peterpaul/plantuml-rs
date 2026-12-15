@@ -52,6 +52,75 @@ fn take_number(numbering: &mut Option<(u64, u64)>) -> Result<Option<u64>, Diagno
     Ok(Some(value))
 }
 
+/// Where a note is attached: one lifeline, the side of one lifeline, or the span of two.
+#[derive(Clone, Copy)]
+enum NoteTarget {
+    Over(usize),
+    Side { over: usize, right: bool },
+    Span { first: usize, last: usize },
+}
+
+fn note_kind(target: NoteTarget, label: String) -> Event {
+    match target {
+        NoteTarget::Over(over) => Event::Note { over, label },
+        NoteTarget::Side { over, right } => Event::SideNote { over, right, label },
+        NoteTarget::Span { first, last } => Event::SpanNote { first, last, label },
+    }
+}
+
+/// `note left of X` / `note right of X` prefix; returns (right, remainder).
+fn side_note(text: &str) -> Option<(bool, &str)> {
+    text.strip_prefix("note left of ")
+        .map(|rest| (false, rest))
+        .or_else(|| text.strip_prefix("note right of ").map(|rest| (true, rest)))
+}
+
+/// Resolves a participant that must already be declared (notes never create participants).
+fn known_participant(aliases: &BTreeMap<String, usize>, name: &str) -> Result<usize, Diagnostic> {
+    let tokens = syntax::tokens(name)?;
+    if tokens.len() != 1 || (!tokens[0].quoted && !syntax::identifier(&tokens[0].value)) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "unsupported note participant",
+        ));
+    }
+    aliases.get(&tokens[0].value).copied().ok_or_else(|| {
+        Diagnostic::new(
+            DiagnosticCode::UnknownIdentifier,
+            format!("unknown note participant {}", tokens[0].value),
+        )
+    })
+}
+
+/// Resolves a participant, declaring it on first use.
+fn ensure_participant(
+    aliases: &mut BTreeMap<String, usize>,
+    participants: &mut Vec<Participant>,
+    budget: &mut syntax::ModelBudget,
+    name: &str,
+) -> Result<usize, Diagnostic> {
+    let t = syntax::tokens(name)?;
+    if t.len() != 1 || (!t[0].quoted && !syntax::identifier(&t[0].value)) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "unsupported participant identifier or arrow",
+        ));
+    }
+    let name = &t[0].value;
+    if let Some(id) = aliases.get(name) {
+        return Ok(*id);
+    }
+    let id = participants.len();
+    aliases.insert(name.clone(), id);
+    budget.charge()?;
+    participants.push(Participant {
+        alias: name.clone(),
+        label: name.clone(),
+        actor: false,
+    });
+    Ok(id)
+}
+
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     let mut budget = syntax::ModelBudget::new(remaining);
     let mut participants = Vec::new();
@@ -61,19 +130,16 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut numbering: Option<(u64, u64)> = None;
     // Unanswered messages as (caller, callee), most recent last; `return` pops one.
     let mut pending: Vec<(usize, usize)> = Vec::new();
-    let mut note: Option<(usize, Vec<String>, super::blocks::SourceLine)> = None;
+    let mut note: Option<(NoteTarget, Vec<String>, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
-        if let Some((over, label, origin)) = &mut note {
+        if let Some((target, label, origin)) = &mut note {
             if text == "end note" {
                 budget
                     .charge()
                     .map_err(|error| line.error(error.code, error.message))?;
                 events.push(SequenceEvent {
-                    kind: Event::Note {
-                        over: *over,
-                        label: label.join("\n"),
-                    },
+                    kind: note_kind(*target, label.join("\n")),
                     span: origin.span.clone(),
                     context: origin.context.clone(),
                 });
@@ -141,43 +207,57 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     return Ok(());
                 }
             }
-            let mut ensure = |name: &str| -> Result<usize, Diagnostic> {
-                let t = syntax::tokens(name)?;
-                if t.len() != 1 || (!t[0].quoted && !syntax::identifier(&t[0].value)) {
-                    return Err(Diagnostic::new(
-                        DiagnosticCode::UnsupportedFeature,
-                        "unsupported participant identifier or arrow",
-                    ));
-                }
-                let name = &t[0].value;
-                if let Some(id) = aliases.get(name) {
-                    return Ok(*id);
-                }
-                let id = participants.len();
-                aliases.insert(name.clone(), id);
-                budget.charge()?;
-                participants.push(Participant {
-                    alias: name.clone(),
-                    label: name.clone(),
-                    actor: false,
-                });
-                Ok(id)
-            };
             let kind = if let Some(name) = text.strip_prefix("activate ") {
-                Event::Activate(ensure(name)?)
+                Event::Activate(ensure_participant(
+                    &mut aliases,
+                    &mut participants,
+                    &mut budget,
+                    name,
+                )?)
             } else if let Some(name) = text.strip_prefix("deactivate ") {
-                Event::Deactivate(ensure(name)?)
+                Event::Deactivate(ensure_participant(
+                    &mut aliases,
+                    &mut participants,
+                    &mut budget,
+                    name,
+                )?)
             } else if let Some(rest) = text.strip_prefix("note over ") {
                 let (name, label) = syntax::split_label(rest);
-                let over = ensure(name)?;
+                let target = match name.split_once(',') {
+                    Some((first, last)) => {
+                        let first = known_participant(&aliases, first)?;
+                        let last = known_participant(&aliases, last)?;
+                        if first == last {
+                            return Err(Diagnostic::new(
+                                DiagnosticCode::UnsupportedFeature,
+                                "note over a span needs two different participants",
+                            ));
+                        }
+                        NoteTarget::Span { first, last }
+                    }
+                    None => NoteTarget::Over(ensure_participant(
+                        &mut aliases,
+                        &mut participants,
+                        &mut budget,
+                        name,
+                    )?),
+                };
                 if name.len() == rest.len() {
-                    note = Some((over, Vec::new(), line.clone()));
+                    note = Some((target, Vec::new(), line.clone()));
                     return Ok(());
                 }
-                Event::Note {
-                    over,
-                    label: label.into(),
+                note_kind(target, label.into())
+            } else if let Some((right, rest)) = side_note(text) {
+                let (name, label) = syntax::split_label(rest);
+                let target = NoteTarget::Side {
+                    over: known_participant(&aliases, name)?,
+                    right,
+                };
+                if name.len() == rest.len() {
+                    note = Some((target, Vec::new(), line.clone()));
+                    return Ok(());
                 }
+                note_kind(target, label.into())
             } else if text == "end" {
                 Event::FragmentEnd
             } else if text == "else" || text.starts_with("else ") {
@@ -206,8 +286,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         format!("unsupported sequence statement: {text}"),
                     )
                 })?;
-                let a = ensure(from)?;
-                let b = ensure(to)?;
+                let a = ensure_participant(&mut aliases, &mut participants, &mut budget, from)?;
+                let b = ensure_participant(&mut aliases, &mut participants, &mut budget, to)?;
                 let (from, to) = if arrow.starts_with('<') {
                     (b, a)
                 } else {

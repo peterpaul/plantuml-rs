@@ -27,6 +27,9 @@ pub(crate) fn layout(
         }
     }
     let mut constraints = vec![Vec::new(); n];
+    // Room needed left of the first lifeline and right of the last one by side notes.
+    let mut lead = 0.0_f64;
+    let mut reach = 0.0_f64;
     let mut max_depth = vec![0usize; n];
     let mut depth = vec![0usize; n];
     for e in &s.events {
@@ -52,13 +55,26 @@ pub(crate) fn layout(
                     constraints[right + 1].push((right, w + 65.0 + depth[*from] as f64 * 5.0));
                 }
             }
+            Event::SideNote { over, right, label } => {
+                let w = text::dimensions(m, label)?.0 + 24.0;
+                match (*right, *over) {
+                    (true, o) if o + 1 < n => constraints[o + 1].push((o, w + 20.0)),
+                    (true, _) => reach = reach.max(w + 20.0),
+                    (false, 0) => lead = lead.max(w + 35.0),
+                    (false, o) => constraints[o].push((o - 1, w + 20.0)),
+                }
+            }
+            Event::SpanNote { first, last, label } => {
+                let w = text::dimensions(m, label)?.0;
+                constraints[(*first).max(*last)].push(((*first).min(*last), w + 36.0));
+            }
             _ => {}
         }
     }
     let mut x = vec![0.0; n];
     for i in 0..n {
         x[i] = if i == 0 {
-            widths[i] / 2.0 + 55.0
+            (widths[i] / 2.0 + 55.0).max(lead)
         } else {
             x[i - 1] + widths[i - 1] / 2.0 + widths[i] / 2.0 + 50.0 + max_depth[i - 1] as f64 * 5.0
         };
@@ -89,9 +105,11 @@ pub(crate) fn layout(
                     + 28.0
                     + if from == to { 18.0 } else { 0.0 }
             }
-            Event::Note { label, .. } | Event::FragmentStart { label, .. } | Event::Else(label) => {
-                text::dimensions(m, label)?.1 + 28.0
-            }
+            Event::Note { label, .. }
+            | Event::SideNote { label, .. }
+            | Event::SpanNote { label, .. }
+            | Event::FragmentStart { label, .. }
+            | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
             _ => 24.0,
         };
         events.push((e, y, h));
@@ -169,7 +187,8 @@ pub(crate) fn layout(
     }
     let mut depths = vec![0usize; n];
     let left = 25.0;
-    let right = x[n - 1] + widths[n - 1] / 2.0 + 30.0 + max_depth[n - 1] as f64 * 5.0;
+    let right = (x[n - 1] + widths[n - 1] / 2.0 + 30.0 + max_depth[n - 1] as f64 * 5.0)
+        .max(x[n - 1] + reach);
     let mut fragments = Vec::new();
     let endpoint = |id: usize, side: f64, depths: &[usize]| {
         if depths[id] == 0 {
@@ -242,6 +261,41 @@ pub(crate) fn layout(
                 if !label.is_empty() {
                     text::draw(&mut scene, m, &format!("[{label}]"), left + 10.0, y + 4.0)?;
                 }
+            }
+            Event::SideNote { over, right, label } => {
+                let (w, hh) = text::dimensions(m, label)?;
+                let xx = if *right {
+                    x[*over] + 10.0
+                } else {
+                    x[*over] - 10.0 - (w + 24.0)
+                };
+                scene.rect(
+                    Bounds {
+                        x: xx,
+                        y,
+                        width: w + 24.0,
+                        height: hh + 16.0,
+                    },
+                    "#fef9c3",
+                    "note",
+                )?;
+                text::draw(&mut scene, m, label, xx + 12.0, y + 8.0)?;
+            }
+            Event::SpanNote { first, last, label } => {
+                let (_, hh) = text::dimensions(m, label)?;
+                let lo = x[*first].min(x[*last]);
+                let hi = x[*first].max(x[*last]);
+                scene.rect(
+                    Bounds {
+                        x: lo - 12.0,
+                        y,
+                        width: hi - lo + 24.0,
+                        height: hh + 16.0,
+                    },
+                    "#fef9c3",
+                    "note",
+                )?;
+                text::draw(&mut scene, m, label, lo, y + 8.0)?;
             }
             Event::FragmentEnd => {
                 let (start, depth) = fragments.pop().expect("validated fragment");

@@ -62,6 +62,18 @@ pub enum SequenceEventKind {
         over: usize,
         label: String,
     },
+    /// `note left of A` / `note right of A`: a box beside one lifeline.
+    SideNote {
+        over: usize,
+        right: bool,
+        label: String,
+    },
+    /// `note over A, B`: a box spanning the lifelines of two participants.
+    SpanNote {
+        first: usize,
+        last: usize,
+        label: String,
+    },
     FragmentStart {
         kind: String,
         label: String,

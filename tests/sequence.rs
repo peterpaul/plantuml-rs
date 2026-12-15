@@ -408,3 +408,80 @@ fn fragment_label_may_contain_arrows() {
     assert_eq!(labels, vec!["[cache] --> [db]"]);
     assert_eq!(messages(s), vec![(0, 1, false, "m")]);
 }
+#[test]
+fn note_over_list_keeps_order() {
+    let p = parse("participant A\nparticipant B\nnote over B, A : shared").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let spans: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::SpanNote { first, last, label } => {
+                Some((*first, *last, label.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(spans, vec![(1, 0, "shared")]);
+}
+#[test]
+fn side_notes_record_side_and_target() {
+    let p = parse("participant A\nparticipant B\nnote left of A : l\nnote right of B : r").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let sides: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::SideNote { over, right, label } => {
+                Some((*over, *right, label.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sides, vec![(0, false, "l"), (1, true, "r")]);
+}
+#[test]
+fn note_left_of_unknown_participant_is_unknown_identifier() {
+    let err = parse("participant A\nnote left of Z : x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
+}
+#[test]
+fn block_side_and_span_notes_keep_lines() {
+    let p = parse(
+        "participant A\nparticipant B\nnote right of A\nfirst\n\nsecond\nend note\nnote over A, B\nspan\nend note",
+    )
+    .unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let labels: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::SideNote { label, .. }
+            | SequenceEventKind::SpanNote { label, .. } => Some(label.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(labels, vec!["first\n\nsecond", "span"]);
+}
+#[test]
+fn unsupported_note_forms_stay_explicit() {
+    for text in [
+        "note across : x",
+        "note top of A : x",
+        "note over A, A : x",
+        "note over A, B, C : x",
+        "note left of A #red : x",
+    ] {
+        let err = parse(&format!(
+            "participant A\nparticipant B\nparticipant C\n{text}"
+        ))
+        .unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::UnsupportedFeature, "{text}");
+    }
+}

@@ -1,0 +1,15 @@
+@startuml
+title Side and span notes
+participant Client
+participant Gateway
+participant Service
+Client -> Gateway: request
+note left of Client : retries are\nowned by the client
+Gateway -> Service: forward
+note over Gateway, Service : one trust boundary
+note right of Service
+  cache lookups happen here
+end note
+Service --> Gateway: response
+Gateway --> Client: reply
+@enduml
