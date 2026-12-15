@@ -107,6 +107,10 @@ pub enum SequenceEventKind {
     },
     Else(String),
     FragmentEnd,
+    /// `create X`: the participant's header is drawn at this event and its lifeline starts there.
+    Create(usize),
+    /// `destroy X`: the participant's lifeline ends at this event with an X mark.
+    Destroy(usize),
 }
 /// Rank direction of a graph diagram. Added before 1.0; exhaustive matches must handle every variant.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

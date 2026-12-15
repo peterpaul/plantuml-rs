@@ -211,6 +211,8 @@ pub(crate) fn layout(
             | Event::Divider(label)
             | Event::FragmentStart { label, .. }
             | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
+            // A created header and the space below it before the next row.
+            Event::Create(_) => header_height + 12.0,
             Event::Delay(label) if label.is_empty() => 40.0,
             Event::Delay(label) => text::dimensions(m, label)?.1 + 40.0,
             _ => 24.0,
@@ -219,7 +221,19 @@ pub(crate) fn layout(
         y += h;
     }
     let bottom = y + 22.0;
+    // Lifecycle rows: a created header starts at its `create` row, a destroyed lifeline ends at
+    // its `destroy` row. Both are `None` for participants without lifecycle events.
+    let mut create_y = vec![None; n];
+    let mut destroy_y = vec![None; n];
+    for (e, y, _) in &events {
+        match &e.kind {
+            Event::Create(id) => create_y[*id] = Some(*y),
+            Event::Destroy(id) => destroy_y[*id] = Some(*y),
+            _ => {}
+        }
+    }
     for (i, p) in s.participants.iter().enumerate() {
+        let top = create_y[i].unwrap_or(top);
         let b = Bounds {
             x: x[i] - widths[i] / 2.0,
             y: top,
@@ -268,7 +282,14 @@ pub(crate) fn layout(
             }
             text::draw(&mut scene, m, &p.label, b.x + 12.0 + inset, b.y + 10.0)?;
         }
-        scene.line(vec![pt(x[i], lifeline_top), pt(x[i], bottom)], true)?;
+        let line_top = create_y[i].map_or(lifeline_top, |cy| cy + header_height);
+        let line_bottom = destroy_y[i].unwrap_or(bottom);
+        scene.line(vec![pt(x[i], line_top), pt(x[i], line_bottom)], true)?;
+        if let Some(dy) = destroy_y[i] {
+            let cx = x[i];
+            scene.line(vec![pt(cx - 6.0, dy - 6.0), pt(cx + 6.0, dy + 6.0)], false)?;
+            scene.line(vec![pt(cx + 6.0, dy - 6.0), pt(cx - 6.0, dy + 6.0)], false)?;
+        }
     }
     // Paint all activation intervals before messages so boxes never cover arrowheads.
     let mut active: Vec<Vec<f64>> = vec![Vec::new(); n];
@@ -286,7 +307,7 @@ pub(crate) fn layout(
     }
     for (id, stack) in active.iter().enumerate() {
         for (level, start) in stack.iter().enumerate() {
-            intervals.push((id, level, *start, bottom));
+            intervals.push((id, level, *start, destroy_y[id].unwrap_or(bottom)));
         }
     }
     intervals.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)));
@@ -348,6 +369,7 @@ pub(crate) fn layout(
             }
             Event::Activate(id) => depths[*id] += 1,
             Event::Deactivate(id) => depths[*id] -= 1,
+            Event::Create(_) | Event::Destroy(_) => {}
             Event::Note { over, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
                 let xx = x[*over] - (w + 24.0) / 2.0;

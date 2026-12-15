@@ -134,6 +134,46 @@ fn ensure_participant(
     Ok(id)
 }
 
+/// Declares a participant with an explicit kind keyword; a duplicate alias is an error.
+fn declare_participant(
+    aliases: &mut BTreeMap<String, usize>,
+    participants: &mut Vec<Participant>,
+    budget: &mut syntax::ModelBudget,
+    rest: &str,
+    kind: ParticipantKind,
+) -> Result<usize, Diagnostic> {
+    let (alias, label) = syntax::declaration(rest)?;
+    if aliases.contains_key(&alias) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::DuplicateAlias,
+            format!("duplicate participant {alias}"),
+        ));
+    }
+    let id = participants.len();
+    aliases.insert(alias.clone(), id);
+    budget.charge()?;
+    participants.push(Participant {
+        alias,
+        label,
+        actor: kind == ParticipantKind::Actor,
+        kind,
+    });
+    Ok(id)
+}
+
+/// `create [kind] X` / `destroy X` operand; `create`/`destroy` followed by an arrow is a
+/// participant name, so it keeps its message meaning.
+fn lifecycle_operand<'a>(text: &'a str, keyword: &str) -> Option<&'a str> {
+    let rest = text.strip_prefix(keyword)?;
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    if syntax::relation(text, ARROWS).is_some() {
+        return None;
+    }
+    Some(rest.trim())
+}
+
 pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, Diagnostic> {
     let mut budget = syntax::ModelBudget::new(remaining);
     let mut participants = Vec::new();
@@ -202,26 +242,33 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             }
             for (prefix, kind) in PARTICIPANT_KEYWORDS {
                 if let Some(rest) = text.strip_prefix(prefix) {
-                    let (alias, label) = syntax::declaration(rest)?;
-                    if aliases.contains_key(&alias) {
-                        return Err(Diagnostic::new(
-                            DiagnosticCode::DuplicateAlias,
-                            format!("duplicate participant {alias}"),
-                        ));
-                    }
-                    let id = participants.len();
-                    aliases.insert(alias.clone(), id);
-                    budget.charge()?;
-                    participants.push(Participant {
-                        alias,
-                        label,
-                        actor: *kind == ParticipantKind::Actor,
-                        kind: *kind,
-                    });
+                    declare_participant(&mut aliases, &mut participants, &mut budget, rest, *kind)?;
                     return Ok(());
                 }
             }
-            let kind = if let Some(name) = text.strip_prefix("activate ") {
+            let kind = if let Some(rest) = lifecycle_operand(text, "create") {
+                let id = match PARTICIPANT_KEYWORDS
+                    .iter()
+                    .find(|(prefix, _)| rest.starts_with(prefix))
+                {
+                    Some((prefix, kind)) => declare_participant(
+                        &mut aliases,
+                        &mut participants,
+                        &mut budget,
+                        &rest[prefix.len()..],
+                        *kind,
+                    )?,
+                    None => ensure_participant(&mut aliases, &mut participants, &mut budget, rest)?,
+                };
+                Event::Create(id)
+            } else if let Some(name) = lifecycle_operand(text, "destroy") {
+                Event::Destroy(ensure_participant(
+                    &mut aliases,
+                    &mut participants,
+                    &mut budget,
+                    name,
+                )?)
+            } else if let Some(name) = text.strip_prefix("activate ") {
                 Event::Activate(ensure_participant(
                     &mut aliases,
                     &mut participants,
@@ -401,10 +448,78 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         }),
     })
 }
+/// Participant lifecycle state while validating events in order.
+#[derive(Default, Clone, Copy)]
+struct Lifecycle {
+    referenced: bool,
+    created: bool,
+    destroyed: bool,
+}
+
+/// Participants an event refers to (message ends, activation, note and ref targets).
+fn touched(kind: &Event) -> [Option<usize>; 2] {
+    match kind {
+        Event::Message { from, to, .. } => [Some(*from), Some(*to)],
+        Event::Activate(id) | Event::Deactivate(id) | Event::Note { over: id, .. } => {
+            [Some(*id), None]
+        }
+        Event::SideNote { over, .. } => [Some(*over), None],
+        Event::SpanNote { first, last, .. } | Event::Ref { first, last, .. } => {
+            [Some(*first), Some(*last)]
+        }
+        _ => [None, None],
+    }
+}
+
+/// Checks one event against the lifecycle; returns the violation message if any.
+/// Every event that refers to a participant must come after its `create` (when it has one)
+/// and must not come after its `destroy`. A participant is created at most once.
+fn lifecycle_step(states: &mut [Lifecycle], kind: &Event) -> Option<&'static str> {
+    match kind {
+        Event::Create(id) => {
+            let state = &mut states[*id];
+            if state.created {
+                return Some("participant is already created");
+            }
+            if state.referenced {
+                return Some("create must precede every event that uses the participant");
+            }
+            state.created = true;
+            state.referenced = true;
+            None
+        }
+        Event::Destroy(id) => {
+            let state = &mut states[*id];
+            if state.destroyed {
+                return Some("event after destroy");
+            }
+            state.destroyed = true;
+            state.referenced = true;
+            None
+        }
+        _ => {
+            for id in touched(kind).into_iter().flatten() {
+                let state = &mut states[id];
+                if state.destroyed {
+                    return Some("event after destroy");
+                }
+                state.referenced = true;
+            }
+            None
+        }
+    }
+}
+
 pub(crate) fn validate(s: &Sequence) -> Result<(), Diagnostic> {
     let mut fragments: Vec<(&str, &SequenceEvent)> = Vec::new();
     let mut active = vec![0usize; s.participants.len()];
+    let mut lifecycle = vec![Lifecycle::default(); s.participants.len()];
     for event in &s.events {
+        if let Some(msg) = lifecycle_step(&mut lifecycle, &event.kind) {
+            let mut e = Diagnostic::new(DiagnosticCode::Syntax, msg).at(event.span.clone());
+            e.context = event.context.clone();
+            return Err(e);
+        }
         let error = match &event.kind {
             Event::Activate(id) => {
                 active[*id] += 1;

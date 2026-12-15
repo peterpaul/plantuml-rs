@@ -581,3 +581,53 @@ fn ref_block_form_and_unknown_participant_are_explicit() {
     let err = parse("participant A\nref over Z : x").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::UnknownIdentifier);
 }
+
+#[test]
+fn create_and_destroy_record_lifecycle_events() {
+    let p = parse("participant A\nA -> B: hi\ncreate C\nA -> C: make\ndestroy C").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let lifecycle: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match e.kind {
+            SequenceEventKind::Create(id) => Some(("create", id)),
+            SequenceEventKind::Destroy(id) => Some(("destroy", id)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lifecycle, vec![("create", 2), ("destroy", 2)]);
+    assert_eq!(s.participants[2].alias, "C");
+}
+
+#[test]
+fn use_before_create_is_syntax() {
+    let err = parse("participant A\nA -> B: x\ncreate B").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+    let err = parse("participant A\nnote over B : x\ncreate B").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn event_after_destroy_is_syntax() {
+    let err = parse("participant A\nparticipant B\ndestroy B\nA -> B: x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+    let err = parse("participant A\ndestroy A\ndestroy A").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn second_create_is_syntax() {
+    let err = parse("participant A\ncreate B\ncreate B").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn create_keyword_is_not_a_participant_name() {
+    let p = parse("create -> B: x").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    assert_eq!(s.participants[0].alias, "create");
+}

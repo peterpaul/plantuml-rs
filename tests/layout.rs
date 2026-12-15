@@ -434,3 +434,68 @@ fn stereotype_caption_inside_header_above_name() {
         "caption centered"
     );
 }
+
+fn polylines(scene: &Scene) -> Vec<(Vec<Point>, bool)> {
+    scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline { points, dashed } => Some((points.clone(), *dashed)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn created_header_top_is_creation_event_y() {
+    let p = layout("participant A\nA -> A: one\ncreate C\nA -> C: two").unwrap();
+    let scene = &p.scenes()[0];
+    let headers = role_rects(scene, "participant");
+    assert_eq!(headers.len(), 2);
+    let (a, c) = (headers[0], headers[1]);
+    assert!(
+        c.y > a.y + a.height + 20.0,
+        "created header must sit below the top row"
+    );
+    let cx = c.x + c.width / 2.0;
+    let lifeline = polylines(scene)
+        .into_iter()
+        .find(|(pts, dashed)| *dashed && pts.len() == 2 && (pts[0].x - cx).abs() < 1e-9)
+        .expect("created participant has a lifeline");
+    let start = lifeline.0.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    assert!(
+        (start - (c.y + c.height)).abs() < 1e-9,
+        "lifeline starts below the created header"
+    );
+}
+
+#[test]
+fn destroyed_lifeline_ends_at_destroy_event() {
+    let p = layout("participant A\nparticipant B\nA -> B: one\ndestroy B\nA -> A: after").unwrap();
+    let scene = &p.scenes()[0];
+    let centers = participant_centers(scene);
+    let (cb, ca) = (centers[1], centers[0]);
+    let end_of = |cx: f64| {
+        polylines(scene)
+            .into_iter()
+            .find(|(pts, dashed)| *dashed && pts.len() == 2 && (pts[0].x - cx).abs() < 1e-9)
+            .map(|(pts, _)| pts.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max))
+            .expect("lifeline")
+    };
+    let end_b = end_of(cb);
+    let end_a = end_of(ca);
+    assert!(
+        end_b + 20.0 < end_a,
+        "destroyed lifeline must stop before the bottom"
+    );
+    let has_mark = polylines(scene).into_iter().any(|(pts, dashed)| {
+        !dashed
+            && pts.len() == 2
+            && ((pts[0].x + pts[1].x) / 2.0 - cb).abs() < 1e-9
+            && pts.iter().any(|p| (p.y - end_b).abs() < 8.0)
+    });
+    assert!(
+        has_mark,
+        "destroy draws an X mark at the end of the lifeline"
+    );
+}
