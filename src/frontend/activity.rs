@@ -20,11 +20,18 @@ enum Frame {
         decision: usize,
         origin: SourceLine,
     },
+    Repeat {
+        /// Merge node where the loop body starts; the back edge returns here.
+        entry: usize,
+        origin: SourceLine,
+    },
 }
 impl Frame {
     fn origin(&self) -> &SourceLine {
         match self {
-            Self::If { origin, .. } | Self::While { origin, .. } => origin,
+            Self::If { origin, .. } | Self::While { origin, .. } | Self::Repeat { origin, .. } => {
+                origin
+            }
         }
     }
 }
@@ -307,6 +314,62 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 decision: id,
                 origin: line,
             });
+            continue;
+        }
+        if text == "repeat" {
+            if frontier.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "unreachable repeat"));
+            }
+            if stack.len() >= 128 {
+                return Err(line.error(
+                    DiagnosticCode::ResourceLimit,
+                    "activity nesting limit 128 exceeded",
+                ));
+            }
+            let entry = build.node(Kind::Merge, &line)?;
+            build.connect(std::mem::take(&mut frontier), entry, &line)?;
+            frontier.push((entry, String::new()));
+            stack.push(Frame::Repeat {
+                entry,
+                origin: line,
+            });
+            continue;
+        }
+        if let Some(rest) = text.strip_prefix("repeat while (") {
+            let Some(Frame::Repeat { entry, .. }) = stack.last() else {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "repeat while requires an open repeat",
+                ));
+            };
+            let entry = *entry;
+            if frontier.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "unreachable repeat while"));
+            }
+            let (label, branch) = if let Some(parts) = condition(text, "repeat while (", ") is (") {
+                parts
+            } else if rest.contains(") not (") {
+                return Err(line.error(
+                    DiagnosticCode::UnsupportedFeature,
+                    "repeat while (c) not (label) is not supported; use repeat while (c) is (label)",
+                ));
+            } else {
+                let label = rest.strip_suffix(')').ok_or_else(|| {
+                    line.error(
+                        DiagnosticCode::Syntax,
+                        "repeat while must have the form repeat while (condition) [is (label)]",
+                    )
+                })?;
+                (label.trim(), "")
+            };
+            if label.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "repeat while condition is empty"));
+            }
+            let id = build.node(Kind::Decision(label.into()), &line)?;
+            build.connect(std::mem::take(&mut frontier), id, &line)?;
+            build.edge(id, entry, branch.into(), true, &line)?;
+            stack.pop();
+            frontier.push((id, String::new()));
             continue;
         }
         if let Some(branch) = branch_label(text, "endwhile") {

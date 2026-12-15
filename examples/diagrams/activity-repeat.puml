@@ -1,0 +1,13 @@
+@startuml
+title Retry upload
+start
+repeat
+:Send chunk;
+if (Accepted?) then (yes)
+:Next chunk;
+else (no)
+:Wait before retry;
+endif
+repeat while (More attempts?) is (retry)
+stop
+@enduml

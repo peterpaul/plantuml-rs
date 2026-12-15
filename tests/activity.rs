@@ -396,3 +396,89 @@ fn elseif_after_else_is_syntax() {
             .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::Syntax);
 }
+#[test]
+fn repeat_back_edge_targets_entry_node() {
+    let p = parse("start\nrepeat\n:work;\nrepeat while (more?) is (yes)\nstop").unwrap();
+    let a = activity_of(&p);
+    let entry = a
+        .edges
+        .iter()
+        .find(|e| e.back_edge)
+        .map(|e| e.to)
+        .expect("back edge");
+    assert!(matches!(a.nodes[entry].kind, ActivityNodeKind::Merge));
+    let back = a.edges.iter().find(|e| e.back_edge).unwrap();
+    assert!(matches!(&a.nodes[back.from].kind, ActivityNodeKind::Decision(l) if l == "more?"));
+    assert_eq!(back.label, "yes");
+    assert!(
+        a.edges
+            .iter()
+            .any(|e| !e.back_edge && e.to == entry && e.from == 0)
+    );
+    let exit = a
+        .edges
+        .iter()
+        .find(|e| !e.back_edge && e.from == back.from)
+        .expect("exit edge");
+    assert_eq!(exit.label, "");
+    assert!(matches!(a.nodes[exit.to].kind, ActivityNodeKind::Stop));
+}
+#[test]
+fn unclosed_repeat_is_syntax() {
+    let err = parse("start\nrepeat\n:work;\nstop").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+#[test]
+fn repeat_while_not_is_unsupported() {
+    let err = parse("start\nrepeat\n:work;\nrepeat while (more?) not (no)\nstop").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}
+#[test]
+fn repeat_back_edge_avoids_nodes() {
+    let p = parse(
+        "start\nrepeat\nif (ok?) then (yes)\n:retry this long action;\nelse (no)\n:A;\nendif\nrepeat while (more?) is (again)\nstop",
+    )
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &p.scenes()[0];
+    let boxes: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::RoundedRect { bounds, .. } => Some(*bounds),
+            // Node diamonds are at least 16 wide; arrowheads are 9 wide and end on boundaries.
+            Primitive::Polygon { points, .. }
+                if points.len() == 4 && {
+                    let xs = points.iter().map(|q| q.x);
+                    xs.clone().fold(f64::NEG_INFINITY, f64::max) - xs.fold(f64::INFINITY, f64::min)
+                        >= 16.0
+                } =>
+            {
+                let xs = points.iter().map(|q| q.x);
+                let ys = points.iter().map(|q| q.y);
+                let x = xs.clone().fold(f64::INFINITY, f64::min);
+                let y = ys.clone().fold(f64::INFINITY, f64::min);
+                Some(Bounds {
+                    x,
+                    y,
+                    width: xs.fold(f64::NEG_INFINITY, f64::max) - x,
+                    height: ys.fold(f64::NEG_INFINITY, f64::max) - y,
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    for p in scene.primitives() {
+        if let Primitive::Polyline { points, .. } = p {
+            for pair in points.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                for r in &boxes {
+                    let hit_x = a.x.min(b.x) < r.x + r.width - 0.5 && a.x.max(b.x) > r.x + 0.5;
+                    let hit_y = a.y.min(b.y) < r.y + r.height - 0.5 && a.y.max(b.y) > r.y + 0.5;
+                    assert!(!(hit_x && hit_y), "route {a:?}-{b:?} crosses box {r:?}");
+                }
+            }
+        }
+    }
+}
