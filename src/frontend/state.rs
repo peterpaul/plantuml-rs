@@ -10,6 +10,8 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 const ARROWS: [&str; 2] = ["-->", "->"];
+/// Maximum nesting of composite states; deeper braces are `ResourceLimit`.
+const MAX_COMPOSITE_DEPTH: usize = 16;
 fn unsupported(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
 }
@@ -35,21 +37,32 @@ struct Builder {
     transitions: Vec<StateTransition>,
     /// Alias to node index and whether an explicit declaration has been seen.
     aliases: BTreeMap<String, (usize, bool)>,
-    initial: Option<usize>,
-    terminal: Option<usize>,
+    /// `[*]` initial (`true`) and final (`false`) nodes per scope: `None` is block level.
+    pseudos: BTreeMap<(Option<usize>, bool), usize>,
     budget: ModelBudget,
     notes: Vec<GraphNote>,
     /// Block note whose literal body continues until `end note`.
     note: Option<OpenNote>,
     composites: Vec<StateComposite>,
     composite_aliases: BTreeSet<String>,
-    /// Open composite index and the error reported if the block ends before its `}`.
-    open: Option<(usize, Diagnostic)>,
+    /// Open composites, outermost first, with the error reported if the block ends before
+    /// their `}`.
+    open: Vec<(usize, Diagnostic)>,
 }
 impl Builder {
-    /// The composite whose braces are open, if any.
+    /// The innermost composite whose braces are open, if any.
     fn current(&self) -> Option<usize> {
-        self.open.as_ref().map(|(index, _)| *index)
+        self.open.last().map(|(index, _)| *index)
+    }
+    /// True when `outer` is a proper ancestor of `inner`. Walks parents iteratively.
+    fn encloses(&self, outer: usize, mut inner: usize) -> bool {
+        while let Some(parent) = self.composites[inner].parent {
+            if parent == outer {
+                return true;
+            }
+            inner = parent;
+        }
+        false
     }
     fn insert(
         &mut self,
@@ -68,7 +81,8 @@ impl Builder {
         Ok(self.nodes.len() - 1)
     }
     /// Records that a reference to an existing node occurs inside the open composite. A
-    /// simple state that has no container yet joins it; pseudostates cannot be inside one.
+    /// simple state that has no container yet joins it; a state inside a nested composite
+    /// may be referenced by an enclosing body.
     fn adopt(&mut self, id: usize) -> Result<(), Diagnostic> {
         let Some(open) = self.current() else {
             return Ok(());
@@ -83,7 +97,7 @@ impl Builder {
                 self.nodes[id].composite = Some(open);
                 Ok(())
             }
-            Some(other) if other == open => Ok(()),
+            Some(other) if other == open || self.encloses(open, other) => Ok(()),
             Some(_) => Err(unsupported(
                 "a state cannot be shared between composite states",
             )),
@@ -108,14 +122,11 @@ impl Builder {
         self.aliases.insert(alias.into(), (id, false));
         Ok(id)
     }
+    /// The `[*]` node of the current scope; each composite has its own initial and final.
     fn pseudo(&mut self, initial: bool, line: &SourceLine) -> Result<usize, Diagnostic> {
-        if self.current().is_some() {
-            return Err(unsupported(
-                "pseudostates inside a composite state are not implemented",
-            ));
-        }
-        if let Some(id) = if initial { self.initial } else { self.terminal } {
-            return Ok(id);
+        let scope = self.current();
+        if let Some(id) = self.pseudos.get(&(scope, initial)) {
+            return Ok(*id);
         }
         let kind = if initial {
             StateNodeKind::Initial
@@ -123,11 +134,7 @@ impl Builder {
             StateNodeKind::Final
         };
         let id = self.insert(None, kind, line)?;
-        *if initial {
-            &mut self.initial
-        } else {
-            &mut self.terminal
-        } = Some(id);
+        self.pseudos.insert((scope, initial), id);
         Ok(id)
     }
     fn endpoint(
@@ -141,11 +148,14 @@ impl Builder {
             Endpoint::State(alias) => self.state(alias, line),
         }
     }
-    /// Opens `state Id {` (the head is the text before the brace). Only one level is
-    /// supported, so the body holds simple states and transitions only.
+    /// Opens `state Id {` (the head is the text before the brace). The body holds simple
+    /// states, transitions, nested composites and the scope's own `[*]` nodes.
     fn open_composite(&mut self, head: &str, line: &SourceLine) -> Result<(), Diagnostic> {
-        if self.current().is_some() {
-            return Err(unsupported("nested composite states are not implemented"));
+        if self.open.len() >= MAX_COMPOSITE_DEPTH {
+            return Err(Diagnostic::new(
+                DiagnosticCode::ResourceLimit,
+                format!("state composites nest deeper than {MAX_COMPOSITE_DEPTH} levels"),
+            ));
         }
         let (head, stereotype) = syntax::stereotype(head.trim())?;
         if stereotype.is_some() {
@@ -173,6 +183,7 @@ impl Builder {
         self.composites.push(StateComposite {
             alias: alias.clone(),
             label,
+            parent: self.current(),
             span: line.span.clone(),
             context: line.context.clone(),
         });
@@ -181,7 +192,7 @@ impl Builder {
             DiagnosticCode::Syntax,
             format!("state composite {alias} is not closed; add }}"),
         );
-        self.open = Some((index, unclosed));
+        self.open.push((index, unclosed));
         Ok(())
     }
     fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
@@ -322,7 +333,7 @@ impl Builder {
             return Ok(());
         }
         if text == "}" {
-            return match self.open.take() {
+            return match self.open.pop() {
                 Some(_) => Ok(()),
                 None => Err(Diagnostic::new(
                     DiagnosticCode::Syntax,
@@ -407,14 +418,13 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         nodes: Vec::new(),
         transitions: Vec::new(),
         aliases: BTreeMap::new(),
-        initial: None,
-        terminal: None,
+        pseudos: BTreeMap::new(),
         budget: ModelBudget::new(remaining),
         notes: Vec::new(),
         note: None,
         composites: Vec::new(),
         composite_aliases: BTreeSet::new(),
-        open: None,
+        open: Vec::new(),
     };
     let mut title = None;
     let mut direction = None;
@@ -431,7 +441,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some(open) = build.note {
         return Err(open.unclosed());
     }
-    if let Some((_, unclosed)) = build.open.take() {
+    if let Some((_, unclosed)) = build.open.pop() {
         return Err(unclosed);
     }
     let direction = direction.unwrap_or_default();
@@ -460,44 +470,40 @@ pub(crate) fn validate(diagram: &StateDiagram) -> Result<(), Diagnostic> {
         error.context = context.to_vec();
         error
     };
-    let pseudo = |initial: bool| {
-        diagram
-            .nodes
-            .iter()
-            .filter(|n| {
-                matches!(
-                    (&n.kind, initial),
-                    (StateNodeKind::Initial, true) | (StateNodeKind::Final, false)
-                )
-            })
-            .nth(1)
-    };
-    if let Some(node) = pseudo(true).or_else(|| pseudo(false)) {
-        return Err(at(
-            DiagnosticCode::Syntax,
-            "a state block has at most one initial and one final pseudostate",
-            &node.span,
-            &node.context,
-        ));
-    }
+    // Each scope (block level or one composite) has at most one initial and one final node.
+    let mut scoped = BTreeSet::new();
     for node in &diagram.nodes {
-        if let Some(index) = node.composite {
-            if index >= diagram.composites.len() {
-                return Err(at(
-                    DiagnosticCode::UnknownIdentifier,
-                    "state composite index does not name a composite state",
-                    &node.span,
-                    &node.context,
-                ));
-            }
-            if !matches!(node.kind, StateNodeKind::Simple { .. }) {
+        if let Some(index) = node.composite
+            && index >= diagram.composites.len()
+        {
+            return Err(at(
+                DiagnosticCode::UnknownIdentifier,
+                "state composite index does not name a composite state",
+                &node.span,
+                &node.context,
+            ));
+        }
+        let initial = match node.kind {
+            StateNodeKind::Initial => true,
+            StateNodeKind::Final => false,
+            StateNodeKind::Simple { .. } => continue,
+            _ if node.composite.is_some() => {
                 return Err(at(
                     DiagnosticCode::UnsupportedFeature,
-                    "pseudostates inside a composite state are not implemented",
+                    "choice, fork, join and end states inside a composite state are not implemented",
                     &node.span,
                     &node.context,
                 ));
             }
+            _ => continue,
+        };
+        if !scoped.insert((node.composite, initial)) {
+            return Err(at(
+                DiagnosticCode::Syntax,
+                "a state block or composite state has at most one initial and one final pseudostate",
+                &node.span,
+                &node.context,
+            ));
         }
     }
     for t in &diagram.transitions {
@@ -604,6 +610,55 @@ mod tests {
         assert_eq!(
             validate(&direct).unwrap_err().code,
             DiagnosticCode::UnsupportedFeature
+        );
+    }
+    #[test]
+    fn second_initial_in_composite_is_syntax() {
+        let scoped = |initial: bool, composite: Option<usize>| {
+            let mut n = node(if initial {
+                StateNodeKind::Initial
+            } else {
+                StateNodeKind::Final
+            });
+            n.composite = composite;
+            n
+        };
+        let composite = |parent| StateComposite {
+            alias: "X".into(),
+            label: "X".into(),
+            span: span(),
+            context: Vec::new(),
+            parent,
+        };
+        let diagram = |nodes, composites| StateDiagram {
+            nodes,
+            transitions: Vec::new(),
+            direction: Default::default(),
+            notes: Vec::new(),
+            composites,
+        };
+        // One initial per scope is valid: block level plus each composite.
+        let ok = diagram(
+            vec![
+                scoped(true, None),
+                scoped(true, Some(0)),
+                scoped(false, Some(0)),
+            ],
+            vec![composite(None)],
+        );
+        assert!(validate(&ok).is_ok());
+        let twice = diagram(
+            vec![scoped(true, Some(0)), scoped(true, Some(0))],
+            vec![composite(None)],
+        );
+        assert_eq!(validate(&twice).unwrap_err().code, DiagnosticCode::Syntax);
+        let nested_final = diagram(
+            vec![scoped(false, Some(1)), scoped(false, Some(1))],
+            vec![composite(None), composite(Some(0))],
+        );
+        assert_eq!(
+            validate(&nested_final).unwrap_err().code,
+            DiagnosticCode::Syntax
         );
     }
 }

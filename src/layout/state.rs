@@ -62,7 +62,7 @@ fn composite_layout(
     for composite in &s.composites {
         let (w, h) = text::dimensions(m, &composite.label)?;
         groups.push(GroupSpec {
-            parent: None,
+            parent: composite.parent,
             header_size: (w + 28.0, h + 16.0),
             min_size: COMPOSITE_MIN,
         });

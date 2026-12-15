@@ -19,6 +19,9 @@ pub struct StateComposite {
     pub alias: String,
     /// Display label; equals the alias when none was declared.
     pub label: String,
+    /// Index of the enclosing composite, or `None` at block level. Composites nest to at
+    /// most 16 levels; a parent always has a smaller index.
+    pub parent: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

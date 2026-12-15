@@ -750,9 +750,9 @@ fn regions_remain_unsupported() {
 #[test]
 fn pseudostate_in_composite_is_unsupported() {
     for source in [
-        "state X {\n[*] --> A\n}",
-        "state X {\nA --> [*]\n}",
         "state X {\nstate C <<choice>>\n}",
+        "state X {\nstate F <<fork>>\n}",
+        "state X {\nstate E <<end>>\n}",
     ] {
         let err = parse(source).unwrap_err();
         assert_eq!(
@@ -766,10 +766,6 @@ fn pseudostate_in_composite_is_unsupported() {
 #[test]
 fn composite_misuse_is_explicit() {
     for (source, code) in [
-        (
-            "state X {\nstate Y {\n}\n}",
-            DiagnosticCode::UnsupportedFeature,
-        ),
         ("state X <<x>> {\n}", DiagnosticCode::UnsupportedFeature),
         (
             "state X {\nstate A\n}\nstate X",
@@ -790,4 +786,85 @@ fn composite_misuse_is_explicit() {
         let err = parse(source).unwrap_err();
         assert_eq!(err.code, code, "{source}: {err}");
     }
+}
+
+#[test]
+fn nested_composite_strictly_inside_parent() {
+    let p = parse("state Outer {\nstate Inner {\nstate A\n}\nstate B\n}")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let frames = composite_frames(scene);
+    assert_eq!(frames.len(), 2);
+    let [outer, inner] = [frames[0], frames[1]];
+    assert!(contains(&outer, &inner), "{inner:?} outside {outer:?}");
+    let states = common::rects_with_role(scene, &["state"]);
+    let a = states
+        .iter()
+        .find(|r| contains(&inner, r))
+        .expect("A in Inner");
+    assert!(contains(&inner, a));
+    assert!(
+        states
+            .iter()
+            .any(|r| contains(&outer, r) && !contains(&inner, r)),
+        "B lies in Outer but outside Inner"
+    );
+}
+
+#[test]
+fn composite_pseudostates_are_per_scope() {
+    let p = parse("[*] --> A\nstate X {\n[*] --> B\nB --> [*]\n}\nA --> [*]").unwrap();
+    let s = states(&p);
+    let initials = s
+        .nodes
+        .iter()
+        .filter(|n| matches!(n.kind, StateNodeKind::Initial))
+        .map(|n| n.composite)
+        .collect::<Vec<_>>();
+    assert_eq!(initials, vec![None, Some(0)]);
+    let finals = s
+        .nodes
+        .iter()
+        .filter(|n| matches!(n.kind, StateNodeKind::Final))
+        .map(|n| n.composite)
+        .collect::<Vec<_>>();
+    assert_eq!(finals, vec![Some(0), None]);
+}
+
+#[test]
+fn history_remains_unsupported_in_composites() {
+    for source in [
+        "state X {\n[H] --> A\n}",
+        "state X {\nstate A\nA --> [H*]\n}",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+}
+
+#[test]
+fn deep_composites_are_bounded() {
+    let nested = |depth: usize| {
+        let mut text = String::new();
+        for level in 0..depth {
+            text.push_str(&format!("state S{level} {{\n"));
+        }
+        text.push_str("state Leaf");
+        for _ in 0..depth {
+            text.push_str("\n}");
+        }
+        text
+    };
+    let p = parse(&nested(16)).unwrap();
+    assert_eq!(states(&p).composites.len(), 16);
+    let err = parse(&nested(17)).unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit, "{err}");
+    let err = parse(&nested(1000)).unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit, "{err}");
 }
