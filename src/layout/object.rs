@@ -5,6 +5,14 @@ use crate::{Diagnostic, Limits, ObjectDiagram, ObjectLinkKind as Kind, Scene, Te
 const PAD: f64 = 14.0;
 /// Underlines sit this far below each header baseline.
 const UNDERLINE: f64 = 2.0;
+/// Space between a map's key column and its value column.
+const GAP: f64 = 12.0;
+
+/// Measured map body: key column width and each row's height, in source order.
+struct Table {
+    key_width: f64,
+    rows: Vec<f64>,
+}
 pub(crate) fn layout(
     o: &ObjectDiagram,
     title: Option<&str>,
@@ -13,6 +21,7 @@ pub(crate) fn layout(
 ) -> Result<Scene, Diagnostic> {
     let mut sizes = Vec::with_capacity(o.nodes.len());
     let mut headers = Vec::with_capacity(o.nodes.len());
+    let mut tables = Vec::with_capacity(o.nodes.len());
     for node in &o.nodes {
         let (mut width, mut h) = text::dimensions(m, &node.label)?;
         if let Some(stereotype) = &node.stereotype {
@@ -30,8 +39,25 @@ pub(crate) fn layout(
                 height += h;
             }
         }
+        let mut table = None;
+        if !node.entries.is_empty() {
+            let mut key_width: f64 = 0.0;
+            let mut value_width: f64 = 0.0;
+            let mut rows = Vec::with_capacity(node.entries.len());
+            for e in &node.entries {
+                let (kw, kh) = text::dimensions(m, &e.key)?;
+                let (vw, vh) = text::dimensions(m, &e.value)?;
+                key_width = key_width.max(kw);
+                value_width = value_width.max(vw);
+                rows.push(kh.max(vh));
+            }
+            width = width.max(key_width + GAP + value_width);
+            height += 12.0 + rows.iter().sum::<f64>();
+            table = Some(Table { key_width, rows });
+        }
         sizes.push((width.max(70.0) + 2.0 * PAD, height));
         headers.push(header);
+        tables.push(table);
     }
     let mut specs = Vec::with_capacity(o.links.len());
     for l in &o.links {
@@ -107,6 +133,20 @@ pub(crate) fn layout(
                 text::draw(&mut scene, m, &f.text, b.x + PAD, y)?;
                 y += text::dimensions(m, &f.text)?.1;
             }
+        }
+        if let Some(table) = &tables[id] {
+            // Map rows: key at the left padding, value after the key column, one divider.
+            let top = b.y + headers[id];
+            scene.line(vec![pt(b.x, top), pt(b.x + b.width, top)], false)?;
+            let value_x = b.x + PAD + table.key_width + GAP;
+            let mut y = top + 6.0;
+            for (entry, row) in node.entries.iter().zip(&table.rows) {
+                text::draw(&mut scene, m, &entry.key, b.x + PAD, y)?;
+                text::draw(&mut scene, m, &entry.value, value_x, y)?;
+                y += row;
+            }
+            let divider = b.x + PAD + table.key_width + GAP / 2.0;
+            scene.line(vec![pt(divider, top), pt(divider, y)], false)?;
         }
     }
     Ok(scene)

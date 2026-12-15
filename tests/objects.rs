@@ -181,7 +181,7 @@ fn excluded_and_malformed_object_syntax_is_diagnosed() {
         "object A { x }",
         "object A\nobject B\nA <|-- B",
         "object A\nobject B\nA --|> B",
-        "object A\nmap M {\n}",
+        "object A\nunion U",
         "object A\ndiamond D",
         "object A\npackage P {",
         "object A\nnote left of A : x",
@@ -324,4 +324,104 @@ fn object_stereotype_is_stored() {
     assert_eq!(fields(&o.nodes[0]), vec!["name = 1"]);
     assert_eq!(o.nodes[1].stereotype.as_deref(), Some("y"));
     assert_eq!(o.nodes[1].label, "B");
+}
+
+fn entries(node: &ObjectNode) -> Vec<(&str, &str)> {
+    node.entries
+        .iter()
+        .map(|e| (e.key.as_str(), e.value.as_str()))
+        .collect()
+}
+
+#[test]
+fn map_entries_keep_order_and_split_on_arrow() {
+    let p = parse("map \"Name\" as M {\n  key => value\n\n  a => b => c\n  padded  =>  x  \n}\nmap E {}\nobject O")
+        .unwrap();
+    let o = objects(&p);
+    assert_eq!(o.nodes.len(), 3);
+    assert_eq!(o.nodes[0].alias, "M");
+    assert_eq!(o.nodes[0].label, "Name");
+    assert_eq!(o.nodes[0].kind, ObjectNodeKind::Map);
+    assert_eq!(
+        entries(&o.nodes[0]),
+        vec![("key", "value"), ("", ""), ("a", "b => c"), ("padded", "x")]
+    );
+    assert_eq!(o.nodes[0].entries[2].span.line, 5);
+    assert_eq!(o.nodes[1].kind, ObjectNodeKind::Map);
+    assert!(o.nodes[1].entries.is_empty());
+    assert_eq!(o.nodes[2].kind, ObjectNodeKind::Object);
+    assert!(o.nodes[2].entries.is_empty());
+    // Links to maps use the object link rules.
+    let p = parse("map M {\nk => v\n}\nobject O\nM --> O : points").unwrap();
+    let l = &objects(&p).links[0];
+    assert_eq!((l.from, l.to, l.kind), (0, 1, Directed));
+}
+
+#[test]
+fn map_value_column_right_of_key_column() {
+    let p = parse("map M {\nlongkeyname => v\nk => a much longer value\n}")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let boxes = nodes(scene);
+    assert_eq!(boxes.len(), 1);
+    let key = common::text_bounds(scene, "longkeyname")[0];
+    let value = common::text_bounds(scene, "v")[0];
+    let long = common::text_bounds(scene, "a much longer value")[0];
+    let b = boxes[0];
+    assert!(
+        value.x >= key.x + key.width,
+        "value column must start right of keys"
+    );
+    assert!(
+        long.x >= key.x + key.width,
+        "long value column must start right of keys"
+    );
+    assert_eq!(value.x, long.x, "values share one column");
+    assert!(key.x >= b.x && long.x + long.width <= b.x + b.width);
+    assert!(key.y < long.y, "rows keep source order");
+    assert!(
+        value.y == key.y,
+        "first row value shares the key baseline row"
+    );
+    // Divider: a vertical line between the two columns, inside the node.
+    let vertical = common::polylines(scene)
+        .into_iter()
+        .filter(|l| l.len() == 2 && (l[0].x - l[1].x).abs() < 0.01)
+        .collect::<Vec<_>>();
+    assert!(
+        vertical
+            .iter()
+            .any(|l| l[0].x > key.x + key.width && l[0].x < value.x),
+        "no column divider between key and value"
+    );
+}
+
+#[test]
+fn map_unsupported_forms_are_diagnosed() {
+    for source in [
+        "map M {\n* k => v\n}",
+        "map M {\nrow without arrow\n}",
+        "map M <<x>> {\n}",
+        "map M #red",
+        "map M {\nk => v\n}\nM : field",
+    ] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(
+            err.code,
+            DiagnosticCode::UnsupportedFeature,
+            "{source}: {err}"
+        );
+    }
+    let err = parse("map M {\nk => v").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax, "{err}");
+}
+
+#[test]
+fn map_inside_class_block_is_ambiguous() {
+    for source in ["class C\nmap M {\n}", "map M {\nk => v\n}\nclass C"] {
+        let err = parse(source).unwrap_err();
+        assert_eq!(err.code, DiagnosticCode::AmbiguousFamily, "{source}: {err}");
+    }
 }

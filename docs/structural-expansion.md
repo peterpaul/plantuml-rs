@@ -28,10 +28,11 @@ The reviewed endpoint-label stacking is unchanged. Tests after ranking and lane 
 | `Id : field text` | One more field line (blank allowed) |
 | `A -- B`, `A --> B`, `A <-- B`, `A .. B`, `A ..> B`, `A <.. B` | Plain, directed or dashed links |
 | `A *-- B`, `A --* B`, `A o-- B`, `A --o B` | Composition/aggregation, owner normalized to `from` |
+| `map Id {`, `map "Name" as Id {`, `map Id {}` | Map with `key => value` rows; split on the first `=>`, both sides trimmed, blank lines kept as empty rows |
 
 Links take an optional `: label` and quoted cardinalities on either endpoint with the class convention; reversed forms swap cardinalities. Endpoints are bare declared aliases; there are no implicit objects. Fields and links may precede the declarations they use and resolve afterwards; unknown aliases are `UnknownIdentifier`, repeated declarations `DuplicateAlias`. Field order follows source order across bodies and external lines. Budget: nodes + field lines + links, each charged when recorded.
 
-Object bodies are literal scopes for block extraction, family selection and presentation extraction: `usecase Hidden`, `actor Hidden`, `skinparam defaultFontSize 80`, quotes and braces in a body are field text. Nonempty inline bodies, inheritance/realization, maps, diamonds, packages, notes, colors, stereotypes and quoted link endpoints are `UnsupportedFeature`; an unclosed body is `Syntax`. Objects draw as rectangles with each measured header line underlined and a separator only when fields exist. The class adapter's diamond drawing moved to a shared helper with byte-identical class output.
+Object bodies are literal scopes for block extraction, family selection and presentation extraction: `usecase Hidden`, `actor Hidden`, `skinparam defaultFontSize 80`, quotes and braces in a body are field text. Maps are objects whose body rows are `key => value` text; a body row without `=>`, a `*` header row, a map stereotype, a map color, or a field line `Id : text` addressed to a map is `UnsupportedFeature`. Map bodies are literal scopes like object bodies, so their text never selects a family. A map draws as a rectangle with a header underline, a separator, a key column at the left padding and a value column after it, with one vertical divider between the columns. Nonempty inline bodies, inheritance/realization, diamonds, packages, notes, colors, stereotypes and quoted link endpoints are `UnsupportedFeature`; an unclosed body is `Syntax`. Objects draw as rectangles with each measured header line underlined and a separator only when fields exist. The class adapter's diamond drawing moved to a shared helper with byte-identical class output.
 
 [Source](../examples/diagrams/objects.puml) · [SVG](../examples/diagrams/objects.svg)
 
@@ -129,7 +130,7 @@ Medians; p95 and samples are in the raw files. The usecase-100 native figures pr
 
 ## Remaining gaps
 
-- Objects: maps, independent diamonds, inheritance, packages, notes, colors, stereotypes, per-field formatting, implicit objects.
+- Objects: nested maps, `*` map headers, map colors and stereotypes, independent diamonds, inheritance, packages, notes, colors, stereotypes, per-field formatting, implicit objects.
 - Use cases: system boundaries/packages, business variants, notes, colors, stereotypes, `..` with parenthesized endpoints, direction arrows, `:Name` without the closing colon, include/extend semantics.
 - Layout: route-label crossings, edge-edge crossings, occasional collinear overlap of different routes' vertical segments (present at the baseline too), long lane detours, tall endpoint-label stacks, shared final stubs at use-case midpoints, no direction syntax or containers.
 - All other gaps in [compatibility](compatibility.md) remain.

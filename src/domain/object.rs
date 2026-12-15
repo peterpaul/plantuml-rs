@@ -13,6 +13,30 @@ pub struct ObjectNode {
     pub stereotype: Option<String>,
     /// Plain field lines in source order; never evaluated.
     pub fields: Vec<ObjectField>,
+    /// Whether this node is an ordinary object or a `map` with key/value entries.
+    pub kind: ObjectNodeKind,
+    /// Map rows in source order; empty for ordinary objects.
+    pub entries: Vec<MapEntry>,
+    pub span: SourceSpan,
+    pub context: Vec<DiagnosticContext>,
+}
+
+/// Declaration kind of an object-diagram node.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ObjectNodeKind {
+    /// `object Name` with literal field lines.
+    #[default]
+    Object,
+    /// `map Name` with `key => value` rows shown as a two-column table.
+    Map,
+}
+
+/// One `key => value` row of a map. Text is literal and never evaluated; a blank body line
+/// is kept as an entry with empty key and value.
+#[derive(Debug)]
+pub struct MapEntry {
+    pub key: String,
+    pub value: String,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

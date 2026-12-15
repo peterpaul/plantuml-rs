@@ -109,6 +109,7 @@ fn markers(text: &str) -> Marker {
     for (keyword, family) in [
         ("state", Family::State),
         ("object", Family::Object),
+        ("map", Family::Object),
         ("component", Family::Component),
         ("usecase", Family::UseCase),
     ] {

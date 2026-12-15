@@ -4,8 +4,8 @@ use super::{
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, ObjectDiagram, ObjectField, ObjectLink,
-    ObjectLinkKind as Kind, ObjectNode,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, MapEntry, ObjectDiagram, ObjectField,
+    ObjectLink, ObjectLinkKind as Kind, ObjectNode, ObjectNodeKind,
 };
 use std::collections::BTreeMap;
 const ARROWS: [&str; 10] = [
@@ -72,7 +72,12 @@ struct Builder {
     body: Option<(usize, SourceLine)>,
 }
 impl Builder {
-    fn declare(&mut self, rest: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+    fn declare(
+        &mut self,
+        rest: &str,
+        line: &SourceLine,
+        kind: ObjectNodeKind,
+    ) -> Result<(), Diagnostic> {
         let rest = rest.trim();
         let empty_body = rest
             .strip_suffix('}')
@@ -85,6 +90,9 @@ impl Builder {
             (rest, false)
         };
         let (rest, stereotype) = syntax::stereotype(rest)?;
+        if kind == ObjectNodeKind::Map && stereotype.is_some() {
+            return Err(unsupported("map stereotypes are not supported"));
+        }
         for token in syntax::tokens(rest)?.iter().filter(|t| !t.quoted) {
             let v = token.value.as_str();
             if v.contains(['{', '}']) {
@@ -113,6 +121,8 @@ impl Builder {
             label,
             stereotype,
             fields: Vec::new(),
+            kind,
+            entries: Vec::new(),
             span: line.span.clone(),
             context: line.context.clone(),
         });
@@ -122,6 +132,29 @@ impl Builder {
         }
         Ok(())
     }
+    /// One body line of a map: `key => value`, a blank line, or an unsupported form.
+    fn map_row(&mut self, id: usize, text: &str, line: &SourceLine) -> Result<(), Diagnostic> {
+        let (key, value) = if text.is_empty() {
+            ("", "")
+        } else if text.starts_with('*') {
+            return Err(unsupported("map header rows (*) are not supported"));
+        } else if let Some((key, value)) = text.split_once("=>") {
+            (key.trim(), value.trim())
+        } else {
+            return Err(unsupported(format!(
+                "map rows need the form key => value: {text}"
+            )));
+        };
+        self.budget.charge()?;
+        self.nodes[id].entries.push(MapEntry {
+            key: key.into(),
+            value: value.into(),
+            span: line.span.clone(),
+            context: line.context.clone(),
+        });
+        Ok(())
+    }
+
     fn statement(
         &mut self,
         raw: &str,
@@ -129,12 +162,14 @@ impl Builder {
         title: &mut Option<String>,
     ) -> Result<(), Diagnostic> {
         let text = raw.trim();
-        if let Some((id, _)) = &self.body {
+        if let Some((id, _)) = self.body.clone() {
             if text == "}" {
                 self.body = None;
+            } else if self.nodes[id].kind == ObjectNodeKind::Map {
+                self.map_row(id, text, line)?;
             } else {
                 self.budget.charge()?;
-                let alias = self.nodes[*id].alias.clone();
+                let alias = self.nodes[id].alias.clone();
                 self.pending.push((
                     Pending::Field {
                         alias,
@@ -155,7 +190,12 @@ impl Builder {
         if let Some(rest) = text.strip_prefix("object")
             && rest.starts_with(char::is_whitespace)
         {
-            return self.declare(rest, line);
+            return self.declare(rest, line, ObjectNodeKind::Object);
+        }
+        if let Some(rest) = text.strip_prefix("map")
+            && rest.starts_with(char::is_whitespace)
+        {
+            return self.declare(rest, line, ObjectNodeKind::Map);
         }
         let (head, label) = syntax::split_label(text);
         if label.starts_with(':') {
@@ -247,6 +287,12 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         match pending {
             Pending::Field { alias, text } => {
                 let id = resolve(&alias)?;
+                if build.nodes[id].kind == ObjectNodeKind::Map {
+                    return Err(line.error(
+                        DiagnosticCode::UnsupportedFeature,
+                        format!("map {alias} takes key => value rows inside its body"),
+                    ));
+                }
                 build.nodes[id].fields.push(ObjectField {
                     text,
                     span: line.span.clone(),
@@ -323,6 +369,8 @@ mod tests {
             label: "A".into(),
             stereotype: None,
             fields: Vec::new(),
+            kind: ObjectNodeKind::Object,
+            entries: Vec::new(),
             span: span.clone(),
             context: Vec::new(),
         };
