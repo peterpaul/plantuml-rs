@@ -1,0 +1,14 @@
+@startuml
+title Parallel checks
+start
+:receive order;
+fork
+:check stock;
+fork again
+:check payment;
+fork again
+:notify warehouse;
+end fork
+:ship order;
+stop
+@enduml

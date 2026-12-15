@@ -13,6 +13,10 @@ fn label(kind: &Kind) -> &str {
 }
 /// Horizontal space between an attached note and its target node.
 const NOTE_GAP: f64 = 20.0;
+/// Thickness of a fork or join bar.
+const FORK_BAR_HEIGHT: f64 = 6.0;
+/// Horizontal overhang of a bar beyond the outermost branch centers.
+const FORK_BAR_OVERHANG: f64 = 12.0;
 
 pub(crate) fn layout(
     a: &Activity,
@@ -60,6 +64,8 @@ pub(crate) fn layout(
             Kind::Start => (14.0, 14.0),
             Kind::Stop => (24.0, 24.0),
             Kind::Merge => (16.0, 16.0),
+            // Bars are resized after placement to span their branch columns.
+            Kind::Fork | Kind::Join => (FORK_BAR_HEIGHT, FORK_BAR_HEIGHT),
             Kind::Decision(_) => ((w * 2.0 + 48.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
             Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
             Kind::Note { ref text, .. } => {
@@ -165,6 +171,27 @@ pub(crate) fn layout(
                 height: h,
             };
         }
+    }
+    // A bar spans from its outermost branch column to the next and previous bars, so it covers
+    // every branch it starts or joins. Children of a fork are on the row below it; the exits of a
+    // join are above it.
+    for (id, node) in a.nodes.iter().enumerate() {
+        if !matches!(node.kind, Kind::Fork | Kind::Join) {
+            continue;
+        }
+        let mut xs = a.edges.iter().filter_map(|e| match node.kind {
+            Kind::Fork if e.from == id => Some(boxes[e.to].x + boxes[e.to].width / 2.0),
+            Kind::Join if e.to == id => Some(boxes[e.from].x + boxes[e.from].width / 2.0),
+            _ => None,
+        });
+        let first = xs.next().unwrap_or(0.0);
+        let (left, right) = xs.fold((first, first), |(l, r), x| (l.min(x), r.max(x)));
+        boxes[id] = Bounds {
+            x: left - FORK_BAR_OVERHANG,
+            y: boxes[id].y,
+            width: (right - left) + 2.0 * FORK_BAR_OVERHANG,
+            height: FORK_BAR_HEIGHT,
+        };
     }
     let mut back_lane = 0usize;
     let mut bypass_lane = 0usize;
@@ -283,6 +310,9 @@ pub(crate) fn layout(
                     b.x + (b.width - w) / 2.0,
                     b.y + (b.height - h) / 2.0,
                 )?;
+            }
+            Kind::Fork | Kind::Join => {
+                scene.rect(b, &m.presentation.line_color, "fork")?;
             }
             Kind::Merge => {
                 scene.push(Primitive::Polygon {

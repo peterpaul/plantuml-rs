@@ -284,6 +284,10 @@ pub enum ActivityNodeKind {
     Action(String),
     Decision(String),
     Merge,
+    /// Bar that starts parallel branches; one outgoing edge per branch.
+    Fork,
+    /// Bar that ends parallel branches; one incoming edge per branch.
+    Join,
     Stop,
     /// Note attached to the action or decision `attached_to`; outside control flow.
     Note {

@@ -25,13 +25,23 @@ enum Frame {
         entry: usize,
         origin: SourceLine,
     },
+    Fork {
+        /// Bar that starts every branch.
+        bar: usize,
+        /// Exits of branches already closed by `fork again`.
+        exits: Frontier,
+        /// Number of branches opened so far, including the current one.
+        branches: usize,
+        origin: SourceLine,
+    },
 }
 impl Frame {
     fn origin(&self) -> &SourceLine {
         match self {
-            Self::If { origin, .. } | Self::While { origin, .. } | Self::Repeat { origin, .. } => {
-                origin
-            }
+            Self::If { origin, .. }
+            | Self::While { origin, .. }
+            | Self::Repeat { origin, .. }
+            | Self::Fork { origin, .. } => origin,
         }
     }
 }
@@ -264,6 +274,70 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     continue;
                 }
             }
+        }
+        if text == "fork" {
+            if frontier.is_empty() {
+                return Err(line.error(DiagnosticCode::Syntax, "unreachable fork"));
+            }
+            if stack.len() >= 128 {
+                return Err(line.error(
+                    DiagnosticCode::ResourceLimit,
+                    "activity nesting limit 128 exceeded",
+                ));
+            }
+            let bar = build.node(Kind::Fork, &line)?;
+            build.connect(std::mem::take(&mut frontier), bar, &line)?;
+            frontier.push((bar, String::new()));
+            stack.push(Frame::Fork {
+                bar,
+                exits: Vec::new(),
+                branches: 1,
+                origin: line,
+            });
+            continue;
+        }
+        if text == "fork again" || text == "end fork" {
+            let Some(Frame::Fork {
+                bar,
+                exits,
+                branches,
+                ..
+            }) = stack.last_mut()
+            else {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    format!("{text} requires an open fork"),
+                ));
+            };
+            let bar = *bar;
+            if frontier.first().is_some_and(|(id, _)| *id == bar) && frontier.len() == 1 {
+                return Err(line.error(DiagnosticCode::Syntax, "fork branch must not be empty"));
+            }
+            if frontier.is_empty() {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "fork branch must end with an activity path, not stop or detach",
+                ));
+            }
+            exits.extend(std::mem::take(&mut frontier));
+            if text == "fork again" {
+                *branches += 1;
+                frontier.push((bar, String::new()));
+                continue;
+            }
+            if *branches < 2 {
+                return Err(line.error(
+                    DiagnosticCode::Syntax,
+                    "fork requires at least two branches",
+                ));
+            }
+            let Some(Frame::Fork { exits, .. }) = stack.pop() else {
+                unreachable!("fork frame checked above");
+            };
+            let join = build.node(Kind::Join, &line)?;
+            build.connect(exits, join, &line)?;
+            frontier.push((join, String::new()));
+            continue;
         }
         if text == "stop" || text == "kill" || text == "end" {
             if frontier.is_empty() {
@@ -511,6 +585,23 @@ pub(crate) fn validate(activity: &Activity) -> Result<(), Diagnostic> {
                 node,
                 "activity note must attach to an action or decision",
             ));
+        }
+    }
+    let mut fan_out = vec![0usize; activity.nodes.len()];
+    let mut fan_in = vec![0usize; activity.nodes.len()];
+    for e in &activity.edges {
+        fan_out[e.from] += 1;
+        fan_in[e.to] += 1;
+    }
+    for (id, node) in activity.nodes.iter().enumerate() {
+        match node.kind {
+            Kind::Fork if fan_out[id] < 2 => {
+                return Err(error(node, "fork requires at least two branches"));
+            }
+            Kind::Join if fan_in[id] < 2 => {
+                return Err(error(node, "join requires at least two incoming branches"));
+            }
+            _ => {}
         }
     }
     let mut adj = vec![Vec::new(); activity.nodes.len()];

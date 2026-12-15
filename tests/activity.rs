@@ -616,3 +616,101 @@ fn second_note_on_same_side_is_unsupported() {
     let e = parse("start\n:A;\nnote left: one\nnote left: two\nstop").unwrap_err();
     assert_eq!(e.code, DiagnosticCode::UnsupportedFeature);
 }
+#[test]
+fn fork_creates_one_edge_per_branch_and_one_join() {
+    let p = parse("start\nfork\n:a;\nfork again\n:b;\nfork again\n:c;\nend fork\nstop").unwrap();
+    let a = activity_of(&p);
+    let fork = a
+        .nodes
+        .iter()
+        .position(|n| matches!(n.kind, ActivityNodeKind::Fork))
+        .unwrap();
+    let join = a
+        .nodes
+        .iter()
+        .position(|n| matches!(n.kind, ActivityNodeKind::Join))
+        .unwrap();
+    assert_eq!(a.edges.iter().filter(|e| e.from == fork).count(), 3);
+    assert_eq!(a.edges.iter().filter(|e| e.to == join).count(), 3);
+    for e in a.edges.iter().filter(|e| e.from == fork) {
+        assert!(matches!(a.nodes[e.to].kind, ActivityNodeKind::Action(_)));
+    }
+}
+#[test]
+fn single_branch_fork_is_syntax() {
+    let err = parse("start\nfork\n:a;\nend fork\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::Syntax);
+}
+#[test]
+fn fork_branch_ending_in_stop_is_syntax() {
+    for text in [
+        "start\nfork\nstop\nfork again\n:b;\nend fork\nstop",
+        "start\nfork\n:a;\nfork again\n:b;\nstop\nend fork\nstop",
+        "start\nfork\n:a;\nfork again\nend fork\nstop",
+    ] {
+        let err = parse(text).unwrap_err();
+        assert_eq!(err.code, plantuml_rs::DiagnosticCode::Syntax, "{text}");
+    }
+}
+#[test]
+fn split_remains_unsupported() {
+    let err = parse("start\nsplit\n:a;\nsplit again\n:b;\nend split\nstop").unwrap_err();
+    assert_eq!(err.code, plantuml_rs::DiagnosticCode::UnsupportedFeature);
+}
+#[test]
+fn fork_bar_spans_branch_columns() {
+    let p = parse("start\nfork\n:left;\nfork again\n:right;\nend fork\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let scene = &p.scenes()[0];
+    let bars: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::Rect { bounds, role, .. } if role == "fork" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(bars.len(), 2, "one fork bar and one join bar");
+    let actions: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(actions.len(), 2);
+    let fork = bars[0];
+    for b in &actions {
+        let cx = b.x + b.width / 2.0;
+        assert!(fork.x <= cx && cx <= fork.x + fork.width, "{cx}");
+        assert!(fork.y < b.y);
+    }
+}
+#[test]
+fn branches_do_not_overlap() {
+    let p = parse("start\nfork\n:left one;\n:left two;\nfork again\n:right;\nend fork\nstop")
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+    let actions: Vec<Bounds> = p.scenes()[0]
+        .primitives()
+        .iter()
+        .filter_map(|prim| match prim {
+            Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(actions.len(), 3);
+    for (i, a) in actions.iter().enumerate() {
+        for b in &actions[i + 1..] {
+            let apart = a.x + a.width <= b.x
+                || b.x + b.width <= a.x
+                || a.y + a.height <= b.y
+                || b.y + b.height <= a.y;
+            assert!(apart, "{a:?} overlaps {b:?}");
+        }
+    }
+}
