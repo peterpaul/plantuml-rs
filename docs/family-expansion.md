@@ -12,7 +12,7 @@ Use `@startmindmap` / `@endmindmap`, one `* root` and `**` / `***` descendants. 
 
 `Options::presentation` carries common `font_size`, `text_color`, `node_fill`, `line_color`, and `background_color`. Every family measures and emits the same effective font style. Font size must be finite and between 4 and 256; colors accept #RGB, #RRGGBB and a small basic name set. Arbitrary CSS values and arbitrary fonts are rejected. Bundled font measurement still lacks shaping, kerning and fallback.
 
-A compatibility subset recognizes single-line `skinparam defaultFontSize`, `skinparam defaultFontColor` and `skinparam backgroundColor`, independently per diagram. Other skinparams remain diagnostics. Upstream deprecates skinparam in favor of modern style; full cascade/theme support is not implemented here. Commands inside class members, multiline notes and action bodies remain literal content.
+A compatibility subset recognizes single-line `skinparam defaultFontSize`, `skinparam defaultFontColor`, `skinparam backgroundColor`, `skinparam ArrowColor` (sets the one line color, so node outlines change too; D5) and `skinparam NodeBackgroundColor` (node fill; C4 keeps its fixed fills), independently per diagram. Other skinparams, including `BorderColor`, remain diagnostics. Upstream deprecates skinparam in favor of modern style; full cascade/theme support is not implemented here. Commands inside class members, multiline notes and action bodies remain literal content.
 
 Label `\n` expands once into a newline, while `\\` preserves a literal backslash. Quoted labels retain their existing string-escape handling. Rich Creole is still plain text; no formatting parity is implied.
 

@@ -79,6 +79,9 @@ pub(crate) fn extract(
                 }
                 "defaultfontcolor" => presentation.text_color = value.into(),
                 "backgroundcolor" => presentation.background_color = value.into(),
+                // One line color also draws node outlines (D5); see docs/compatibility.md.
+                "arrowcolor" => presentation.line_color = value.into(),
+                "nodebackgroundcolor" => presentation.node_fill = value.into(),
                 _ => {
                     return Err(line.error(
                         DiagnosticCode::UnsupportedFeature,

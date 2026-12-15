@@ -96,3 +96,46 @@ fn state_description_skinparam_text_is_literal_and_block_skinparam_applies() {
     );
     assert!(p.scenes()[0].primitives().iter().any(|p| matches!(p, Primitive::Text { text, style, .. } if text == "skinparam defaultFontSize 80" && style.size == 20.0)));
 }
+#[test]
+fn arrow_color_reaches_sequence_and_class_svg() {
+    for source in [
+        "@startuml\nskinparam ArrowColor red\nA -> B: x\n@enduml",
+        "@startuml\nskinparam arrowcolor red\nclass A\nA --> B\n@enduml",
+    ] {
+        let p = scene(source, Options::default());
+        assert_eq!(p.scenes()[0].presentation().line_color, "red");
+        let svg = render_svg(source, &Options::default()).unwrap();
+        assert!(String::from_utf8_lossy(&svg[0].bytes).contains("stroke=\"red\""));
+    }
+}
+#[test]
+fn node_background_reaches_class_and_state_svg() {
+    for source in [
+        "@startuml\nskinparam NodeBackgroundColor #ff0000\nclass A\n@enduml",
+        "@startuml\nskinparam NodeBackgroundColor #ff0000\nstate A\n@enduml",
+    ] {
+        let p = scene(source, Options::default());
+        assert_eq!(p.scenes()[0].presentation().node_fill, "#ff0000");
+        let svg = render_svg(source, &Options::default()).unwrap();
+        assert!(String::from_utf8_lossy(&svg[0].bytes).contains("fill=\"#ff0000\""));
+    }
+}
+#[test]
+fn border_color_remains_unsupported() {
+    let error = render_svg(
+        "@startuml\nskinparam BorderColor red\nclass A\n@enduml",
+        &Options::default(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+}
+#[test]
+fn invalid_arrow_and_node_colors_are_syntax_errors() {
+    for source in [
+        "@startuml\nskinparam ArrowColor url(evil)\nA -> B\n@enduml",
+        "@startuml\nskinparam NodeBackgroundColor #gggggg\nclass A\n@enduml",
+    ] {
+        let error = render_svg(source, &Options::default()).unwrap_err();
+        assert_eq!(error.code, DiagnosticCode::Syntax);
+    }
+}
