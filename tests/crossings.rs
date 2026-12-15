@@ -32,7 +32,7 @@ fn shared_endpoint_and_t_touch_are_not_crossings() {
 
 #[test]
 fn class_routing_matches_heuristic_baseline() {
-    assert_eq!(example_crossings("class-routing"), 12);
+    assert_eq!(example_crossings("class-routing"), 9);
 }
 
 #[test]

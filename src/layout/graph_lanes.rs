@@ -46,6 +46,23 @@ pub(crate) fn assign_lanes(intervals: &[LaneInterval]) -> Vec<(usize, usize)> {
         active.push(Reverse((end, lane)));
         result[i] = (edge, lane);
     }
+    // Lanes are conflict-free, so any permutation of whole lanes stays valid. Lanes whose
+    // longest route spans the most gaps go outermost, so a nested route does not cut the lane
+    // of the route that encloses it.
+    let mut longest = vec![0usize; lanes];
+    for (i, &(_, lane)) in result.iter().enumerate() {
+        let (start, end, _) = normalized[i];
+        longest[lane] = longest[lane].max(end - start);
+    }
+    let mut ranked: Vec<usize> = (0..lanes).collect();
+    ranked.sort_by_key(|&lane| (longest[lane], lane));
+    let mut new_index = vec![0usize; lanes];
+    for (rank, &lane) in ranked.iter().enumerate() {
+        new_index[lane] = rank;
+    }
+    for entry in &mut result {
+        entry.1 = new_index[entry.1];
+    }
     result
 }
 #[cfg(test)]

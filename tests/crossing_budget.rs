@@ -8,7 +8,7 @@ use common::crossings::example_crossings;
 
 /// Examples with edge crossings at the time of measurement (scene geometry, not SVG text).
 const CROSSING_BASELINE: &[(&str, usize)] = &[
-    ("class-routing", 12),
+    ("class-routing", 9),
     ("c4-container", 7),
     ("endpoint-labels", 8),
     ("c4-component", 5),

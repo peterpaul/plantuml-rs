@@ -147,7 +147,7 @@ Scene-geometry baseline at the time of measurement (the earlier SVG-text heurist
 
 | Example | Scene count | Heuristic |
 | --- | --- | --- |
-| class-routing | 12 | 12 |
+| class-routing | 9 | 12 |
 | c4-container | 7 | 8 |
 | endpoint-labels | 8 | 8 |
 | c4-component | 5 | 5 |
@@ -157,6 +157,8 @@ Scene-geometry baseline at the time of measurement (the earlier SVG-text heurist
 | cyclic-classes | 2 | 2 |
 | objects | 2 | 2 |
 | state | 2 | 2 |
+
+Lowered from 12 to 9 in slice D (see below); the heuristic column is the historical value.
 
 All other examples measure 0. The c4-container difference is one arrowless straight relationship (`Delivers`) that the metric excludes by definition, because a two-point line without an arrowhead cannot be told apart from a separator or lifeline. Database-cylinder outlines are also counted as routes; none of them crosses an edge in these examples. The ratchet is a regression guard only and is not a layout quality target.
 
@@ -186,3 +188,5 @@ A fresh-context reviewer that did not implement the slice reviewed `f2c3765..c7a
 | Low | Python bytecode cache was committed | Untracked and ignored |
 
 Not changed: upward route branches remain unreachable dead code under current ranking; label-route crossings and one-row cycles remain documented quality limits. The reviewer noted that untouched stages ran 10-27% faster in the final benchmark than the baseline, so this shared host's noise makes the 20% regression gate weakly discriminating. The fixes leave every benchmark fixture's SVG size unchanged, so the recorded measurements were not rerun. `examples/diagrams/sequence.svg` was already stale relative to its source at `f2c3765` and is outside this slice.
+
+Slice D (exterior lanes): `src/layout/graph_lanes.rs` still colours intervals greedily, then permutes whole lanes per side so that lanes whose longest route spans the most gaps are outermost. A permutation of conflict-free lanes stays conflict-free, so nothing is re-routed and lane counts are unchanged. A route whose vertical span is nested in another's now keeps its horizontal leg inside the enclosing route's lane. Measured: class-routing 12 to 9; every other example unchanged; the SVG snapshot changed only `examples/diagrams/class-routing/class-routing.svg`. The failing-first guard is the class-routing ratchet and exact count, which were set to 9 before the change and failed at 12 on HEAD. The parallel-edge guard `tests/crossing_routes.rs` passes on HEAD: the components `submit`/`retry` pair does not cross itself in the metric, so the jog-inversion cause is not a counted crossing in the examples. Remaining class-routing crossings are between rank-skipping routes (`bypass`, `load`, `log`) that share lane bands and need dummy-node routing.
