@@ -81,6 +81,8 @@ pub(super) const CLEAR: f64 = 4.0;
 const STUB: f64 = 14.0;
 /// Nodes narrower than this attach all routes at their side midpoints.
 const MIN_PORTED_WIDTH: f64 = 36.0;
+/// Distance kept between a shared port and the corners of the nodes it joins.
+const PORT_MARGIN: f64 = 12.0;
 #[derive(Clone, Copy, PartialEq)]
 enum Shape {
     SelfLoop,
@@ -847,6 +849,47 @@ pub(super) fn layout_core(
                 ports[*index].1 = x;
             }
         }
+    }
+    // Straight routes (L1): an adjacent or local skip route whose two nodes overlap horizontally
+    // takes one shared port inside both x ranges, so it needs no bend. Only ends with a single
+    // attachment qualify, so no other route's port moves.
+    let attached_slot = |id: usize, side: Side| match side {
+        Side::Top => Some(2 * id),
+        Side::Bottom => Some(2 * id + 1),
+        Side::Right => None,
+    };
+    for (index, e) in edges.iter().enumerate() {
+        let plain = matches!(
+            (shapes[index], lanes[index]),
+            (Shape::Adjacent | Shape::Skip, None)
+        );
+        if !plain || borders.get(index).is_some_and(Option::is_some) || corridor_y[index].is_some()
+        {
+            continue;
+        }
+        let (from_side, to_side) = sides[index];
+        let (Some(from_slot), Some(to_slot)) = (
+            attached_slot(e.from, from_side),
+            attached_slot(e.to, to_side),
+        ) else {
+            continue;
+        };
+        let single = attachments[from_slot].len() == 1 && attachments[to_slot].len() == 1;
+        let ported = [e.from, e.to].iter().all(|&id| {
+            policies[id] != AttachmentPolicy::Cardinal && bounds[id].width >= MIN_PORTED_WIDTH
+        });
+        if !single || !ported {
+            continue;
+        }
+        let (a, b) = (bounds[e.from], bounds[e.to]);
+        let lo = a.x.max(b.x) + PORT_MARGIN;
+        let hi = (a.x + a.width).min(b.x + b.width) - PORT_MARGIN;
+        if lo > hi {
+            continue;
+        }
+        let (px, qx) = ports[index];
+        let x = ((px + qx) / 2.0).clamp(lo, hi);
+        ports[index] = (x, x);
     }
     let mut set_port = |index: usize, is_from: bool, x: f64| {
         if is_from {
@@ -1665,6 +1708,16 @@ mod tests {
         };
         let err = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &tiny).unwrap_err();
         assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+    }
+    #[test]
+    fn aligned_ports_stay_inside_both_nodes() {
+        // Shared ports of straight adjacent and skip routes must keep every route clear of the
+        // nodes it does not join and attach inside both node envelopes.
+        for seed in 1..=6 {
+            let (sizes, specs) = test_support::stress_graph(seed, 40, 90);
+            let g = layout_geometry(&sizes, &specs, pt(20.0, 20.0), &Limits::default()).unwrap();
+            test_support::assert_core_guarantees(&g, &specs);
+        }
     }
     #[test]
     fn huge_cycles_render_or_report_resource_limit() {

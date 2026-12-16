@@ -10,7 +10,7 @@ use common::crossings::{example_crossings, example_overlap};
 const CROSSING_BASELINE: &[(&str, usize)] = &[
     ("c4-container", 5),
     ("endpoint-labels", 8),
-    ("c4-component", 3),
+    ("c4-component", 2),
     ("components", 1),
     ("usecase-boundary", 4),
 ];

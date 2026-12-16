@@ -55,7 +55,7 @@ const BEND_BASELINE: &[(&str, usize)] = &[
     ("activity-notes", 16),
     ("activity-repeat", 12),
     ("activity-swimlanes", 4),
-    ("c4-component", 67),
+    ("c4-component", 65),
     ("c4-container", 49),
     ("c4-context", 14),
     ("class-packages", 6),

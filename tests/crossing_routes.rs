@@ -126,3 +126,58 @@ fn skip_routes_do_not_cross_self_loops() {
     let overlap = overlap_length(&found);
     assert!(overlap == 0.0, "routes overlap by {overlap}");
 }
+
+// Two adjacent classes whose x ranges overlap but whose ports differ: the wide top node's
+// single attachment sits at its own midpoint (x 140) and the narrower bottom node's at its
+// midpoint (x 84), so the route `AlphaWideName --> C` has two bends. Aligning both ports inside the overlap makes
+// it a straight vertical route.
+const OVERLAPPING_NODES: &str = "@startuml
+class AlphaWideName
+class B
+class C
+class DeeplyLongDestinationName
+AlphaWideName --> C
+B --> DeeplyLongDestinationName
+@enduml
+";
+
+#[test]
+fn overlapping_nodes_get_a_straight_route() {
+    let pipeline = Pipeline::new(
+        vec![SourceDocument::new(
+            "overlapping-nodes",
+            OVERLAPPING_NODES.to_string(),
+        )],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&plantuml_rs::adapters::memory::DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &pipeline.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    assert_eq!(nodes.len(), 4, "expected four class boxes");
+    let found = edge_routes(scene);
+    let route = found
+        .iter()
+        .find(|r| {
+            common::on_boundary(&nodes[0], r[0])
+                && common::on_boundary(&nodes[2], *r.last().unwrap())
+        })
+        .expect("route AlphaWideName --> C");
+    common::assert_route(&nodes, route, 0, 2);
+    let bends = common::quality::route_bends(route);
+    assert_eq!(
+        bends, 0,
+        "AlphaWideName --> C has {bends} bends, expected a straight route: {route:?}"
+    );
+    assert_eq!(count_crossings(&found), 0, "routes cross");
+    let overlap = overlap_length(&found);
+    assert!(overlap == 0.0, "routes overlap by {overlap}");
+    common::assert_labels_disjoint_and_clear(scene, &nodes, None);
+}

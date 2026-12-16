@@ -74,6 +74,8 @@ Surface and length are checked against this table by slice acceptance, not by a 
 
 Each landed slice appends one paragraph here: before and after numbers, changed examples and the reason, and remaining issues.
 
+L1 (bends, aligned ports): an adjacent or local skip route whose two single-attachment ends are on nodes of at least 36 units, not cardinal, and whose x ranges overlap by more than `2 * PORT_MARGIN` (12) now gets one shared port at the clamped midpoint of the two ports, inside both nodes. Failing-first: `overlapping_nodes_get_a_straight_route` (`tests/crossing_routes.rs`, `AlphaWideName --> C` with `C` offset from its centre) measured 2 bends on `82785f0`; it measures 0 now. Measured with `quality_report` (before to after): c4-component crossings 3 to 2, bends 67 to 65, length 5000.2 to 4733.6, surface 1181827 unchanged, overlap 0.00 unchanged. Every other example and reference fixture row is identical. `tools/svg_snapshot.sh` changed exactly one of 61 SVGs, the committed `examples/diagrams/c4-component.svg` is unchanged (examples are regenerated only in L5), and the reference fixture `tests/reference/c4/c4-component.puml` row is unchanged in the report. The changed route is now a straight vertical from Sign-in Controller to Security Component; rasterized with rsvg-convert, the route stays clear of nodes and the `Uses` label is unobstructed. Ratchets lowered: `BEND_BASELINE` c4-component 67 to 65, `CROSSING_BASELINE` c4-component 3 to 2 (`docs/graph-families.md` table updated). Remaining: none from this slice.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

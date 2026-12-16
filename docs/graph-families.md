@@ -150,7 +150,7 @@ Scene-geometry baseline at the time of measurement (the earlier SVG-text heurist
 | class-routing | 2 | 12 |
 | c4-container | 5 | 8 |
 | endpoint-labels | 8 | 8 |
-| c4-component | 3 | 5 |
+| c4-component | 2 | 5 |
 | components | 1 | 5 |
 | usecase-boundary | 4 | 4 |
 | c4-context | 0 | 2 |
