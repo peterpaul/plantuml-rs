@@ -598,12 +598,25 @@ Failing-first: `endpoint_label_beside_its_terminal_clears_own_cross` (`tests/cro
 
 Acceptance (before `e9c4b8d` to the S8 commit): `tools/svg_snapshot.sh` changed 1 of 61 SVGs, `examples/diagrams/endpoint-labels/endpoint-labels-0.svg`, and in it only the `<text>` line of `self` (y 218.88 to 92.31). Routes, nodes, canvas and every other output are byte-identical. `endpoint-labels` label report: mean adjacency 56.7 to 49.8, labels over 24 from 8 to 7, own crosses 1 to 0, clarity 4 unchanged (the three labels that stay unclear are listed under Remaining). Ratchet: `OWN_CROSS_BASELINE` endpoint-labels 1 to 0; `CLARITY_BASELINE` endpoint-labels stays 4.
 
+### Endpoint port spacing (S9): negative result
+
+Goal: widen the sibling port spacing on the node side so that `many many many many` (edges 0 and 1), `zero or more items` and `loop` sit clear beside their own terminals (clarity 0, adjacency within 24). Measured at `1a22478`: `many` edge 0 clarity 4 (adjacency 16.0), edge 1 clarity 3 (39.6), `zero or more items` clarity 2 (63.3), `loop` clarity 1 (110.6).
+
+Cause: layout assigns the ports of a Spread side at `b.x + b.width * (k + 1) / (count + 1)` (`src/layout/graph_core.rs`, port loop after the attachment sort), and node widths come from the measured node sizes, so the gap is `width / (count + 1)`. `Parent` is 98 wide with five bottom attachments, a 16.3-unit gap. A label beside its terminal is 117 to 149 wide, and every sibling vertical below the node crosses that band, so a clear slot needs a gap of about label width plus 8 (about 157 for the widest label). That is a node width of about 940 for `Parent`.
+
+Tried (not committed, source reverted):
+
+- Over-approximate rule: widen each Spread node to `(ends + 1) * (widest endpoint label + 8)`, where `ends` counts every edge end at the node. The three labels' clarity moved, but `many` edge 0 landed at adjacency 39.6 (cap 24), and 20 SVGs changed, including c4-component, c4-container, c4-context, class-routing, classes-extended, cyclic-classes, objects, state, usecases and four reference fixtures. Those changes were not measured against the metrics and fail the no-change rule.
+- One narrowing: widen only when `width / (ends + 1)` is below the widest label plus 8. Still 21 SVGs changed (the same examples plus three reference fixtures), and `many` edge 0 stayed at adjacency 39.6. Stopped here.
+
+Node-side widening needs the attachment side of each edge, which `layout_core` computes after the rows, so it also needs a pre-pass or a second layout. Neither is in this slice. Failing-first test not kept: the red test `wide_endpoint_labels_clear_their_siblings` (crossing_routes) observed `many` edge 0 clarity 4 at HEAD, and the narrowed experiment passed clarity but failed adjacency 24.
+
 ### Remaining
 
 After S5 (clarity labels, measured with the owner rules; the list above is the S4 state and is superseded here for `dispatch`, `requests`, `Reads/writes [SQL]`):
 
 - `Corresponds` (c4-container, adjacency 0, own cross 1) and `second` (class-routing, adjacency 0, own cross 1): touching at adjacency 0, not moved.
-- `many many many many` (endpoint-labels, edges 0 and 1), `zero or more items` and `loop` (endpoint-labels, adjacency 110.6): no clear position within the endpoint range and node cap (see Endpoint result). They stay as they are; the labels are wider than the gaps between sibling ports, so they need a placement outside this pass.
+- `many many many many` (endpoint-labels, edges 0 and 1), `zero or more items` and `loop` (endpoint-labels, adjacency 110.6): no clear position within the endpoint range and node cap (see Endpoint result). They stay as they are; the labels are wider than the gaps between sibling ports, so they need a placement outside this pass. S9 (node-side port widening) was tried and recorded as a negative result under Endpoint port spacing (S9); it changed 20 or more unrelated SVGs, so it was not committed.
 - `submit [valid] / begin` (state, adjacency 4.0), and the reference fixtures `state-implicit` `submit`, `state-labels` `event second`, `state-self-parallel` `complete` (adjacency 0) and `restart` (adjacency 0): not moved.
 
 Clarity labels (touched by a route of another edge), by mechanism:

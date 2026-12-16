@@ -17,7 +17,7 @@ Routing reserves all space before node placement:
 - Each route segment gets its own track in a row gap. Labeled tracks get a band of measured label height plus clearance.
 - Gap margins hold measured endpoint labels (cardinalities) and a 24-unit terminal corridor, which fits 14-unit diamonds and 9-unit arrowheads.
 - Each node with self loops reserves a column to its right for nested loops and their endpoint labels.
-- Ports are spread along the top or bottom side, ordered by the direction of the first segment. Nodes narrower than 36 units, such as pseudostates, attach at the side midpoint.
+- Ports are spread along the top or bottom side, ordered by the direction of the first segment. Nodes narrower than 36 units, such as pseudostates, attach at the side midpoint. The gap is `width / (count + 1)` and does not yet grow for endpoint labels: a label wider than the gap stays unclear (see the endpoint port spacing note in layout-quality.md).
 
 Routes are orthogonal. Adjacent-row and same-row edges use one track. Rank-skipping edges run straight down when the target column is clear of intermediate rows. Otherwise they use a dedicated exterior lane on the nearer side and approach the target through its own gap. Self loops leave the right side and return through the bottom gap; their gap track takes part in the same track order as skip routes (see Slice F). Main labels sit below their first track. Endpoint labels get their own stacked rows in the gap margin, starting 16 units from the row, beyond the diamond and arrowhead depth. Every label rectangle is at least 4 units from every node envelope, and label rectangles do not overlap decorations or each other. Routes may still cross labels. Layouts beyond `Limits::dimension` return `ResourceLimit`.
 
