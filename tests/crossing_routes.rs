@@ -393,3 +393,74 @@ fn endpoint_label_beside_its_terminal_clears_own_cross() {
     assert_eq!(l.clarity, 0, "{l:?}");
     assert!(l.adjacency <= 6.0, "{l:?}");
 }
+
+/// Endpoint labels of `endpoint-labels` whose owner is the target end of an edge into `ChildB` or
+/// `ChildC`: `(text, owner node name, adjacency, clarity, own cross)`. The label records of a scene
+/// follow the order of their first text, so each record is paired with its owner by that order.
+fn target_child_labels() -> Vec<(String, String, f64, usize, usize)> {
+    common::crossings::example_metric(
+        &common::crossings::example_path("endpoint-labels"),
+        |scenes| {
+            let mut out = Vec::new();
+            for scene in scenes {
+                let report = common::labels::scene_label_report(scene);
+                let prims = scene.primitives();
+                let owners = scene.owners();
+                let mut order: Vec<Owner> = Vec::new();
+                for (i, prim) in prims.iter().enumerate() {
+                    let label_owner = match (prim, owners[i]) {
+                        (
+                            Primitive::Text { .. },
+                            Some(o @ (Owner::EdgeLabel(_) | Owner::EndpointLabel { .. })),
+                        ) => Some(o),
+                        _ => None,
+                    };
+                    if let Some(o) = label_owner.filter(|o| !order.contains(o)) {
+                        order.push(o);
+                    }
+                }
+                assert_eq!(order.len(), report.labels.len());
+                let name_of = |n: usize| -> String {
+                    prims
+                        .iter()
+                        .enumerate()
+                        .find_map(|(i, p)| match (p, owners[i]) {
+                            (Primitive::Text { text, .. }, Some(Owner::Node(m))) if m == n => {
+                                Some(text.clone())
+                            }
+                            _ => None,
+                        })
+                        .unwrap_or_default()
+                };
+                for (owner, l) in order.iter().zip(&report.labels) {
+                    if let Owner::EndpointLabel {
+                        end: EdgeEnd::Target,
+                        node: Some(n),
+                        ..
+                    } = owner
+                    {
+                        let name = name_of(*n);
+                        if name == "ChildB" || name == "ChildC" {
+                            out.push((l.text.clone(), name, l.adjacency, l.clarity, l.own_cross));
+                        }
+                    }
+                }
+            }
+            out
+        },
+    )
+}
+
+/// The target-end labels `1` (ChildB) and `1..*` (ChildC) of `endpoint-labels` sit beside their
+/// child box: within 6 units of it, clear of every other route and own-route free. At HEAD they
+/// sit 40 to 50 units above their boxes although the space beside the boxes is free.
+#[test]
+fn target_labels_of_children_sit_beside_their_box() {
+    let found = target_child_labels();
+    assert_eq!(found.len(), 2, "{found:?}");
+    for (text, name, adjacency, clarity, own_cross) in &found {
+        assert!(*adjacency <= 6.0, "{text} at {name}: adjacency {adjacency}");
+        assert_eq!(*clarity, 0, "{text} at {name}");
+        assert_eq!(*own_cross, 0, "{text} at {name}");
+    }
+}

@@ -611,6 +611,26 @@ Tried (not committed, source reverted):
 
 Node-side widening needs the attachment side of each edge, which `layout_core` computes after the rows, so it also needs a pre-pass or a second layout. Neither is in this slice. Failing-first test not kept: the red test `wide_endpoint_labels_clear_their_siblings` (crossing_routes) observed `many` edge 0 clarity 4 at HEAD, and the narrowed experiment passed clarity but failed adjacency 24.
 
+### Target-end pull-in (S10)
+
+Problem at `83ed2cb`: the target-end cardinality labels of `endpoint-labels` (`1` at ChildB, `1..*` at ChildC) were already clear (clarity 0, own cross 0), so the placement pass left them where the default offset put them, 43.6 and 67.3 units from their child boxes, although the space beside the boxes was free. `1` at ChildA sat 20 units above its box in the same way, and the same pattern held for `many` and `1` in `classes-extended` and `objects`, and for `1` and `4` in `tests/reference/structural-expansion/object-ownership.puml`.
+
+Cause: the pass only moved labels that were not clear (`clear_edge_labels`, the early `continue`). A clear label was never pulled towards its terminal.
+
+Rule (general, no example names or coordinates): a clear target-end endpoint label (slot 2, the last point of its route) whose node adjacency is above `BESIDE_TERMINAL_ADJACENCY_LIMIT` (6) moves just above its terminal, keeping its x, with its layout bottom `ROUTE_MARGIN` (2) above the terminal. The owner node is the node whose top border carries the terminal; it is left out of the clearance test and must stay at least 2 from the label. Other nodes keep `CLEAR`. The move must stay inside the pre-pass extents and the endpoint range, and be clear by the rules of edge labels. Labels at adjacency 6 or less, and labels at adjacency 0, never move. The layout rectangle is the glyph box plus 4 units (`ascent + descent + 4`, `src/layout/graph.rs`), and the glyph adjacency measured by the tests is 4 units more than the layout gap: a layout gap of 2 measures 6.0, a layout gap of 4 measures 8. The tests use `<= 6.0`, so the moved labels sit exactly on the limit.
+
+Failing-first: `target_labels_of_children_sit_beside_their_box` (`tests/crossing_routes.rs`) measured at `83ed2cb`: `1` at ChildB adjacency 43.64, clarity 0, own cross 0; `1..*` at ChildC adjacency 67.28, clarity 0, own cross 0. First attempt with the existing beside-terminal candidate (layout gap `CLEAR` 4) measured adjacency 8 for the glyphs and failed the test, so the owner-aware gap of 2 is needed.
+
+Measured after: `1` at ChildB 43.64 to 6.00, `1..*` at ChildC 67.28 to 6.00, `1` at ChildA 20.00 to 6.00. Other moved labels: `many` and `1` in classes-extended (20.00 to 6.00 each), `many` and `1..*` in objects (20.00 to 6.00 each), `1` and `4` in object-ownership (20.00 to 6.00 each). Clarity 0 and own cross 0 for every moved label, before and after.
+
+Invariant tests: the stress checks of `graph_core` and `graph_groups` required every label 4 units from every node. A target-end label beside its own terminal node now has the owner gap of 2 (`BESIDE_OWNER_GAP`); every other node keeps 4. The owner is the node whose top border carries the terminal (`terminal_owner`). No other invariant changed.
+
+Acceptance: `tools/svg_snapshot.sh` changed 4 of 61 SVGs (`endpoint-labels`, `classes-extended`, `objects`, reference `object-ownership`), and in each only `<text>` lines changed (x unchanged, y moved). All routes, nodes, canvas sizes and the SVG headers are byte-identical. `quality_report` rows (crossings, overlap, bends, surface, aspect, length) are identical for all 24 examples and every reference fixture. Clarity and own-cross ratchets are unchanged. The regenerated examples are `examples/diagrams/endpoint-labels.svg`, `classes-extended.svg` and `objects.svg`; the reference fixture is not regenerated.
+
+Visual check (rsvg-convert, scratchpad): in endpoint-labels the `1` labels stand just above ChildA and ChildB, and `1..*` just above the top left of ChildC, all clear of routes. In objects the `1..*` label stands at the top right of `line item`, and in classes-extended `1` stands above `Product`.
+
+Remaining: the target label of a child whose terminal has a route passing its right side (`1..*` at ChildC has the `back` route at x 376.33) stays at the x of the default offset; a slide along the box top was not tried. Labels at the source end and labels of groups are not pulled in.
+
 ### Remaining
 
 After S5 (clarity labels, measured with the owner rules; the list above is the S4 state and is superseded here for `dispatch`, `requests`, `Reads/writes [SQL]`):

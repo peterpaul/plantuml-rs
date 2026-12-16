@@ -722,6 +722,7 @@ mod tests {
     use crate::layout::graph_core::test_support::{
         Lcg, interior_hit, labels, stress_graph, touches,
     };
+    use crate::layout::graph_label_clear::{BESIDE_OWNER_GAP, target_label_owner};
     use GraphEnd::{Group, Node};
     struct Case {
         sizes: Vec<(f64, f64)>,
@@ -1044,9 +1045,15 @@ mod tests {
         let all: Vec<Bounds> = g.edges.iter().flat_map(labels).collect();
         for (i, l) in all.iter().enumerate() {
             let corner = pt(l.x + l.width, l.y + l.height);
-            for b in &g.nodes {
+            let owner = target_label_owner(&g.edges, &g.nodes, *l);
+            for (k, b) in g.nodes.iter().enumerate() {
+                let gap = if owner == Some(k) {
+                    BESIDE_OWNER_GAP
+                } else {
+                    4.0
+                };
                 assert!(
-                    !interior_hit(b, pt(l.x, l.y), corner, 4.0 - 0.01),
+                    !interior_hit(b, pt(l.x, l.y), corner, gap - 0.01),
                     "label near node"
                 );
             }

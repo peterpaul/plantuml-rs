@@ -184,6 +184,20 @@ pub(super) fn clear_edge_labels(
 
             let (routes, others) = obstacles(edges, (i, slot));
             if label_hits(current, i, &routes, nodes, &others).is_clear() {
+                // S10: a clear target-end label that stands farther than the beside-terminal cap
+                // from its node moves beside its terminal, when that position is clear too.
+                let pulled = (slot == 2
+                    && node_gap(current, nodes) > BESIDE_TERMINAL_ADJACENCY_LIMIT)
+                    .then(|| {
+                        beside_target_terminal(
+                            current, i, &routes, nodes, &others, extent, &edges[i],
+                        )
+                    })
+                    .flatten();
+                if let Some(next) = pulled {
+                    *slot_mut(&mut edges[i], slot) = Some(next);
+                    moved += 1;
+                }
                 continue;
             }
             let touching = touches_own_route(current, &edges[i].points);
@@ -572,14 +586,93 @@ fn beside_terminal(
     if !label_hits(next, own, routes, nodes, labels).is_clear() {
         return None;
     }
-    let node_gap = |r: Bounds| {
-        nodes
-            .iter()
-            .map(|&n| rect_gap(r, n))
-            .fold(f64::INFINITY, f64::min)
-    };
-    let (before, after) = (node_gap(current), node_gap(next));
+    let (before, after) = (node_gap(current, nodes), node_gap(next, nodes));
     (after <= BESIDE_TERMINAL_ADJACENCY_LIMIT && after <= before).then_some(next)
+}
+
+/// S10: the clear target-end label of `edge` moved just above its terminal, with its bottom
+/// edge [`ROUTE_MARGIN`] above the terminal, so it stands beside its own child node. The owner is
+/// the node whose top border carries the terminal. The owner is left out of the clearance test
+/// (the label stands next to it by design) and must keep at least `ROUTE_MARGIN` from it; other
+/// nodes keep `CLEAR`. The move keeps the current x, stays inside the pre-pass extents and the
+/// endpoint range, and is clear by the rules of edge labels.
+fn beside_target_terminal(
+    current: Bounds,
+    own: usize,
+    routes: &[(usize, &[Point])],
+    nodes: &[Bounds],
+    labels: &[Bounds],
+    extent: Extent,
+    edge: &EdgeGeometry,
+) -> Option<Bounds> {
+    let terminal = *edge.points.last()?;
+    let owner = terminal_owner(edge, nodes)?;
+    let next = Bounds {
+        y: terminal.y - ROUTE_MARGIN - current.height,
+        ..current
+    };
+    if next.y < extent.min_y
+        || next.y + next.height > extent.max_y
+        || next.x < extent.min_x
+        || next.x + next.width > extent.max_x
+    {
+        return None;
+    }
+    let terminal_point = Bounds {
+        x: terminal.x,
+        y: terminal.y,
+        width: 0.0,
+        height: 0.0,
+    };
+    if rect_gap(next, terminal_point) > ENDPOINT_RANGE {
+        return None;
+    }
+    if rect_gap(next, nodes[owner]) < BESIDE_OWNER_GAP - EPS {
+        return None;
+    }
+    let others: Vec<Bounds> = nodes
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &n)| (k != owner).then_some(n))
+        .collect();
+    if !label_hits(next, own, routes, &others, labels).is_clear() {
+        return None;
+    }
+    Some(next)
+}
+
+/// Minimum gap between a target-end label moved beside its terminal and the owner node (S10).
+pub(super) const BESIDE_OWNER_GAP: f64 = ROUTE_MARGIN;
+
+/// The node whose top border carries the last point of `edge`: the owner of a target-end label
+/// that stands beside its terminal (S10).
+pub(super) fn terminal_owner(edge: &EdgeGeometry, nodes: &[Bounds]) -> Option<usize> {
+    let terminal = *edge.points.last()?;
+    nodes.iter().position(|n| {
+        (n.y - terminal.y).abs() < EPS
+            && terminal.x >= n.x - EPS
+            && terminal.x <= n.x + n.width + EPS
+    })
+}
+
+/// The owner node of `label` when it is the target-end label of some edge (see [`terminal_owner`]).
+pub(super) fn target_label_owner(
+    edges: &[EdgeGeometry],
+    nodes: &[Bounds],
+    label: Bounds,
+) -> Option<usize> {
+    edges
+        .iter()
+        .find(|e| e.to_label == Some(label))
+        .and_then(|e| terminal_owner(e, nodes))
+}
+
+/// Distance from a rectangle to the nearest node (infinity without nodes).
+fn node_gap(r: Bounds, nodes: &[Bounds]) -> f64 {
+    nodes
+        .iter()
+        .map(|&n| rect_gap(r, n))
+        .fold(f64::INFINITY, f64::min)
 }
 
 /// Distance between two closed rectangles (0 when they touch or overlap).

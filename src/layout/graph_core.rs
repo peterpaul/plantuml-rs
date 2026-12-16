@@ -1287,6 +1287,7 @@ fn simplify(points: &mut Vec<Point>) {
 /// Shared stress fixtures and guarantee checks for the core and grouped geometry tests.
 #[cfg(test)]
 pub(crate) mod test_support {
+    use super::super::graph_label_clear::{BESIDE_OWNER_GAP, target_label_owner};
     use super::{EdgeGeometry, GraphEdgeSpec, GraphGeometry};
     use crate::domain::scene::pt;
     use crate::{Bounds, Point};
@@ -1385,10 +1386,16 @@ pub(crate) mod test_support {
                 }
             }
             for l in labels(e) {
-                for b in &g.nodes {
+                let owner = target_label_owner(&g.edges, &g.nodes, l);
+                for (k, b) in g.nodes.iter().enumerate() {
                     let corner = pt(l.x + l.width, l.y + l.height);
+                    let gap = if owner == Some(k) {
+                        BESIDE_OWNER_GAP
+                    } else {
+                        4.0
+                    };
                     assert!(
-                        !interior_hit(b, pt(l.x, l.y), corner, 4.0 - 0.01),
+                        !interior_hit(b, pt(l.x, l.y), corner, gap - 0.01),
                         "label near node"
                     );
                 }

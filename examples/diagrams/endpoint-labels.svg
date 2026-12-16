@@ -5,15 +5,15 @@
 <polyline fill="none" points="172.33,119.28 172.33,308.77 84.00,308.77 84.00,486.97 "/>
 <polygon fill="#334155" points="172.33,119.28 168.33,126.28 172.33,133.28 176.33,126.28 "/>
 <text x="178.33" y="147.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many many many many</text>
-<text x="90.00" y="464.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="90.00" y="478.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
 <polyline fill="none" points="188.67,119.28 188.67,360.41 222.00,360.41 222.00,486.97 "/>
 <polygon fill="#334155" points="188.67,119.28 184.67,126.28 188.67,133.28 192.67,126.28 "/>
 <text x="194.67" y="171.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many many many many</text>
-<text x="228.00" y="440.36" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="228.00" y="478.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
 <polyline fill="none" points="221.33,119.28 221.33,348.41 343.67,348.41 343.67,486.97 "/>
 <polygon fill="white" points="221.33,119.28 217.33,126.28 221.33,133.28 225.33,126.28 "/>
 <text x="227.33" y="195.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">zero or more items</text>
-<text x="349.67" y="416.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1..*</text>
+<text x="349.67" y="478.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1..*</text>
 <polyline fill="none" points="254.00,99.46 270.00,99.46 270.00,281.12 205.00,281.12 205.00,119.28 "/>
 <polygon fill="#334155" points="205.00,119.28 209.50,128.28 200.50,128.28 "/>
 <text x="258.00" y="92.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">self</text>
