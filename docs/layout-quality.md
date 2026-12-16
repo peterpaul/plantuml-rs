@@ -31,7 +31,7 @@ Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1
 | --- | --- | --- |
 | Crossings | Proper interior crossings between segments of different routes. | Ratchet: `CROSSING_BASELINE`, `ZERO_BASELINE` |
 | Overlap | Positive-length collinear overlap between different routes, except segments meeting at a terminal shared by both routes. | Ratchet: `OVERLAP_BASELINE` |
-| Spacing | Parallel segments of different routes at perpendicular gap `d` with `0 < d < MIN_PARALLEL_GAP` and positive projection overlap `L`; value `L * (MIN_PARALLEL_GAP - d)`. See [Spacing](#spacing). | Ratchet: `SPACING_BASELINE` (pairs and value) |
+| Spacing | Parallel segments of different routes at perpendicular gap `d` with `0 < d < MIN_PARALLEL_GAP` and positive projection overlap `L`; value `L * (MIN_PARALLEL_GAP - d)`. See [Spacing](#spacing). | Ratchet: `SPACING_BASELINE` (examples) and `FIXTURE_SPACING_BASELINE` (reference fixtures), pairs and value |
 | Bends | Per route, zero-length segments are dropped; a 90-degree corner counts 1, an exact reversal counts 2, any other direction change counts 1. | Ratchet: `BEND_BASELINE` |
 | Surface | Width times height of `Scene::bounds()`, the SVG canvas including the origin and the 24-unit margin. | Report and slice acceptance only |
 | Aspect | Height over width of the first scene's canvas. | Report only; never ratcheted, never used by layout |
@@ -313,7 +313,7 @@ Remaining: endpoint labels and group-border routes are measured but not routed (
 
 ## Spacing
 
-Status: measured at the spacing slice (no `src/` change, no SVG change). Ratcheted by `SPACING_BASELINE` in `tests/layout_quality.rs`. Re-measure with `cargo test --test layout_quality spacing_report -- --nocapture`. Implementation: `tests/common/spacing.rs`.
+Status: measured at the spacing slice (no `src/` change, no SVG change). Ratcheted by `SPACING_BASELINE` (examples) and `FIXTURE_SPACING_BASELINE` (reference fixtures) in `tests/layout_quality.rs`; see [Fixture ratchet](#fixture-ratchet). Re-measure with `cargo test --test layout_quality spacing_report -- --nocapture`. Implementation: `tests/common/spacing.rs`.
 
 ### Definition
 
@@ -327,6 +327,8 @@ Status: measured at the spacing slice (no `src/` change, no SVG change). Ratchet
 ### MIN_PARALLEL_GAP
 
 `MIN_PARALLEL_GAP = 6.0` scene units, which is half of the layout track pitch. The pitch is `TRACK = 12.0` (`src/layout/graph_core.rs`, vertical spacing between unlabeled tracks). Two parallel tracks at the pitch keep a full pitch of separation. The SVG stroke width is 1.3 (`src/adapters/svg.rs`), so a gap of 6 leaves about 4.7 units of clear space between two strokes, which is enough to read two lines as two. A gap below half a pitch means that the layout put two tracks in one another's way. The value is a documented fraction of the track pitch, not a tuned number: no layout code reads it. Changing it changes the baseline, so it must be re-measured if it moves.
+
+Two copies exist: `tests/common/spacing.rs` (metric) and `src/layout/graph_skip_cost.rs` (track-order cost, crate-private). Integration tests cannot import the crate-private one, so they stay equal by a check instead of a shared module. Choice: option (a), a text check. `layout_parallel_gap_matches_spacing_metric` in `tests/layout_quality.rs` reads the single `const MIN_PARALLEL_GAP: f64 = <literal>;` line from `src/layout/graph_skip_cost.rs` and asserts it equals `common::spacing::MIN_PARALLEL_GAP`. It fails if the line is missing, duplicated, or unparsable. Moving the constant to a shared module was not chosen, to keep the layout code unchanged.
 
 ### Baseline
 
@@ -367,7 +369,7 @@ Reference fixtures: 37 measured. Violations in 3 of them:
 | tests/reference/graph-families/state-pseudostates.puml | 1 | 234.75 | 0.08 | 0 |
 | tests/reference/structural-expansion/object-self-parallel.puml | 1 | 102.27 | 2.30 | 0 |
 
-The other 34 fixtures have no violation. Fixtures have no ratchet table; they are reported only.
+The other 34 fixtures have no violation. At this slice fixtures had no ratchet table; they are ratcheted from `32a9de2` on, see [Fixture ratchet](#fixture-ratchet).
 
 Worst pairs (by value) at this slice: `state-pseudostates` (fixture, value 234.75, gap 0.08) at x about 114.6 between routes 2 and 4; `state` (value 184.27, gap 2.67) at x about 134.0 and 136.7 between routes 4 and 6; `object-self-parallel` (fixture, value 102.27, gap 2.30) at x 74.2 and 76.5; `endpoint-labels` (value 64.00, gap 0.67) at x 221.3 and 222.0; `component-self-parallel` (fixture, value 49.45, gap 4.21) at x 73.8 and 78.1. Coordinates are scene units from the first scene; the routes are the edge routes of that scene.
 
@@ -378,7 +380,7 @@ Reading: the violations are near-overlaps between parallel stretches. Two of the
 
 Status: measured at this slice, with a `src/` change in `src/layout/graph_skip_cost.rs`. Ratchet `SPACING_BASELINE` lowered for `state` only. The new track-order cost is `(overlaps, spacing, crossings, length)`, compared lexicographically, so a spacing violation ranks above any crossing and below any overlap.
 
-- Spacing term: for each pair of segments of different routes in the track-order search, the quantised value `overlap * (MIN_PARALLEL_GAP - gap)` (in 1/64 units) when `0 < gap < MIN_PARALLEL_GAP` and the projections overlap; zero otherwise. Same geometry as the metric; `MIN_PARALLEL_GAP` is duplicated in `graph_skip_cost.rs` because integration tests cannot import crate-private items, and the two must stay equal.
+- Spacing term: for each pair of segments of different routes in the track-order search, the quantised value `overlap * (MIN_PARALLEL_GAP - gap)` (in 1/64 units) when `0 < gap < MIN_PARALLEL_GAP` and the projections overlap; zero otherwise. Same geometry as the metric; `MIN_PARALLEL_GAP` is duplicated in `graph_skip_cost.rs` because integration tests cannot import crate-private items, and the two must stay equal (checked by `layout_parallel_gap_matches_spacing_metric`, see [MIN_PARALLEL_GAP](#min_parallel_gap)).
 - Search: unchanged (same permutations, same `TRACK_SEARCH_BUDGET`, same branch-and-bound cut, which still holds because every component only grows).
 - Regression test: `state_example_routes_keep_parallel_spacing` in `tests/crossing_routes.rs`. HEAD: 2 pairs, value 201.41 (gaps 5.57 and 2.67). Fixed: 0 pairs.
 
@@ -395,7 +397,7 @@ Acceptance: the rule "spacing pairs drop to zero in every example where nonzero"
 
 ### Fixed-x spacing
 
-Status: the four violating pairs left after the track-order slice are fixed. `SPACING_BASELINE` is ratcheted to 0 for `endpoint-labels` and `usecases`. Fixtures have no ratchet table; their values are recorded here. Crossing baseline `endpoint-labels` (`tests/crossings.rs`) lowered from 8 to 2 by this change.
+Status: the four violating pairs left after the track-order slice are fixed. `SPACING_BASELINE` is ratcheted to 0 for `endpoint-labels` and `usecases`. Fixtures had no ratchet table at this slice; their values are recorded here and ratcheted from `32a9de2` on (see [Fixture ratchet](#fixture-ratchet)). Crossing baseline `endpoint-labels` (`tests/crossings.rs`) lowered from 8 to 2 by this change.
 
 Diagnosis (HEAD `563cb65`). The segments are placed by the track assignment of their gap, not by the port offsets. Port x values are spread evenly over each side of a node (`graph_core.rs`, attachments) and are correct; the near-overlap comes from two vertical runs of different routes that overlap in y, one leaving a port and one entering another, whose horizontal tracks are in the wrong order.
 
@@ -421,6 +423,12 @@ No crossing, overlap or bend increased anywhere. Length did not increase. Clarit
 Visual check (`rsvg-convert`, scratch only): `usecases` separates the `include` descent from the `retry` loop. `object-self-parallel` routes `reply` around the `second` route. `endpoint-labels` and `component-self-parallel` show no new crossings. Route and label overlaps that predate this slice remain: endpoint labels such as `many many many many` are still crossed by vertical runs, and the `include` label of `usecases` touches its own dashed route. Label placement is out of scope here and was not changed.
 
 Limits: a gap without a rank-skipping route is searched only when it has at most `MAX_MIXED_TRACKS` modelled tracks, as for skip gaps; a larger gap with a violation is still left as it is.
+
+### Fixture ratchet
+
+`FIXTURE_SPACING_BASELINE` in `tests/layout_quality.rs` gives every reference fixture (`tests/reference/**/*.puml`, 37 files) a `(path, pairs, value)` entry. Paths are repository-relative. Semantics match `SPACING_BASELINE`: a fixture fails if it renders with more violating pairs than recorded, or with a value above its recorded value (plus 0.01). A fixture that fails to render also fails. `every_fixture_has_a_spacing_baseline` fails if any fixture has no entry, or an entry has no file, and the table must stay in sorted path order.
+
+Measured at HEAD `32a9de2` (before the table was added): all 37 fixtures have 0 pairs and value 0.00. This includes `component-self-parallel`, `object-self-parallel` and `state-pseudostates`, which violated at the baseline slice and were fixed by `563cb65` and `4407746`. The table records these zeros. Values may only fall.
 
 ## Future ideas
 

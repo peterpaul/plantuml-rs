@@ -802,3 +802,179 @@ fn every_example_has_a_spacing_baseline() {
         .collect();
     assert_eq!(recorded, example_names());
 }
+
+/// Spacing ratchet per reference fixture, keyed by repository-relative path. Same semantics as
+/// `SPACING_BASELINE`: violating pairs and summed value, values may only fall.
+const FIXTURE_SPACING_BASELINE: &[(&str, usize, f64)] = &[
+    ("tests/reference/c4/c4-back-birel.puml", 0, 0.0),
+    ("tests/reference/c4/c4-boundary-endpoints.puml", 0, 0.0),
+    ("tests/reference/c4/c4-component.puml", 0, 0.0),
+    ("tests/reference/c4/c4-container.puml", 0, 0.0),
+    ("tests/reference/c4/c4-direction-hints.puml", 0, 0.0),
+    ("tests/reference/c4/c4-escapes.puml", 0, 0.0),
+    ("tests/reference/c4/c4-legend.puml", 0, 0.0),
+    ("tests/reference/c4/c4-nested-boundaries.puml", 0, 0.0),
+    ("tests/reference/c4/c4-person.puml", 0, 0.0),
+    ("tests/reference/c4/c4-probe-legend-kinds.puml", 0, 0.0),
+    ("tests/reference/c4/c4-probe-quote-escape.puml", 0, 0.0),
+    ("tests/reference/c4/c4-probe-stereotype.puml", 0, 0.0),
+    ("tests/reference/c4/c4-system.puml", 0, 0.0),
+    (
+        "tests/reference/graph-families/component-aliases.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/component-brackets.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/component-labels.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/component-reverse.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/component-self-parallel.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/component-topology.puml",
+        0,
+        0.0,
+    ),
+    ("tests/reference/graph-families/state-aliases.puml", 0, 0.0),
+    ("tests/reference/graph-families/state-implicit.puml", 0, 0.0),
+    ("tests/reference/graph-families/state-labels.puml", 0, 0.0),
+    (
+        "tests/reference/graph-families/state-pseudostates.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/graph-families/state-self-parallel.puml",
+        0,
+        0.0,
+    ),
+    ("tests/reference/graph-families/state-topology.puml", 0, 0.0),
+    (
+        "tests/reference/structural-expansion/object-aliases.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/object-escapes.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/object-fields.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/object-ownership.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/object-self-parallel.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/object-topology.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-aliases.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-direction.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-escapes.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-labels.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-self-parallel.puml",
+        0,
+        0.0,
+    ),
+    (
+        "tests/reference/structural-expansion/usecase-topology.puml",
+        0,
+        0.0,
+    ),
+];
+
+#[test]
+fn fixtures_do_not_gain_spacing_violations() {
+    use common::spacing::scene_spacing;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for &(path, pairs, value) in FIXTURE_SPACING_BASELINE {
+        let measured = common::crossings::try_metric(&root.join(path), scene_spacing)
+            .unwrap_or_else(|| panic!("{path} failed to render"));
+        assert!(
+            measured.pairs <= pairs,
+            "{path}: {} spacing violations exceed baseline {pairs}",
+            measured.pairs
+        );
+        assert!(
+            measured.value <= value + 0.01,
+            "{path}: spacing value {:.2} exceeds baseline {value:.2}",
+            measured.value
+        );
+    }
+}
+
+#[test]
+fn every_fixture_has_a_spacing_baseline() {
+    let recorded: Vec<String> = FIXTURE_SPACING_BASELINE
+        .iter()
+        .map(|(p, _, _)| p.to_string())
+        .collect();
+    assert_eq!(recorded, reference_fixtures());
+}
+
+/// Value of the `MIN_PARALLEL_GAP` literal in layout source text. `None` unless exactly one
+/// such line exists and its right-hand side parses as a float.
+fn layout_parallel_gap_literal(source: &str) -> Option<f64> {
+    let mut lines = source
+        .lines()
+        .filter(|l| l.contains("const MIN_PARALLEL_GAP: f64 ="));
+    let line = lines.next()?;
+    if lines.next().is_some() {
+        return None;
+    }
+    let rhs = line.split_once('=')?.1;
+    rhs.trim().trim_end_matches(';').trim().parse().ok()
+}
+
+/// The crate-private `MIN_PARALLEL_GAP` in `src/layout/graph_skip_cost.rs` cannot be imported
+/// here, so its literal is read from the source and must equal `common::spacing::MIN_PARALLEL_GAP`.
+#[test]
+fn layout_parallel_gap_matches_spacing_metric() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/layout/graph_skip_cost.rs");
+    let source = std::fs::read_to_string(&path).unwrap();
+    let layout = layout_parallel_gap_literal(&source)
+        .expect("exactly one `const MIN_PARALLEL_GAP: f64 = <literal>;` in graph_skip_cost.rs");
+    assert_eq!(layout, common::spacing::MIN_PARALLEL_GAP);
+}
