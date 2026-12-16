@@ -430,6 +430,72 @@ Limits: a gap without a rank-skipping route is searched only when it has at most
 
 Measured at HEAD `32a9de2` (before the table was added): all 37 fixtures have 0 pairs and value 0.00. This includes `component-self-parallel`, `object-self-parallel` and `state-pseudostates`, which violated at the baseline slice and were fixed by `563cb65` and `4407746`. The table records these zeros. Values may only fall.
 
+### Spacing measurement: node side and larger gaps
+
+Measure-only slice: no `src/`, test or SVG change. The instrumentation and the scratch test used for these numbers were not committed. Inputs: 24 examples (`examples/diagrams`) and 37 reference fixtures, at HEAD `aeede0e`.
+
+#### Node-side spacing (definition)
+
+Routes that run close to a node border they do not attach to. For a node `N` (every `Rect`, `RoundedRect` or `Ellipse` primitive whose role is not a container or decoration: `package`, `c4-legend`, `fork`, `background`, `frame`, `container`, `state-composite`, `lifeline`, `participant-box`), and a route `R` whose two terminal points are both off `N`'s border:
+
+- A horizontal (vertical) segment of `R` is a candidate when its fixed coordinate lies outside `N`'s extent across its axis, at perpendicular distance `d` from the nearest side of `N`, and its extent overlaps `N`'s side by a positive length `L`.
+- Violation: `0 < d < MIN_PARALLEL_GAP` (6.0). Value: `L * (MIN_PARALLEL_GAP - d)`.
+- `d = 0` (the segment lies on the border) is counted separately as on-border, not as a violation.
+- A segment that enters the node's interior is not part of this metric.
+
+Result at `MIN_PARALLEL_GAP = 6.0`: 0 violations and 0 on-border segments in all 61 inputs (24 examples, 37 fixtures). Nothing to report as a worst case.
+
+Sensitivity check only (not a threshold change): at `d < 40` the same code finds 47 violating segments in 23 files. The five worst, by value, with the scene coordinates of the segment (scene units; node as x, y, width, height):
+
+| File | Route | Node (role) | Segment | Gap | Overlap | Value |
+| --- | ---: | --- | --- | ---: | ---: | ---: |
+| `examples/diagrams/c4-container.puml` | 9 | (446.68, 567.27, 150.97, 78.92) (`c4-element`) | (146.73, 670.19) to (785.48, 670.19) | 24.00 | 150.97 | 2415.45 |
+| `tests/reference/c4/c4-direction-hints.puml` | 1 | (229.00, 236.84, 120.00, 59.28) (`c4-element`) | (369.00, 118.28) to (369.00, 320.13) | 20.00 | 59.28 | 1185.62 |
+| `examples/diagrams/state.puml` | 5 | (69.00, 342.20, 135.41, 88.92) (`state`) | (42.00, 538.05) to (42.00, 250.92) | 27.00 | 88.92 | 1155.98 |
+| `examples/diagrams/sequence.puml` | 1 | (25.00, 259.92, 413.87, 357.84) (`fragment`) | (99.68, 227.92) to (243.87, 227.92) | 32.00 | 144.19 | 1153.54 |
+| `examples/diagrams/class-routing.puml` | 6 | (94.73, 686.61, 108.53, 122.56) (`class`) | (235.00, 583.33) to (235.00, 880.45) | 31.73 | 122.56 | 1013.24 |
+
+Reading: a route passing 20 to 30 units from a box is not a spacing problem at a 6-unit threshold; the sensitivity rows only show that the detector fires. The metric is not kept as a test helper: at the defined threshold it has no rows, so an informational table would be empty and a ratchet would guard nothing. If a future layout change produces a node-side violation, add a helper in `tests/common/spacing.rs` with unit tests then.
+
+#### Larger gaps (track-order limit)
+
+Question: does any gap hold a spacing violation and more than `MAX_MIXED_TRACKS` (5) modelled tracks, so that `refine_skip_tracks` leaves it unsearched?
+
+- Measured with a temporary instrumented `refine_skip_tracks` (reverted, not committed) that prints every gap with more than `MAX_MIXED_TRACKS` modelled tracks and its pre-search spacing value among varying and other segments.
+- Result: 0 gaps with more than 5 modelled tracks in all 61 inputs. The largest modelled gap holds 5 tracks (4 gaps). Nothing is left unsearched by the limit.
+- Probe with threshold lowered to 1 modelled track, for context: 70 gaps with at least 2 tracks were visited. 7 of them had a pre-search spacing value above zero, all with at most 5 tracks (`examples/diagrams/cyclic-classes`, `endpoint-labels`, `state`, `usecases`; `tests/reference/graph-families/component-self-parallel`, `state-pseudostates`; `tests/reference/structural-expansion/object-self-parallel`). These are inside the searched range.
+
+#### Visual sweep (rsvg-convert, scratch PNGs, 1x and zoomed crops)
+
+Rendered with `tools/svg_snapshot.sh` at HEAD `aeede0e`, then `rsvg-convert`. Not fixed; this is a list.
+
+- `activity`: clean.
+- `activity-fork`: clean.
+- `activity-notes`: clean.
+- `activity-repeat`: clean.
+- `activity-swimlanes`: clean.
+- `c4-component`: clean at 1x. Labels `Calls`, `Stores sessions` and `Calls` sit tight to routes; not zoomed.
+- `c4-container`: route crossing label: `Reads/writes [SQL]` crossed by the API to Database route at x about 567, y about 775. Also `Reports to` route crosses the `Delivers` route at about (785, 1135), and `Sends e-mail` touches the enterprise boundary at x about 230.
+- `c4-context`: route crossing label: `Gets account information from` crossed by the `Uses` route at about (754, 652).
+- `classes`: clean.
+- `classes-extended`: clean.
+- `class-packages`: clean.
+- `class-routing`: route crossing labels, four: `dispatch` crossed by the `warm` route at about (180, 215), `first` crossed by the `second` route at about (142, 452), `second` crossed by the `warm` route at about (173, 480), `many` crossed by the `Audit` route at about (165, 908). Dense; several routes also cross each other.
+- `component-packages`: clean.
+- `components`: clean. `poll` and `persist` sit beside their routes, not crossed.
+- `cyclic-classes`: route crossing labels: `many` at about (116, 143) and `requests` at about (148, 213), both crossed by vertical runs.
+- `endpoint-labels`: route crossing labels: `many many many many` (about x 178 to 330, y 143) crossed by vertical runs, plus `self`, `loop` and `itself` next to lines. Known, see the baseline section.
+- `mindmap`: clean.
+- `objects`: route crossing label: `contains` crossed by the `1..*` route at about (164, 452).
+- `sequence`: clean.
+- `sequence-extended`: clean (the note sits over the API lifeline by design).
+- `sequence-notes`: clean. The `one trust boundary` note covers the Service lifeline for about 35 units, by design of the note.
+- `state`: route crossing label: `submit [valid] / begin` crossed by the `retry` route at about (186, 275).
+- `usecase-boundary`: clean.
+- `usecases`: route crossing label: `include` crossed by its own dashed route at about (211, 643). Known, see the baseline section.
+
+Counts: 16 clean, 8 with a route-crossing label (`c4-container`, `c4-context`, `class-routing`, `cyclic-classes`, `endpoint-labels`, `objects`, `state`, `usecases`). No route through a node, no parallel lines closer than the threshold, and no unreadable label was seen. Coordinates are approximate, read from zoomed crops.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.
