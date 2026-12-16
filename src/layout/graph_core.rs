@@ -470,6 +470,7 @@ pub(super) fn layout_core(
                 *margin = margin.max(DECORATION_DEPTH + stack + CLEAR);
             }
         }
+        order_skip_tracks(&mut gap.tracks, edges, &shapes, &row_of, &position);
         let mut offset = gap.top_margin + borders + headers;
         gap.head_base = offset;
         for track in &mut gap.tracks {
@@ -1324,6 +1325,52 @@ pub(crate) mod test_support {
         }
     }
 }
+/// Orders the rank-skipping tracks of one gap by their endpoints, leaving other tracks in place.
+///
+/// Within a gap, a downward route with consistently ordered endpoints nests above the route whose
+/// endpoints lie further right, so the track with the larger source (then target) position comes
+/// first. An upward route is mirrored, so its order is reversed. Downward tracks precede upward
+/// ones.
+fn order_skip_tracks(
+    tracks: &mut Vec<Track>,
+    edges: &[GraphEdgeSpec],
+    shapes: &[Shape],
+    row_of: &[usize],
+    position: &[f64],
+) {
+    let slots: Vec<usize> = (0..tracks.len())
+        .filter(|&t| shapes[tracks[t].edge] == Shape::Skip)
+        .collect();
+    if slots.len() < 2 {
+        return;
+    }
+    let key = |t: &Track| {
+        let e = &edges[t.edge];
+        let down = row_of[e.to] > row_of[e.from];
+        let (p, q) = (position[e.from], position[e.to]);
+        let (sign, group) = if down { (-1.0, 0) } else { (1.0, 1) };
+        (group, sign * p, sign * q)
+    };
+    let mut pool: Vec<Option<Track>> = std::mem::take(tracks).into_iter().map(Some).collect();
+    let mut picked = slots.clone();
+    picked.sort_by(|&a, &b| {
+        let ka = key(pool[a].as_ref().expect("track present"));
+        let kb = key(pool[b].as_ref().expect("track present"));
+        ka.0.cmp(&kb.0)
+            .then(ka.1.total_cmp(&kb.1))
+            .then(ka.2.total_cmp(&kb.2))
+    });
+    // Skip slots take the sorted tracks; every other slot keeps its track.
+    let mut target: Vec<usize> = (0..pool.len()).collect();
+    for (&slot, &source) in slots.iter().zip(&picked) {
+        target[slot] = source;
+    }
+    *tracks = target
+        .into_iter()
+        .map(|i| pool[i].take().expect("each track is placed once"))
+        .collect();
+}
+
 #[cfg(test)]
 mod tests {
     use super::test_support::touches;
