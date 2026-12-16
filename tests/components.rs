@@ -152,7 +152,6 @@ fn malformed_component_scopes_are_diagnosed() {
     for source in [
         "component X\n[a[b] --> [c]",
         "component X\n[a\\]b] --> [c]",
-        "component X\nX -> [Y]",
         "component X\nX -->> [Y]",
     ] {
         let err = parse(source).unwrap_err();
@@ -372,7 +371,7 @@ fn escaped_backslash_ends_bracket_label_but_escaped_bracket_does_not() {
 }
 #[test]
 fn decorated_compact_links_are_not_reinterpreted() {
-    for arrow in ["--o", "..o"] {
+    for arrow in ["--o", "..o", "-o"] {
         let err = parse(&format!("component Foo\ncomponent oBar\nFoo{arrow}Bar")).unwrap_err();
         assert_eq!(
             err.code,
@@ -624,4 +623,28 @@ fn reversed_link_ranks_written_left_first() {
         "arrowhead {:?} must sit on Parent's border {parent_box:?}",
         tips[0]
     );
+}
+
+/// Single-dash arrows are aliases of their double-dash forms: same model, same SVG bytes.
+#[test]
+fn single_dash_links_have_the_double_dash_meaning() {
+    for (decls, body) in [
+        ("component A\ncomponent B\n", "A {} B : go"),
+        ("", "[A] {} [B] : go"),
+        ("component X\n", "X {} [Y] : go"),
+    ] {
+        for (single, double) in [("->", "-->"), ("<-", "<--"), ("-", "--")] {
+            let text = |arrow: &str| format!("{decls}{}", body.replacen("{}", arrow, 1));
+            let s = parse(&text(single)).unwrap();
+            let d = parse(&text(double)).unwrap();
+            assert_eq!(
+                common::model_without_spans(&s.diagrams()[0].model),
+                common::model_without_spans(&d.diagrams()[0].model),
+                "{single} must match {double} in {body}"
+            );
+            let svg =
+                |arrow: &str| common::svg_bytes(&format!("@startuml\n{}\n@enduml", text(arrow)));
+            assert_eq!(svg(single), svg(double), "{single} SVG must match {double}");
+        }
+    }
 }

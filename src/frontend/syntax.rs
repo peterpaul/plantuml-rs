@@ -333,7 +333,8 @@ fn arrow_at(input: &str, i: usize, arrow: &str) -> bool {
     !(word.starts_with(|c: char| c.is_alphanumeric() || c == '_') && word.contains(['-', '<', '>']))
 }
 /// Component link operators, longest first at each position.
-pub(crate) const COMPONENT_ARROWS: [&str; 6] = ["<--", "<..", "-->", "..>", "--", ".."];
+pub(crate) const COMPONENT_ARROWS: [&str; 9] =
+    ["<--", "<..", "-->", "..>", "--", "..", "->", "<-", "-"];
 pub(crate) fn component_relation(input: &str) -> Result<Option<(&str, &str, &str)>, Diagnostic> {
     scoped_relation(input, &COMPONENT_ARROWS)
 }

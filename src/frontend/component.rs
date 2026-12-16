@@ -298,7 +298,7 @@ impl Builder {
         if let Some((left, arrow, right)) = syntax::component_relation(head)? {
             // `--o`/`..o` are upstream decorations, not links to an `o...` component.
             let after = arrow.as_ptr() as usize - head.as_ptr() as usize + arrow.len();
-            if matches!(arrow, "--" | "..") && head[after..].starts_with('o') {
+            if matches!(arrow, "-" | "--" | "..") && head[after..].starts_with('o') {
                 return Err(unsupported(
                     "decorated component links such as --o are not implemented",
                 ));
@@ -314,7 +314,7 @@ impl Builder {
             }
             let from = self.end(left, line)?;
             let to = self.end(right, line)?;
-            let (kind, reverse) = match arrow {
+            let (kind, reverse) = match syntax::double_dash(arrow) {
                 "-->" => (ComponentLinkKind::Directed, false),
                 "<--" => (ComponentLinkKind::Directed, true),
                 "..>" => (ComponentLinkKind::Dependency, false),
