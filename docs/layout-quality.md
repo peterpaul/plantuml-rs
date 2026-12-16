@@ -37,6 +37,7 @@ Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1
 | Aspect | Height over width of the first scene's canvas. | Report only; never ratcheted, never used by layout |
 | Length | Sum of Euclidean segment lengths of all routes. | Report and slice acceptance only |
 | Label clarity | Per edge or endpoint label: number of routes of another edge that touch the label rectangle (distance 0). A label with clarity above 0 is a clarity violation; the metric counts labels. Owner rules: [Label adjacency baseline (owners)](#label-adjacency-baseline-owners). | Ratchet: `CLARITY_BASELINE` (per example) |
+| Own cross | Per label: segments of its own route (`Edge(i)` polylines) that enter the open interior of the label rectangle; touching the border does not count. Not a clarity hit. | Ratchet: `OWN_CROSS_BASELINE` (per example) |
 | Label adjacency | Per label: distance from the label rectangle to its own route (edge labels) or to its node, or to the route terminal at its end when the end has no node (endpoint labels), in scene units. | Report only |
 
 Overlap is reported to two decimals, surface to whole units, aspect to three decimals and length to one decimal. Reference fixtures under `tests/reference/**` are measured by `quality_report` as well; they have no ratchet table and must not regress in any slice.
@@ -495,6 +496,40 @@ Rendered with `tools/svg_snapshot.sh` at HEAD `aeede0e`, then `rsvg-convert`. No
 - `usecases`: route crossing label: `include` crossed by its own dashed route at about (211, 643). Known, see the baseline section.
 
 Counts: 16 clean, 8 with a route-crossing label (`c4-container`, `c4-context`, `class-routing`, `cyclic-classes`, `endpoint-labels`, `objects`, `state`, `usecases`). No route through a node, no parallel lines closer than the threshold, and no unreadable label was seen. Coordinates are approximate, read from zoomed crops.
+
+## Label clearance
+
+Status: S1 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md). Measured at `855847e` (routes unchanged; only the test metric and ratchets changed in this slice). Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`.
+
+### Diagnosis
+
+Clarity violations (labels touched by a route of another edge) measured with the owner rules: c4-component 1, c4-container 3, c4-context 1, class-routing 4, cyclic-classes 2, endpoint-labels 5, state 1 (1 label, `submit [valid] / begin`), usecases 0 (`CLARITY_BASELINE` lowered from `state 2` and `usecases 1`, the values measured after `563cb65` and `4407746`). Own crosses: c4-container 1, c4-context 1, class-routing 1, cyclic-classes 3, endpoint-labels 1, objects 1, state 1, usecases 1. The examples with a clarity violation: 17 labels in 8 examples.
+
+Every intruder of a clarity violation is a port column of a sibling edge on the same node side as the label's own route end. None is a lane, a horizontal track, or a moved column. The label is wider than the horizontal run of its own route, so it reaches the sibling's port column. Placement (`src/layout/graph_core.rs`): an edge label is at `x = left + 6`, `y = t1 + CLEAR`, hanging below its labelled track inside a band reserved in the gap; endpoint labels sit in their stacked row at `port x + 6`.
+
+| Example | Label (kind) | Own run (x) / width | Intruder (sibling port column) | Clear position along own route |
+| --- | --- | --- | --- | --- |
+| c4-component | `Signs in [JSON/HTTPS]` (edge) | 131-568 / 81 | Edge 8, x 175 | slide right in band, x 177.7, adj 4 |
+| c4-container | `Uses [HTTPS]` (edge) | 112-522 / 46 | Edge 8, x 146.7 | slide in band, x 98.9, adj 4 |
+| c4-container | `Corresponds` (edge) | 78-87 / 87 | Edge 8, x 146.7 | slide left in band, x 0.1, adj 0 (far) |
+| c4-container | `Reads/writes [SQL]` (edge) | 522-537 / 86 | Edge 3, x 567.5 | only beside own vertical, adj 6 |
+| c4-context | `Gets account information from` (edge) | 706-755 / 205 | Edge 2, x 835.4 | slide left in band, x 550.7, adj 0 |
+| class-routing | `dispatch` (edge) | 132-149 / 52 | Edge 3, x 180 | only beside own vertical, adj 6 |
+| class-routing | `first` (edge) | 122-125 / 23 | Edge 9, x 141.8 | slide left in band, x 102.6, adj 0 |
+| class-routing | `second` (edge, adj 0) | 142-149 / 45 | Edge 3, x 173.5 | none at adj 0; own target vertical crosses it |
+| class-routing | `many` (endpoint) | port 132.7 | Edge 6, x 165.3 | mirror left of port, same row |
+| cyclic-classes | `many` (endpoint) | port 99.3 | Edges 1, 3 | mirror left of port, same row |
+| cyclic-classes | `requests` (edge) | 132-133 / 54 | Edge 5, x 148.3 | only beside own vertical, adj 6 |
+| endpoint-labels | `many many many many` (endpoint, edge 0) | port 172.3 / 149 | Edges 1-4 | mirror left of port, same row |
+| endpoint-labels | `many many many many` (endpoint, edge 1) | port 188.7 / 149 | Edges 2-4 | none |
+| endpoint-labels | `zero or more items` (endpoint) | port 221.3 / 117 | Edges 3, 4 | only far (move above 150) |
+| endpoint-labels | `loop` (endpoint, self loop) | port 205 | Edge 2 | only beside own vertical, adj 6 |
+| endpoint-labels | `itself` (edge, self loop) | 205-270 / 29 | Edges 2, 4 | slide right in band, x 240.2, adj 4 |
+| state | `submit [valid] / begin` (edge) | 114-154 / 128 | Edge 3, x 185.8 | none |
+
+Own crosses (not clarity; a label whose own route enters its rectangle). Measured per label at `855847e`: `c4-container` `Corresponds` (adj 0), `c4-context` `Gets account information from` (adj 0), `class-routing` `second` (adj 0), `cyclic-classes` `produces`, `notifies` and `refund` (adj 0 each, 3 in total), `endpoint-labels` `self` (endpoint, adj 87.0), `objects` `contains` (adj 0), `state` `error` (adj 0), `usecases` `include` (adj 0). A label at adjacency 0 that is crossed by its own route is not moved by the plan (`second` rule, section 5). `contains` and `include` have a clear slide in band at adjacency 0 (`contains` x 112.8, `include` x 166.9).
+
+Clarity labels by measurement (per label, not per pair): `endpoint-labels` `many many many many` (edge 0, clarity 4 at adjacency 16.0; edge 1, clarity 3 at adjacency 39.6), `zero or more items` (2), `itself` (2), `loop` (1); `class-routing` `dispatch`, `many`, `first`, `second` (1 each); `cyclic-classes` `many` (2) and `requests` (1); `c4-container` `Uses [HTTPS]`, `Reads/writes [SQL]` (adj 4.0), `Corresponds`; `c4-component` `Signs in [JSON/HTTPS]`; `c4-context` `Gets account information from`; `state` `submit [valid] / begin`. The table above gives expected clear positions; S3 and S4 measure the actual values.
 
 ## Future ideas
 

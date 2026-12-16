@@ -14,6 +14,9 @@
 //!   terminal of the route owned by `Edge(i)` at that end.
 //! - Clarity: number of routes whose owner is not `Edge(i)` and that touch the label rectangle
 //!   (distance 0; unowned routes count as other routes).
+//! - Own cross: number of segments of the label's own route (`Edge(i)` polylines) that enter the
+//!   open interior of the label rectangle. Touching the border does not count. Own crossings are
+//!   not clarity hits (clarity skips the own route); they are ratcheted separately.
 //!
 //! The heuristic rules below (nearest route centre, geometric containers) are kept only for
 //! `label_report` until the track-cost slice (S4) replaces its last caller.
@@ -76,6 +79,8 @@ pub struct LabelRecord {
     pub kind: LabelKind,
     pub adjacency: f64,
     pub clarity: usize,
+    /// Own route segments entering the open interior of the label rectangle.
+    pub own_cross: usize,
 }
 
 /// Label classification of one scene's primitives.
@@ -88,6 +93,8 @@ pub struct LabelReport {
     pub ties: usize,
     /// Text outside every container and without any route to own it.
     pub unowned: usize,
+    /// Own route segments entering the open interior of a label (summed over labels).
+    pub own_cross: usize,
 }
 
 /// Summary over all scenes of a diagram.
@@ -103,6 +110,8 @@ pub struct LabelSummary {
     pub containers: usize,
     pub ties: usize,
     pub unowned: usize,
+    /// Own route segments entering the open interior of a label (summed over labels).
+    pub own_cross: usize,
     /// Up to three labels with the largest adjacency, in descending order (ties keep scene order).
     pub worst: Vec<LabelRecord>,
 }
@@ -186,6 +195,46 @@ fn rect_polyline_distance(r: Bounds, points: &[Point]) -> f64 {
         .windows(2)
         .map(|w| rect_segment_distance(r, w[0], w[1]))
         .fold(f64::INFINITY, f64::min)
+}
+
+/// Whether segment `a`-`b` enters the open interior of rectangle `r`. The clipped part (Liang-
+/// Barsky against the closed rectangle) must have positive length and its midpoint must lie
+/// strictly inside, so a segment running along the border or touching a corner does not count.
+fn segment_enters_interior(r: Bounds, a: Point, b: Point) -> bool {
+    let (x0, y0, x1, y1) = (r.x, r.y, r.x + r.width, r.y + r.height);
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for (p, q) in [
+        (-dx, a.x - x0),
+        (dx, x1 - a.x),
+        (-dy, a.y - y0),
+        (dy, y1 - a.y),
+    ] {
+        if p.abs() < EPS {
+            if q < 0.0 {
+                return false;
+            }
+        } else {
+            let t = q / p;
+            if p < 0.0 {
+                if t > t1 {
+                    return false;
+                }
+                t0 = t0.max(t);
+            } else {
+                if t < t0 {
+                    return false;
+                }
+                t1 = t1.min(t);
+            }
+        }
+    }
+    if t1 - t0 <= EPS {
+        return false;
+    }
+    let tm = (t0 + t1) / 2.0;
+    let (mx, my) = (a.x + tm * dx, a.y + tm * dy);
+    mx > x0 + EPS && mx < x1 - EPS && my > y0 + EPS && my < y1 - EPS
 }
 
 /// Distance from a point to a polyline (infinite for an empty polyline).
@@ -357,6 +406,7 @@ pub fn label_report(prims: &[Primitive]) -> LabelReport {
             kind,
             adjacency,
             clarity,
+            own_cross: 0,
         });
     }
     report
@@ -475,11 +525,21 @@ pub fn owned_label_report(prims: &[Primitive], owners: &[Option<Owner>]) -> Labe
             .zip(&route_owner)
             .filter(|((_, points), o)| **o != own && rect_polyline_distance(b, points) <= EPS)
             .count();
+        let own_cross: usize = own_lines()
+            .map(|points| {
+                points
+                    .windows(2)
+                    .filter(|w| segment_enters_interior(b, w[0], w[1]))
+                    .count()
+            })
+            .sum();
+        report.own_cross += own_cross;
         report.labels.push(LabelRecord {
             text,
             kind,
             adjacency,
             clarity,
+            own_cross,
         });
     }
     report
@@ -495,6 +555,7 @@ pub fn label_summary(scenes: &[Scene]) -> LabelSummary {
         summary.containers += report.containers;
         summary.ties += report.ties;
         summary.unowned += report.unowned;
+        summary.own_cross += report.own_cross;
         for label in report.labels {
             summary.labels += 1;
             total += label.adjacency;

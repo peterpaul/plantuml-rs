@@ -75,7 +75,37 @@ const CLARITY_BASELINE: &[(&str, usize)] = &[
     ("sequence", 0),
     ("sequence-extended", 0),
     ("sequence-notes", 0),
-    ("state", 2),
+    ("state", 1),
+    ("usecase-boundary", 0),
+    ("usecases", 0),
+];
+
+/// Own-route crossings of every example: segments of a label's own route that enter the label
+/// rectangle (`LabelRecord::own_cross`, summed). Not clarity; ratcheted only so that no label
+/// gains an own cross. Lowered only when a measured value falls.
+const OWN_CROSS_BASELINE: &[(&str, usize)] = &[
+    ("activity", 0),
+    ("activity-fork", 0),
+    ("activity-notes", 0),
+    ("activity-repeat", 0),
+    ("activity-swimlanes", 0),
+    ("c4-component", 0),
+    ("c4-container", 1),
+    ("c4-context", 1),
+    ("class-packages", 0),
+    ("class-routing", 1),
+    ("classes", 0),
+    ("classes-extended", 0),
+    ("component-packages", 0),
+    ("components", 0),
+    ("cyclic-classes", 3),
+    ("endpoint-labels", 1),
+    ("mindmap", 0),
+    ("objects", 1),
+    ("sequence", 0),
+    ("sequence-extended", 0),
+    ("sequence-notes", 0),
+    ("state", 1),
     ("usecase-boundary", 0),
     ("usecases", 1),
 ];
@@ -282,8 +312,8 @@ fn check_canvas(scenes: &[Scene]) {
 #[test]
 fn label_adjacency_report() {
     println!(
-        "{:<22} {:>6} {:>5} {:>8} {:>8} {:>5} {:>8} {:>6} {:>7}  worst (text adj clarity)",
-        "input", "labels", "endp", "mean", "max", ">24", "clarity", "titles", "contain"
+        "{:<22} {:>6} {:>5} {:>8} {:>8} {:>5} {:>8} {:>5} {:>6} {:>7}  worst (text adj clarity)",
+        "input", "labels", "endp", "mean", "max", ">24", "clarity", "own", "titles", "contain"
     );
     for name in example_names() {
         let s = example_labels(&name);
@@ -297,7 +327,7 @@ fn label_adjacency_report() {
             .map(|l| format!("{:?} ({:.1} {})", l.text, l.adjacency, l.clarity))
             .collect();
         println!(
-            "{:<22} {:>6} {:>5} {:>8.1} {:>8.1} {:>5} {:>8} {:>6} {:>7}  {}",
+            "{:<22} {:>6} {:>5} {:>8.1} {:>8.1} {:>5} {:>8} {:>5} {:>6} {:>7}  {}",
             name,
             s.labels,
             s.endpoint_labels,
@@ -305,6 +335,7 @@ fn label_adjacency_report() {
             s.max_adjacency,
             s.over_limit,
             s.clarity_violations,
+            s.own_cross,
             s.titles,
             s.containers,
             worst.join("; ")
@@ -479,6 +510,44 @@ fn owned_label_uses_its_owner_not_the_nearest_route() {
     assert_eq!(report.unowned, 0);
 }
 
+/// The label's own vertical route runs through its rectangle (x 55 is inside 40..70, y 30..44).
+/// The route is the label's own, so it is not clarity, but it is an own cross; adjacency is 0.
+#[test]
+fn owned_label_counts_own_route_through_it() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(55.0, 20.0), p(55.0, 60.0)],
+            dashed: false,
+        },
+        owned_text(40.0, 40.0, "owned", 30.0),
+    ];
+    let owners = [Some(Owner::Edge(0)), Some(Owner::EdgeLabel(0))];
+    let report = owned_label_report(&prims, &owners);
+    assert_eq!(report.labels.len(), 1, "{report:?}");
+    assert_eq!(report.labels[0].own_cross, 1, "{report:?}");
+    assert_eq!(report.labels[0].adjacency, 0.0, "{report:?}");
+    assert_eq!(report.labels[0].clarity, 0, "{report:?}");
+    assert_eq!(report.own_cross, 1);
+}
+
+/// The same vertical running along the label's left border (x 40) touches the rectangle but
+/// does not enter its open interior, so it is not an own cross.
+#[test]
+fn own_route_touching_border_is_not_a_cross() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(40.0, 20.0), p(40.0, 60.0)],
+            dashed: false,
+        },
+        owned_text(40.0, 40.0, "owned", 30.0),
+    ];
+    let owners = [Some(Owner::Edge(0)), Some(Owner::EdgeLabel(0))];
+    let report = owned_label_report(&prims, &owners);
+    assert_eq!(report.labels.len(), 1, "{report:?}");
+    assert_eq!(report.labels[0].own_cross, 0, "{report:?}");
+    assert_eq!(report.own_cross, 0);
+}
+
 /// Two lines owned by the same edge label are one label with the union rectangle (as in
 /// `multi_line_label_is_one_label`), and the owner, not the grouping rule, decides membership.
 #[test]
@@ -609,6 +678,27 @@ fn examples_do_not_gain_clarity_violations() {
             "{name}: {measured} clarity violations exceed baseline {baseline}"
         );
     }
+}
+
+/// Own-route crossings may not grow in any example (`OWN_CROSS_BASELINE`).
+#[test]
+fn examples_do_not_gain_own_route_crossings() {
+    for &(name, baseline) in OWN_CROSS_BASELINE {
+        let measured = example_labels(name).own_cross;
+        assert!(
+            measured <= baseline,
+            "{name}: {measured} own route crossings exceed baseline {baseline}"
+        );
+    }
+}
+
+#[test]
+fn every_example_has_an_own_cross_baseline() {
+    let recorded: Vec<String> = OWN_CROSS_BASELINE
+        .iter()
+        .map(|(n, _)| n.to_string())
+        .collect();
+    assert_eq!(recorded, example_names());
 }
 
 #[test]
