@@ -102,9 +102,51 @@ mod tests {
     use super::SvgGenerator;
     use crate::domain::scene::pt;
     use crate::{
-        FontStyle, FontWeight, Generator, Limits, Presentation, Primitive, Scene, TextMetrics,
-        TextStyle,
+        FontStyle, FontWeight, Generator, Limits, Owner, Presentation, Primitive, Scene,
+        TextMetrics, TextStyle,
     };
+
+    fn svg_of(owned: bool) -> Vec<u8> {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        let rect = || Primitive::Rect {
+            bounds: crate::Bounds {
+                x: 5.0,
+                y: 5.0,
+                width: 60.0,
+                height: 30.0,
+            },
+            fill: "#ffffff".into(),
+            role: "node".into(),
+        };
+        let route = || Primitive::Polyline {
+            points: vec![pt(5.0, 50.0), pt(90.0, 50.0)],
+            dashed: true,
+        };
+        let label = || text("label", FontWeight::Bold, FontStyle::Normal, 80.0);
+        if owned {
+            scene
+                .with_owner(Owner::Node(0), |s| s.push(rect()))
+                .unwrap();
+            scene
+                .with_owner(Owner::Edge(0), |s| s.push(route()))
+                .unwrap();
+            scene
+                .with_owner(Owner::EdgeLabel(0), |s| s.push(label()))
+                .unwrap();
+        } else {
+            scene.push(rect()).unwrap();
+            scene.push(route()).unwrap();
+            scene.push(label()).unwrap();
+        }
+        SvgGenerator.generate(&scene, 0).unwrap().bytes
+    }
+
+    #[test]
+    fn owners_do_not_change_svg() {
+        assert_eq!(svg_of(true), svg_of(false));
+        let svg = String::from_utf8(svg_of(true)).unwrap();
+        assert!(!svg.contains("Node") && !svg.contains("EdgeLabel") && !svg.contains("owner"));
+    }
 
     fn text(label: &str, weight: FontWeight, style: FontStyle, y: f64) -> Primitive {
         Primitive::Text {

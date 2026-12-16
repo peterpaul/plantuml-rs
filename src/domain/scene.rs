@@ -120,9 +120,51 @@ impl Primitive {
         }
     }
 }
+/// Which end of an edge a label or cardinality text belongs to.
+///
+/// Exhaustive: adding a variant later is a breaking change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EdgeEnd {
+    Source,
+    Target,
+}
+
+/// What a scene primitive belongs to. Analysis metadata only: owners are never written to SVG.
+///
+/// Indexes are positions in the family's semantic model list for that kind (source order), stable
+/// for identical input and options. Added after 1.0 as a `#[non_exhaustive]` enum: downstream
+/// matches need a `_` arm. [`Scene::owners`] is the only reader; [`Primitive`] is unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
+pub enum Owner {
+    /// Diagram title text.
+    Title,
+    /// C4 legend.
+    Legend,
+    /// A node box, its texts, separators, glyphs and lifelines.
+    Node(usize),
+    /// A package, boundary, composite state, swimlane, or sequence fragment.
+    Group(usize),
+    /// A note box, its text and its connector.
+    Note(usize),
+    /// An edge route polyline and its arrowhead, diamond or chevron.
+    Edge(usize),
+    /// The main label of an edge.
+    EdgeLabel(usize),
+    /// Cardinality or role text at one end of an edge. `node` is the node attached to that end,
+    /// or `None` when the end attaches to a group or border.
+    EndpointLabel {
+        edge: usize,
+        end: EdgeEnd,
+        node: Option<usize>,
+    },
+}
+
 #[derive(Debug)]
 pub struct Scene {
     primitives: Vec<Primitive>,
+    owners: Vec<Option<Owner>>,
+    current: Option<Owner>,
     bounds: Bounds,
     limits: Limits,
     presentation: crate::Presentation,
@@ -130,6 +172,32 @@ pub struct Scene {
 impl Scene {
     pub fn presentation(&self) -> &crate::Presentation {
         &self.presentation
+    }
+
+    /// Owner of each primitive, parallel to [`Scene::primitives`] (same length, same index).
+    pub fn owners(&self) -> &[Option<Owner>] {
+        &self.owners
+    }
+
+    /// Owner of the primitive at `index`, or `None` when it is unowned or out of range.
+    pub fn owner(&self, index: usize) -> Option<Owner> {
+        self.owners.get(index).copied().flatten()
+    }
+
+    /// Runs `f` with `owner` as the owner of every primitive it pushes.
+    ///
+    /// Nesting is allowed and the innermost owner wins. The previous owner is restored whether `f`
+    /// succeeds or fails.
+    #[allow(dead_code)] // first used by family layout in S2
+    pub(crate) fn with_owner<T>(
+        &mut self,
+        owner: Owner,
+        f: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,
+    ) -> Result<T, Diagnostic> {
+        let previous = self.current.replace(owner);
+        let result = f(self);
+        self.current = previous;
+        result
     }
     pub(crate) fn node(&mut self, bounds: Bounds, role: &str) -> Result<(), Diagnostic> {
         let fill = self.presentation.node_fill.clone();
@@ -144,6 +212,8 @@ impl Scene {
     pub(crate) fn new(limits: &Limits, presentation: &crate::Presentation) -> Self {
         Self {
             primitives: Vec::new(),
+            owners: Vec::new(),
+            current: None,
             bounds: Bounds {
                 x: 0.0,
                 y: 0.0,
@@ -173,6 +243,7 @@ impl Scene {
         self.bounds.width = self.bounds.width.max(right);
         self.bounds.height = self.bounds.height.max(bottom);
         self.primitives.push(p);
+        self.owners.push(self.current);
         Ok(())
     }
     pub(crate) fn line(&mut self, points: Vec<Point>, dashed: bool) -> Result<(), Diagnostic> {
@@ -193,4 +264,83 @@ impl Scene {
 }
 pub(crate) fn pt(x: f64, y: f64) -> Point {
     Point { x, y }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Limits, Presentation};
+
+    fn line() -> Primitive {
+        Primitive::Polyline {
+            points: vec![pt(0.0, 0.0), pt(10.0, 0.0)],
+            dashed: false,
+        }
+    }
+
+    fn fail() -> Diagnostic {
+        Diagnostic::new(DiagnosticCode::Syntax, "boom")
+    }
+
+    #[test]
+    fn owners_parallel_primitives() {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        scene.push(line()).unwrap();
+        scene
+            .with_owner(Owner::Edge(2), |s| s.push(line()))
+            .unwrap();
+        scene.push(line()).unwrap();
+        assert_eq!(scene.owners(), &[None, Some(Owner::Edge(2)), None][..]);
+        assert_eq!(scene.owners().len(), scene.primitives().len());
+        assert_eq!(scene.owner(0), None);
+        assert_eq!(scene.owner(1), Some(Owner::Edge(2)));
+        assert_eq!(scene.owner(9), None);
+    }
+
+    #[test]
+    fn with_owner_restores_on_error() {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        let failed: Result<(), Diagnostic> = scene.with_owner(Owner::Node(1), |s| {
+            s.push(line())?;
+            Err(fail())
+        });
+        assert!(failed.is_err());
+        scene.push(line()).unwrap();
+
+        scene
+            .with_owner(Owner::Edge(0), |s| {
+                let inner: Result<(), Diagnostic> =
+                    s.with_owner(Owner::EdgeLabel(1), |_| Err(fail()));
+                assert!(inner.is_err());
+                s.push(line())?;
+                s.with_owner(Owner::Group(3), |s| s.push(line()))?;
+                s.push(line())
+            })
+            .unwrap();
+
+        assert_eq!(
+            scene.owners(),
+            &[
+                Some(Owner::Node(1)),
+                None,
+                Some(Owner::Edge(0)),
+                Some(Owner::Group(3)),
+                Some(Owner::Edge(0)),
+            ][..]
+        );
+    }
+
+    #[test]
+    fn rejected_push_records_no_owner() {
+        let limits = Limits {
+            primitives: 1,
+            ..Limits::default()
+        };
+        let mut scene = Scene::new(&limits, &Presentation::default());
+        scene.push(line()).unwrap();
+        let rejected = scene.with_owner(Owner::Edge(0), |s| s.push(line()));
+        assert!(rejected.is_err());
+        assert_eq!(scene.primitives().len(), 1);
+        assert_eq!(scene.owners(), &[None][..]);
+    }
 }
