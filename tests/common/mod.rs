@@ -6,6 +6,30 @@ pub mod crossings;
 pub mod labels;
 pub mod quality;
 pub mod spacing;
+
+/// Debug text of a compiled model with every `SourceSpan` removed, so that arrows of
+/// different lengths compare by meaning rather than by source position.
+pub fn model_without_spans(model: &impl std::fmt::Debug) -> String {
+    let text = format!("{model:?}");
+    let mut out = String::new();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("span: SourceSpan {") {
+        out.push_str(&rest[..at]);
+        let tail = &rest[at..];
+        rest = &tail[tail.find('}').expect("span closes") + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// SVG bytes of every diagram in `source`, rendered with default options.
+pub fn svg_bytes(source: &str) -> Vec<Vec<u8>> {
+    render_svg(source, &Options::default())
+        .unwrap()
+        .into_iter()
+        .map(|artifact| artifact.bytes)
+        .collect()
+}
 const E: f64 = 0.01;
 pub fn rects_with_role(scene: &Scene, wanted: &[&str]) -> Vec<Bounds> {
     scene

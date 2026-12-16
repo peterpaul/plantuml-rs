@@ -175,7 +175,7 @@ pub(crate) fn relation<'a>(input: &'a str, arrows: &[&str]) -> Option<(&'a str, 
                 {
                     continue;
                 }
-                if input[i..].starts_with(arrow) {
+                if arrow_at(input, i, arrow) {
                     return Some((
                         input[..i].trim(),
                         &input[i..i + arrow.len()],
@@ -258,7 +258,7 @@ pub(crate) fn scoped_relation<'a>(
 ) -> Result<Option<(&'a str, &'a str, &'a str)>, Diagnostic> {
     let mut found = None;
     scan_top_level(input, |i| {
-        found = arrows.iter().find(|a| input[i..].starts_with(**a)).copied();
+        found = arrows.iter().find(|a| arrow_at(input, i, a)).copied();
         found.is_some()
     })
     .map(|index| {
@@ -287,7 +287,7 @@ pub(crate) fn paren_relation<'a>(
 ) -> Result<Option<(&'a str, &'a str, &'a str)>, Diagnostic> {
     let mut found = None;
     scan_scoped(input, ('(', ')'), |i| {
-        found = arrows.iter().find(|a| input[i..].starts_with(**a)).copied();
+        found = arrows.iter().find(|a| arrow_at(input, i, a)).copied();
         found.is_some()
     })
     .map(|index| {
@@ -299,6 +299,38 @@ pub(crate) fn paren_relation<'a>(
             )
         })
     })
+}
+/// The double-dash form that a single-dash link operator stands for. `A -> B` is the same
+/// relation as `A --> B`; the same-rank placement hint PlantUML gives the single dash is not
+/// applied, so the two render identically.
+pub(crate) fn double_dash(arrow: &str) -> &str {
+    match arrow {
+        "->" => "-->",
+        "<-" => "<--",
+        "-" => "--",
+        "<|-" => "<|--",
+        "-|>" => "--|>",
+        "*-" => "*--",
+        "-*" => "--*",
+        "o-" => "o--",
+        "-o" => "--o",
+        other => other,
+    }
+}
+/// Whether `arrow` starts at byte `i`. A bare `-` is not taken when it opens a direction hint
+/// such as `-up->` or `-left-`, so those keep their explicit diagnostics. `Foo-Bar` is a link.
+fn arrow_at(input: &str, i: usize, arrow: &str) -> bool {
+    if !input[i..].starts_with(arrow) {
+        return false;
+    }
+    if arrow != "-" {
+        return true;
+    }
+    let word = input[i + 1..]
+        .split(char::is_whitespace)
+        .next()
+        .unwrap_or("");
+    !(word.starts_with(|c: char| c.is_alphanumeric() || c == '_') && word.contains(['-', '<', '>']))
 }
 /// Component link operators, longest first at each position.
 pub(crate) const COMPONENT_ARROWS: [&str; 6] = ["<--", "<..", "-->", "..>", "--", ".."];

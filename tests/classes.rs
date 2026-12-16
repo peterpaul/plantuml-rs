@@ -1029,3 +1029,51 @@ fn trailing_inheritance_ranks_written_left_first() {
     assert_eq!(tips.len(), 1, "one inheritance triangle: {tips:?}");
     assert!(common::on_boundary(&parent, tips[0]));
 }
+
+/// Single-dash arrows are aliases of their double-dash forms: same model, same SVG bytes.
+#[test]
+fn single_dash_relations_have_the_double_dash_meaning() {
+    for (single, double) in [
+        ("->", "-->"),
+        ("<-", "<--"),
+        ("<|-", "<|--"),
+        ("-|>", "--|>"),
+        ("-", "--"),
+        ("*-", "*--"),
+        ("-*", "--*"),
+        ("o-", "o--"),
+        ("-o", "--o"),
+    ] {
+        let s = parse(&format!("class A\nclass B\nA {single} B : go")).unwrap();
+        let d = parse(&format!("class A\nclass B\nA {double} B : go")).unwrap();
+        assert_eq!(
+            common::model_without_spans(&s.diagrams()[0].model),
+            common::model_without_spans(&d.diagrams()[0].model),
+            "{single} must match {double}"
+        );
+        let svg = |arrow: &str| {
+            common::svg_bytes(&format!(
+                "@startuml\nclass A\nclass B\nA {arrow} B : go\n@enduml"
+            ))
+        };
+        assert_eq!(svg(single), svg(double), "{single} SVG must match {double}");
+    }
+    let p = parse("class A\nclass B\nA <|- B").unwrap();
+    let Diagram::Class(c) = &p.diagrams()[0].model else {
+        panic!("family")
+    };
+    assert_eq!(c.relations[0].kind, RelationKind::Inheritance);
+    assert_eq!((c.relations[0].from, c.relations[0].to), (1, 0));
+}
+
+#[test]
+fn single_dash_arrows_without_spaces_keep_the_class_names() {
+    for arrow in ["->", "<-", "-|>", "-", "*-"] {
+        let p = parse(&format!("class Foo\nclass Bar\nFoo{arrow}Bar")).unwrap();
+        let Diagram::Class(c) = &p.diagrams()[0].model else {
+            panic!("family")
+        };
+        assert_eq!(c.nodes.len(), 2, "{arrow}");
+        assert_eq!(c.relations.len(), 1, "{arrow}");
+    }
+}

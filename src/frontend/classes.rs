@@ -180,7 +180,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 head,
                 &[
                     "<|--", "<|..", "--|>", "..|>", "-->", "<--", "..>", "<..", "*--", "o--",
-                    "--*", "--o", "--", "..",
+                    "--*", "--o", "--", "..", "<|-", "-|>", "->", "<-", "*-", "-*", "o-", "-o",
+                    "-",
                 ],
             )
             .ok_or_else(|| {
@@ -189,6 +190,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     format!("unsupported class statement: {text}"),
                 )
             })?;
+            let arrow = syntax::double_dash(arrow);
             let (a_name, a_card) = endpoint(left, false)?;
             let (b_name, b_card) = endpoint(right, true)?;
             let mut ensure = |token: syntax::Token| -> Result<usize, Diagnostic> {
