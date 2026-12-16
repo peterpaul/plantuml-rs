@@ -13,6 +13,12 @@ fn label(kind: &Kind) -> &str {
 }
 /// Horizontal space between an attached note and its target node.
 const NOTE_GAP: f64 = 20.0;
+/// Smallest width of a decision's top edge and smallest decision height, as PlantUML sizes a
+/// short label: `Q?` is 48 x 24 at a 14 px activity font.
+const DECISION_MIN: f64 = 24.0;
+/// Horizontal inset of a decision's side corners from its top and bottom edges. PlantUML uses
+/// 12 at every label size, so the corners sit at the mid-height of the box.
+const DECISION_CORNER_INSET: f64 = 12.0;
 /// Thickness of a fork or join bar.
 const FORK_BAR_HEIGHT: f64 = 6.0;
 /// Horizontal overhang of a bar beyond the outermost branch centers.
@@ -77,7 +83,13 @@ pub(crate) fn layout(
             Kind::Merge => (16.0, 16.0),
             // Bars are resized after placement to span their branch columns.
             Kind::Fork | Kind::Join => (FORK_BAR_HEIGHT, FORK_BAR_HEIGHT),
-            Kind::Decision(_) => ((w * 2.0 + 48.0).max(90.0), (h * 2.0 + 32.0).max(64.0)),
+            // A decision is a hexagon: its top edge is the label width (at least DECISION_MIN),
+            // with corners inset on each side, and its height is the label height (at least
+            // DECISION_MIN).
+            Kind::Decision(_) => (
+                w.max(DECISION_MIN) + 2.0 * DECISION_CORNER_INSET,
+                h.max(DECISION_MIN),
+            ),
             Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
             Kind::Note { ref text, .. } => {
                 let (w, h) = text::dimensions(m, text)?;
@@ -466,11 +478,14 @@ fn draw_activity_node(
                 text::draw(scene, m, label, b.x + 16.0, b.y + 12.0)?;
             }
             Kind::Decision(label) => {
+                let inset = DECISION_CORNER_INSET;
                 scene.push(Primitive::Polygon {
                     points: vec![
-                        pt(b.x + b.width / 2.0, b.y),
+                        pt(b.x + inset, b.y),
+                        pt(b.x + b.width - inset, b.y),
                         pt(b.x + b.width, b.y + b.height / 2.0),
-                        pt(b.x + b.width / 2.0, b.y + b.height),
+                        pt(b.x + b.width - inset, b.y + b.height),
+                        pt(b.x + inset, b.y + b.height),
                         pt(b.x, b.y + b.height / 2.0),
                     ],
                     fill: m.presentation.node_fill.clone(),

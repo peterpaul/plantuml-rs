@@ -55,7 +55,7 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 
 ### (b) Shapes
 
-- **Activity decision.** Ours is a rhombus with the text inside: `Accepted?` measures 180.3 x 71.3. PlantUML draws a hexagon sized to the text, 76.0 x 24.0, with `yes`/`no` at its side corners. This one shape accounts for most of our extra activity height.
+- **Activity decision.** Status: size and shape matched (S4 decision slice, [layout quality](layout-quality.md#activity-decision-hexagons-s4)). Ours was a rhombus with the text inside: `Valid request?` measured 227.0 x 71.3. PlantUML 1.2026.10 draws a hexagon: its top edge is the label width, its side corners sit 12 units in, and it is 24 high. At a 14 px activity font the jar gives 113.503 x 24.000 for `Valid request?`. Ours is now 113.50 x 24.00. The old `76.0 x 24.0` figure is the same rule at the jar's default 11 px font for `Accepted?`. The `yes`/`no` labels still sit below the decision, not at its side corners; moving them is not done.
 - **Activity actions.** Ours: 43.6 high, `rx` 10, font 14. PlantUML: 33.8 high, `rx` 12.5, font 12. Start dot radius: ours 7, PlantUML 10. End: ours 12/7, PlantUML 11/6.
 - **Class boxes.** PlantUML puts a circled kind glyph before the name: `C` green, `I` purple, also `E` and `A`. It centers the name, shows the interface name in italics, and always draws separate field and method compartments, even empty ones. It also replaces `+` and `-` prefixes with visibility icons (`+id` becomes a green circle and `id`). Ours left-aligns the name, shows `«interface»` as a caption, uses one member compartment, and keeps `+id` literal (classes, classes-extended, class-routing, cyclic-classes).
 - **Packages.** PlantUML draws a folder tab with the name in bold. Ours draws a plain rectangle with the name inside (class-packages, component-packages).
@@ -166,6 +166,7 @@ Rules for every slice: keep the typestate pipeline (`preprocess -> parse -> vali
 - Failing-first: `tests/activity.rs`. The decision height must be at most text height + 12, and the `yes`/`no` labels must start within 4 units of the hexagon's side vertices.
 - Accept: activity and activity-repeat heights fall by at least 35%. Lane centering and the fork rules still pass.
 - Stop: if branch labels collide with incoming routes in an example and one rule does not fix it, keep the hexagon and leave labels where they are.
+- Status: decision size and hexagon shape done; see [layout quality](layout-quality.md#activity-decision-hexagons-s4). Not met: the 35% height goal. Canvas height falls 11% for `activity` and 11% for `activity-repeat`; the rest of the height is action size and row gaps, which are outside this slice. Branch labels not moved to the side corners.
 
 **S5: Sequence compaction.**
 - Goal: participant box = label + 7 padding with the text centered. Message label 5 above its arrow. Row pitch from content height.

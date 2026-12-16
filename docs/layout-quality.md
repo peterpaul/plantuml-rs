@@ -751,3 +751,37 @@ No ratchet changes. `usecase-direction` has no bend ratchet, so none is lowered.
 Visual check (rsvg-convert, scratch): the use-case fixture now reads top-down as Customer, Checkout, the dashed include, Pay, and the `direct` arrow from Member enters Pay from below with its arrowhead on Pay's outline. The generalization triangle is on Customer's outline. Member's routes wrap around the left edge, as they did before.
 
 Remaining: component reversed forms (see the attempt above); no narrowing has been found that keeps the bend ratchet.
+
+## Activity decision hexagons (S4)
+
+Status: decisions are hexagons sized to their label, matching PlantUML 1.2026.10 in size and shape. Changed in `src/layout/activity.rs` only. Branch-label placement and the 35% height goal in [comparison analysis](comparison-analysis.md#5-plan-plantuml-like-output-native-at-runtime) are not done (see Remaining).
+
+Jar measurements (PlantUML 1.2026.10, `plantuml.jar` in the repository, input file argument, scratch output; never a committed artefact). Default font: decision label at 11 px, hexagon 76.0 x 24.0 for `Accepted?` (label 51.98 wide), 94.3 x 24.0 for `Valid request?`. At `skinparam ActivityFontSize 14` and `ActivityDiamondFontSize 14`, the same hexagon is:
+
+| Label (14 px) | Label width | Jar hexagon | Ours after |
+| --- | ---: | ---: | ---: |
+| `Valid request?` (activity) | 89.503 | 113.503 x 24.000 | 113.50 x 24.00 |
+| `More requests?` (activity) | 97.269 | 121.269 x 24.000 | 121.27 x 24.00 |
+| `Stock available?` (activity-notes) | 101.952 | 125.952 x 24.000 | 125.95 x 24.00 |
+| `Accepted?` (activity-repeat) | 66.159 | 90.159 x 24.000 | 90.15 x 24.00 |
+| `More attempts?` (activity-repeat) | 97.261 | 121.261 x 24.000 | 121.27 x 24.00 |
+
+The rule, from the jar: width = max(label width, 24) + 24; height = max(label block height, 24); the top edge is the label width; the side corners are 12 units in and at mid-height. Two-line labels keep the 12-unit inset (jar: `line one` / `line two?` at 14 px gives 79.255 x 32.197).
+
+Failing-first (`tests/activity.rs`, red at `fc53069`): `decision_hexagon_matches_plantuml_size` saw width 227.006 against 113.503 (height 71.28 against 24). `decision_hexagon_has_plantuml_vertices` saw 4 vertices against 6. `decision_label_fits_inside_hexagon` passed at HEAD and still passes: the label corners lie inside the shape.
+
+Implementation: decision size is `(max(label width, 24) + 24, max(label height, 24))` and the polygon has six vertices with 12-unit side insets. Node-box test helpers in `tests/activity.rs` now count six-point polygons too, and `long_decision_text_is_inside_its_diamond` checks containment in the hexagon instead of the rhombus inequality. Without that change the node-avoidance helper would have dropped every decision from its obstacle list.
+
+Snapshot (`tools/svg_snapshot.sh`, 61 SVGs, HEAD against after): three SVGs changed and 58 are byte-identical. The changed ones are the three examples that contain decisions: `activity`, `activity-notes` and `activity-repeat`. No reference fixture changed.
+
+| Example | Canvas before | Canvas after | Bends | Crossings | Overlap | Spacing (min gap) | Clarity | Length | Aspect |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| activity | 470.35 x 835.91 | 470.35 x 741.34 | 16 to 16 | 0 to 0 | 0.00 to 0.00 | 53.79 to 53.79 | 0 to 0 | 1995.2 to 1947.9 | 1.777 to 1.576 |
+| activity-notes | 571.14 x 777.17 | 571.14 x 729.89 | 16 to 16 | 0 to 0 | 0.00 to 0.00 | 88.19 to 88.19 | 0 to 0 | 1628.2 to 1628.2 | 1.361 to 1.278 |
+| activity-repeat | 491.51 x 878.45 | 491.51 x 783.89 | 12 to 12 | 0 to 0 | 0.00 to 0.00 | 102.74 to 102.74 | 0 to 0 | 2157.2 to 2062.6 | 1.787 to 1.595 |
+
+Canvas width is unchanged everywhere; only height falls. The surface column (canvas area) falls with it: activity 393169 to 348691, activity-notes 443871 to 416867, activity-repeat 431768 to 385290. Spacing and label-clarity reports are identical for every example. No bend, crossing, overlap, spacing or clarity ratchet changed, so none was lowered.
+
+Visual check (rsvg-convert, scratch): the hexagons read as decisions and hold their labels. Branch labels stay clear of the hexagon and of the note boxes in `activity-notes`. The `retry` loop in `activity-repeat` routes as before.
+
+Remaining: branch labels still sit below the decision, not at its side corners (the S4 goal). Canvas height falls 11%, not the 35% the S4 goal asks for; the rest of the height is action size and row gaps, which are a separate slice. The rhombus merge diamond is unchanged.

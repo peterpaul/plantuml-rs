@@ -166,29 +166,30 @@ fn loop_back_routes_do_not_cross_terminal_shapes() {
 fn long_decision_text_is_inside_its_diamond() {
     let p=parse("start\nif (A very long condition that must remain inside the decision) then (yes)\n:work;\nendif\nstop").unwrap().layout(&BundledFont).unwrap();
     let scene = &p.scenes()[0];
-    let diamond = scene
-        .primitives()
-        .iter()
-        .find_map(|p| {
-            if let Primitive::Polygon { points, .. } = p {
-                (points.len() == 4).then_some(p.bounds())
-            } else {
-                None
-            }
-        })
-        .unwrap();
     let label = scene
         .primitives()
         .iter()
         .find(|p| matches!(p,Primitive::Text{text,..}if text.starts_with("A very long condition")))
         .unwrap()
         .bounds();
-    for x in [label.x, label.x + label.width] {
-        for y in [label.y, label.y + label.height] {
-            let dx = (x - (diamond.x + diamond.width / 2.0)).abs() / (diamond.width / 2.0);
-            let dy = (y - (diamond.y + diamond.height / 2.0)).abs() / (diamond.height / 2.0);
-            assert!(dx + dy <= 1.0, "text crosses diamond outline");
-        }
+    let (cx, cy) = (label.x + label.width / 2.0, label.y + label.height / 2.0);
+    let diamond = scene
+        .primitives()
+        .iter()
+        .find_map(|p| match p {
+            Primitive::Polygon { points, .. } => {
+                let b = bbox(points);
+                let around = b.x <= cx && cx <= b.x + b.width && b.y <= cy && cy <= b.y + b.height;
+                around.then(|| points.clone())
+            }
+            _ => None,
+        })
+        .unwrap();
+    for (x, y) in label_corners(label) {
+        assert!(
+            inside_convex(&diamond, Point { x, y }),
+            "text crosses diamond outline"
+        );
     }
 }
 #[test]
@@ -449,7 +450,7 @@ fn repeat_back_edge_avoids_nodes() {
             Primitive::RoundedRect { bounds, .. } => Some(*bounds),
             // Node diamonds are at least 16 wide; arrowheads are 9 wide and end on boundaries.
             Primitive::Polygon { points, .. }
-                if points.len() == 4 && {
+                if matches!(points.len(), 4 | 6) && {
                     let xs = points.iter().map(|q| q.x);
                     xs.clone().fold(f64::NEG_INFINITY, f64::max) - xs.fold(f64::INFINITY, f64::min)
                         >= 16.0
@@ -561,7 +562,7 @@ fn note_box_clear_of_nodes_and_routes() {
             Primitive::RoundedRect { bounds, .. } | Primitive::Ellipse { bounds, .. } => {
                 boxes.push(*bounds)
             }
-            Primitive::Polygon { points, .. } if points.len() == 4 => {
+            Primitive::Polygon { points, .. } if matches!(points.len(), 4 | 6) => {
                 let xs = points.iter().map(|q| q.x);
                 let ys = points.iter().map(|q| q.y);
                 let x = xs.clone().fold(f64::INFINITY, f64::min);
@@ -844,7 +845,7 @@ fn flow_boxes(scene: &Scene) -> Vec<Bounds> {
         .iter()
         .filter_map(|p| match p {
             Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
-            Primitive::Polygon { points, .. } if points.len() == 4 => {
+            Primitive::Polygon { points, .. } if matches!(points.len(), 4 | 6) => {
                 let xs = points.iter().map(|q| q.x);
                 let ys = points.iter().map(|q| q.y);
                 let x = xs.clone().fold(f64::INFINITY, f64::min);
@@ -980,5 +981,126 @@ fn cross_lane_label_clear_of_nodes() {
                 assert!(!overlap, "label {text:?} {label:?} overlaps node {r:?}");
             }
         }
+    }
+}
+
+/// PlantUML 1.2026.10 hexagon for `Valid request?` at a 14 px activity font (reference jar with
+/// `skinparam ActivityFontSize 14`): 113.503 x 24.000. The label width plus 24 by a fixed 24, with
+/// corners inset 12 from the bounding box. Measured with the dev reference jar only.
+const JAR_DECISION_WIDTH: f64 = 113.503;
+const JAR_DECISION_HEIGHT: f64 = 24.0;
+const DECISION_SIZE_TOLERANCE: f64 = 1.0;
+const DECISION_LABEL: &str = "Valid request?";
+
+fn with_decision_scene<R>(check: impl FnOnce(&Scene) -> R) -> R {
+    let p = parse(&format!(
+        "start\nif ({DECISION_LABEL}) then (yes)\n:Save order;\nelse (no)\n:Report validation error;\nendif\nstop"
+    ))
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    check(&p.scenes()[0])
+}
+
+/// The decision's node polygon: the polygon owned by the decision node index.
+fn decision_polygon(scene: &Scene) -> Vec<Point> {
+    let decision = scene
+        .primitives()
+        .iter()
+        .zip(scene.owners())
+        .find_map(|(prim, owner)| match (prim, owner) {
+            (Primitive::Polygon { points, .. }, Some(Owner::Node(1))) => Some(points.clone()),
+            _ => None,
+        });
+    decision.expect("decision node polygon owned by Node(1)")
+}
+
+fn bbox(points: &[Point]) -> Bounds {
+    let min_x = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
+    let min_y = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
+    let max_x = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+    let max_y = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+    Bounds {
+        x: min_x,
+        y: min_y,
+        width: max_x - min_x,
+        height: max_y - min_y,
+    }
+}
+
+/// Corners of a label's bounding box.
+fn label_corners(b: Bounds) -> [(f64, f64); 4] {
+    [
+        (b.x, b.y),
+        (b.x + b.width, b.y),
+        (b.x + b.width, b.y + b.height),
+        (b.x, b.y + b.height),
+    ]
+}
+
+/// A convex polygon contains a point when the point lies on the same side of every edge.
+fn inside_convex(points: &[Point], q: Point) -> bool {
+    let signs: Vec<bool> = (0..points.len())
+        .map(|i| {
+            let (a, c) = (points[i], points[(i + 1) % points.len()]);
+            (c.x - a.x) * (q.y - a.y) - (c.y - a.y) * (q.x - a.x) >= -1e-6
+        })
+        .collect();
+    signs.iter().all(|s| *s) || signs.iter().all(|s| !*s)
+}
+
+#[test]
+fn decision_hexagon_matches_plantuml_size() {
+    let b = with_decision_scene(|scene| bbox(&decision_polygon(scene)));
+    assert!(
+        (b.width - JAR_DECISION_WIDTH).abs() <= DECISION_SIZE_TOLERANCE,
+        "decision width {} vs PlantUML {JAR_DECISION_WIDTH}",
+        b.width
+    );
+    assert!(
+        (b.height - JAR_DECISION_HEIGHT).abs() <= DECISION_SIZE_TOLERANCE,
+        "decision height {} vs PlantUML {JAR_DECISION_HEIGHT}",
+        b.height
+    );
+}
+
+#[test]
+fn decision_hexagon_has_plantuml_vertices() {
+    let points = with_decision_scene(decision_polygon);
+    let b = bbox(&points);
+    let inset = 12.0;
+    let expected = [
+        (b.x + inset, b.y),
+        (b.x + b.width - inset, b.y),
+        (b.x + b.width, b.y + b.height / 2.0),
+        (b.x + b.width - inset, b.y + b.height),
+        (b.x + inset, b.y + b.height),
+        (b.x, b.y + b.height / 2.0),
+    ];
+    assert_eq!(points.len(), expected.len(), "{points:?}");
+    for (p, (x, y)) in points.iter().zip(expected) {
+        assert!(
+            (p.x - x).abs() < 0.01 && (p.y - y).abs() < 0.01,
+            "vertex {p:?} vs ({x}, {y}) in {points:?}"
+        );
+    }
+}
+
+#[test]
+fn decision_label_fits_inside_hexagon() {
+    let (points, text) = with_decision_scene(|scene| {
+        let text = scene
+            .primitives()
+            .iter()
+            .find(|p| matches!(p, Primitive::Text { text, .. } if text == DECISION_LABEL))
+            .expect("decision label")
+            .bounds();
+        (decision_polygon(scene), text)
+    });
+    for (x, y) in label_corners(text) {
+        assert!(
+            inside_convex(&points, Point { x, y }),
+            "label corner ({x}, {y}) outside {points:?}"
+        );
     }
 }
