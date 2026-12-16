@@ -60,15 +60,15 @@ const CLARITY_BASELINE: &[(&str, usize)] = &[
     ("activity-repeat", 0),
     ("activity-swimlanes", 0),
     ("c4-component", 0),
-    ("c4-container", 2),
+    ("c4-container", 1),
     ("c4-context", 0),
     ("class-packages", 0),
-    ("class-routing", 2),
+    ("class-routing", 1),
     ("classes", 0),
     ("classes-extended", 0),
     ("component-packages", 0),
     ("components", 0),
-    ("cyclic-classes", 1),
+    ("cyclic-classes", 0),
     ("endpoint-labels", 4),
     ("mindmap", 0),
     ("objects", 0),
@@ -646,8 +646,8 @@ fn unowned_text_is_counted_unowned() {
     assert!(report.labels.is_empty(), "{report:?}");
 }
 
-/// Real defect in class routing: `dispatch` is owned by its own relation, which is about 4 units
-/// away, while another route touches the label. The nearest-centre guess missed both facts.
+/// `dispatch` is owned by its own relation. Before the placement pass another route touched the
+/// label; S5 moves it beside its own vertical (adjacency 6 to its own route, clarity 0).
 #[test]
 fn dispatch_true_owner_adjacency() {
     let label = example_scene_labels("class-routing")
@@ -655,8 +655,8 @@ fn dispatch_true_owner_adjacency() {
         .into_iter()
         .find(|l| l.text == "dispatch")
         .expect("dispatch label");
-    assert!(label.adjacency > 0.0, "{label:?}");
-    assert!(label.clarity >= 1, "{label:?}");
+    assert!(label.adjacency > 0.0 && label.adjacency <= 6.0, "{label:?}");
+    assert_eq!(label.clarity, 0, "{label:?}");
 }
 
 /// Every example has an owner for every text and a label count that matches its owners.

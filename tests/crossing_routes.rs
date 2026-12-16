@@ -362,3 +362,21 @@ fn endpoint_label_mirrors_off_sibling_ports() {
         }
     }
 }
+
+/// Short-run edge labels `dispatch` (class-routing), `requests` (cyclic-classes) and
+/// `Reads/writes [SQL]` (c4-container) are wider than their own run, and a sibling port column
+/// passes their band. Beside their own vertical, within 6 units, they are clear (no route of
+/// another edge touches them) and stay within adjacency 6 of their own route.
+#[test]
+fn short_run_label_moves_beside_its_vertical() {
+    for (example, text) in [
+        ("class-routing", "dispatch"),
+        ("cyclic-classes", "requests"),
+        ("c4-container", "Reads/writes [SQL]"),
+    ] {
+        let labels = example_label_records(example);
+        let l = label_named(&labels, text);
+        assert_eq!(l.clarity, 0, "{example}: {l:?}");
+        assert!(l.adjacency <= 6.0, "{example}: {l:?}");
+    }
+}

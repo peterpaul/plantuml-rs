@@ -150,57 +150,37 @@ pub(super) fn clear_edge_labels(
 ) -> usize {
     // Horizontal pre-pass extent: the canvas width is the largest right edge of the geometry, so a
     // moved label must stay within it. Labels move in x only, so the vertical extent is unchanged.
-    let mut max_x = 0.0_f64;
-    let mut min_x = f64::INFINITY;
+    let mut extent = Extent {
+        min_x: f64::INFINITY,
+        max_x: 0.0,
+        min_y: f64::INFINITY,
+        max_y: 0.0,
+    };
     for b in nodes.iter().chain(groups) {
-        max_x = max_x.max(b.x + b.width);
-        min_x = min_x.min(b.x);
+        extent.include_rect(*b);
     }
     for e in edges.iter() {
         for b in [e.label, e.from_label, e.to_label].into_iter().flatten() {
-            max_x = max_x.max(b.x + b.width);
-            min_x = min_x.min(b.x);
+            extent.include_rect(b);
         }
         for p in &e.points {
-            max_x = max_x.max(p.x);
-            min_x = min_x.min(p.x);
+            extent.include_point(*p);
         }
     }
+    let (min_x, max_x) = (extent.min_x, extent.max_x);
 
     let mut budget = LABEL_CLEARANCE_BUDGET;
     let mut moved = 0;
-    for i in 0..edges.len() {
+    'edges: for i in 0..edges.len() {
         for slot in 0..3 {
             let Some(current) = slot_of(&edges[i], slot) else {
                 continue;
             };
-            let segments: usize = edges.iter().map(|e| e.points.len().saturating_sub(1)).sum();
-            let label_count: usize = edges
-                .iter()
-                .map(|e| [e.label, e.from_label, e.to_label].iter().flatten().count())
-                .sum();
-            let cost = segments + nodes.len() + label_count;
-            if cost > budget {
-                return moved;
+            if !charge(edges, nodes, &mut budget) {
+                break 'edges;
             }
-            budget -= cost;
 
-            let routes: Vec<(usize, &[Point])> = edges
-                .iter()
-                .enumerate()
-                .map(|(j, e)| (j, e.points.as_slice()))
-                .collect();
-            // Every other label rectangle, at its current place (the label itself is excluded).
-            let others: Vec<Bounds> = edges
-                .iter()
-                .enumerate()
-                .flat_map(|(j, e)| {
-                    [e.label, e.from_label, e.to_label]
-                        .into_iter()
-                        .enumerate()
-                        .filter_map(move |(k, b)| (!(j == i && k == slot)).then_some(b).flatten())
-                })
-                .collect();
+            let (routes, others) = obstacles(edges, (i, slot));
             if label_hits(current, i, &routes, nodes, &others).is_clear() {
                 continue;
             }
@@ -228,7 +208,242 @@ pub(super) fn clear_edge_labels(
             }
         }
     }
+    moved + beside_own_verticals(edges, nodes, extent, &mut budget)
+}
+
+/// Charges one label search to `budget`: the segments, nodes and labels it visits. Returns
+/// `false` (and charges nothing) when the budget cannot cover the search.
+fn charge(edges: &[EdgeGeometry], nodes: &[Bounds], budget: &mut usize) -> bool {
+    let segments: usize = edges.iter().map(|e| e.points.len().saturating_sub(1)).sum();
+    let label_count: usize = edges
+        .iter()
+        .map(|e| [e.label, e.from_label, e.to_label].iter().flatten().count())
+        .sum();
+    let cost = segments + nodes.len() + label_count;
+    if cost > *budget {
+        return false;
+    }
+    *budget -= cost;
+    true
+}
+
+/// The routes of all edges and the rectangles of all labels except the one in `skip`
+/// (edge index, slot), at their current place.
+fn obstacles(
+    edges: &[EdgeGeometry],
+    skip: (usize, usize),
+) -> (Vec<(usize, &[Point])>, Vec<Bounds>) {
+    let routes: Vec<(usize, &[Point])> = edges
+        .iter()
+        .enumerate()
+        .map(|(j, e)| (j, e.points.as_slice()))
+        .collect();
+    let labels: Vec<Bounds> = edges
+        .iter()
+        .enumerate()
+        .flat_map(|(j, e)| {
+            [e.label, e.from_label, e.to_label]
+                .into_iter()
+                .enumerate()
+                .filter_map(move |(k, b)| (!((j, k) == skip)).then_some(b).flatten())
+        })
+        .collect();
+    (routes, labels)
+}
+
+/// The pre-pass extents of the diagram: a label that moves stays inside them.
+#[derive(Clone, Copy)]
+struct Extent {
+    min_x: f64,
+    max_x: f64,
+    min_y: f64,
+    max_y: f64,
+}
+
+impl Extent {
+    fn include_rect(&mut self, b: Bounds) {
+        self.include_point(Point { x: b.x, y: b.y });
+        self.include_point(Point {
+            x: b.x + b.width,
+            y: b.y + b.height,
+        });
+    }
+
+    fn include_point(&mut self, p: Point) {
+        self.min_x = self.min_x.min(p.x);
+        self.max_x = self.max_x.max(p.x);
+        self.min_y = self.min_y.min(p.y);
+        self.max_y = self.max_y.max(p.y);
+    }
+}
+
+/// Second pass (S5): a label that is still not clear and did not touch its own route moves
+/// beside a vertical of its own route, 6 units off it. The vertical must overlap the label in y,
+/// so the label is 6 units from its own route and its adjacency is at most
+/// [`BESIDE_VERTICAL_ADJACENCY_LIMIT`]. Only edge labels take part: the adjacency of an endpoint
+/// label is measured to its node, and the cap does not hold for a label far from its node. The
+/// label stays at its band y when that is clear, and otherwise takes the nearest free y along the
+/// vertical. Candidates are clear by the rules of the first pass and keep [`ROUTE_MARGIN`] from
+/// other routes. Returns the number of labels moved.
+fn beside_own_verticals(
+    edges: &mut [EdgeGeometry],
+    nodes: &[Bounds],
+    extent: Extent,
+    budget: &mut usize,
+) -> usize {
+    let mut moved = 0;
+    for i in 0..edges.len() {
+        let Some(current) = edges[i].label else {
+            continue;
+        };
+        if !charge(edges, nodes, budget) {
+            return moved;
+        }
+        let (routes, others) = obstacles(edges, (i, 0));
+        if label_hits(current, i, &routes, nodes, &others).is_clear()
+            || touches_own_route(current, &edges[i].points)
+        {
+            continue;
+        }
+        let next = beside_own_vertical_candidate(
+            current,
+            i,
+            &routes,
+            nodes,
+            &others,
+            &edges[i].points,
+            extent,
+            budget,
+        );
+        if let Some(next) = next {
+            edges[i].label = Some(next);
+            moved += 1;
+        }
+    }
     moved
+}
+
+/// Upper bound on the adjacency of a label moved beside its own vertical (S5). A candidate sits
+/// 6 units from a vertical of its own route with overlapping y, so its adjacency is at most 6.
+const BESIDE_VERTICAL_ADJACENCY_LIMIT: f64 = 6.0;
+
+/// The y values worth trying for a label of width `w` and height `h` at horizontal position `x`:
+/// its band y first, then the positions just outside each obstacle that overlaps its x range,
+/// and the ends of the own vertical. Sorted by distance from `y0`, ties to the smaller y.
+#[allow(clippy::too_many_arguments)]
+fn candidate_ys(
+    x: f64,
+    w: f64,
+    h: f64,
+    y0: f64,
+    routes: &[(usize, &[Point])],
+    nodes: &[Bounds],
+    labels: &[Bounds],
+    vertical: (f64, f64),
+) -> Vec<f64> {
+    let (xa, xb) = (x - ROUTE_MARGIN, x + w + ROUTE_MARGIN);
+    let mut ys = vec![y0, vertical.0, vertical.1 - h];
+    for (_, points) in routes {
+        for seg in points.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            if a.x.min(b.x) < xb && a.x.max(b.x) > xa {
+                let (ylo, yhi) = (a.y.min(b.y), a.y.max(b.y));
+                ys.extend([ylo - h - ROUTE_MARGIN, yhi + ROUTE_MARGIN]);
+            }
+        }
+    }
+    for n in nodes {
+        if n.x < xb + CLEAR && xa < n.x + n.width + CLEAR {
+            ys.extend([n.y + n.height + CLEAR, n.y - CLEAR - h]);
+        }
+    }
+    for l in labels {
+        if l.x < xb && xa < l.x + l.width {
+            ys.extend([l.y + l.height + ROUTE_MARGIN, l.y - h - ROUTE_MARGIN]);
+        }
+    }
+    ys.sort_by(|p, q| {
+        (p - y0)
+            .abs()
+            .total_cmp(&(q - y0).abs())
+            .then(p.total_cmp(q))
+    });
+    ys.dedup_by(|p, q| p.total_cmp(q).is_eq());
+    ys
+}
+
+/// The nearest clear candidate beside a vertical of the own route: the x sides of each vertical
+/// (6 units off it), each at the nearest free y along the vertical. The nearest candidate by
+/// `|dx| + |dy|` wins, ties to the smaller x, then the smaller y. Each candidate search charges
+/// `budget` one label check; when the budget runs out the best candidate so far is kept.
+#[allow(clippy::too_many_arguments)]
+fn beside_own_vertical_candidate(
+    current: Bounds,
+    own: usize,
+    routes: &[(usize, &[Point])],
+    nodes: &[Bounds],
+    labels: &[Bounds],
+    points: &[Point],
+    extent: Extent,
+    budget: &mut usize,
+) -> Option<Bounds> {
+    let (w, h) = (current.width, current.height);
+    let (x0, y0) = (current.x, current.y);
+    let unit: usize = routes
+        .iter()
+        .map(|(_, p)| p.len().saturating_sub(1))
+        .sum::<usize>()
+        + nodes.len()
+        + labels.len();
+    let mut best: Option<(f64, Bounds)> = None;
+    for seg in points.windows(2) {
+        let (a, b) = (seg[0], seg[1]);
+        if (a.x - b.x).abs() >= EPS {
+            continue;
+        }
+        let (ylo, yhi) = (a.y.min(b.y), a.y.max(b.y));
+        for x in [a.x + LABEL_INSET, a.x - LABEL_INSET - w] {
+            if x < extent.min_x || x + w > extent.max_x {
+                continue;
+            }
+            for y in candidate_ys(x, w, h, y0, routes, nodes, labels, (ylo, yhi)) {
+                // The label must overlap the vertical in y, which keeps it 6 units from it.
+                if !(y < yhi && y + h > ylo) || y < extent.min_y || y + h > extent.max_y {
+                    continue;
+                }
+                if *budget < unit {
+                    return best.map(|(_, c)| c);
+                }
+                *budget -= unit;
+                let cand = Bounds { x, y, ..current };
+                if !label_hits(cand, own, routes, nodes, labels).is_clear() {
+                    continue;
+                }
+                let margin = Bounds {
+                    x: cand.x - ROUTE_MARGIN,
+                    y: cand.y - ROUTE_MARGIN,
+                    width: cand.width + 2.0 * ROUTE_MARGIN,
+                    height: cand.height + 2.0 * ROUTE_MARGIN,
+                };
+                if label_hits(margin, own, routes, &[], &[]).other > 0 {
+                    continue;
+                }
+                let d = (x - x0).abs() + (y - y0).abs();
+                let better = match best {
+                    None => true,
+                    Some((bd, bc)) => {
+                        d < bd || (d == bd && (cand.x < bc.x || (cand.x == bc.x && cand.y < bc.y)))
+                    }
+                };
+                if better {
+                    best = Some((d, cand));
+                }
+                // The first free y in distance order is the nearest on this side.
+                break;
+            }
+        }
+    }
+    best.map(|(_, c)| c)
 }
 
 /// The label rectangle of an edge in `slot`: 0 edge label, 1 source endpoint label, 2 target
