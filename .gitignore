@@ -1,3 +1,6 @@
 /target/
 /.superpowers/
 __pycache__/
+
+# Local PlantUML reference jar (development comparison only)
+/plantuml.jar
