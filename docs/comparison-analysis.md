@@ -50,7 +50,7 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 - **Activity joins and forks.** In PlantUML, branches enter the merge diamond from its left and right corners, and each fork-bar arrow drops straight onto its branch. Ours collects the branches on a horizontal bar, then draws one stem into a 16 x 16 diamond (activity, activity-repeat, activity-notes). Our fork output splits from one trunk (activity-fork). A loop back edge leaves our decision from the bottom corner, while PlantUML leaves from the side corner (activity-repeat `retry`).
 - **Spine jogs.** In activity-notes, a note pushes our main flow sideways. We get two jogs (start to `Validate cart`, `Validate cart` to the decision). PlantUML keeps a straight spine and puts the note beside it.
 - **Arrowheads.** Ours is a closed triangle, 9 units wide and 9 deep. PlantUML uses a four-point notched head, about 8 wide and 10 deep, in both graph and sequence diagrams. PlantUML's back-edge arrow in activity sits halfway along the vertical segment. Ours sits at the target.
-- **Dash patterns and strokes.** We use one dash `6 4` (40 uses) and one stroke width, 1.3. PlantUML uses `7,7` for class/graph dashes (16 uses), `5,5` for lifelines (9) and `2,2` for sequence replies (8). Its stroke is 1.0 on edges (389), 0.5 on node borders (232) and 1.5 on fragment frames (24). Next to PlantUML, our lines look heavier.
+- **Dash patterns and strokes.** We use one dash `6 4` (40 uses) and one stroke width, 1.3. PlantUML uses `7,7` for class/graph dashes (16 uses), `5,5` for lifelines (9) and `2,2` for sequence replies (8). Its stroke is 1.0 on edges (389), 0.5 on node borders (232) and 1.5 on fragment frames (24). Next to PlantUML, our lines look heavier. **Status (finding 4).** Route polylines are now 1.0 and node boxes 0.5 (`src/adapters/svg.rs`), the PlantUML 1.2026.10 values. Fragment frames (1.5) and dash patterns are unchanged. Curved routes stay out of scope: the user chose orthogonal routes, so no spline work is planned for this finding.
 - **Ports.** PlantUML attaches curves anywhere on the node outline. Ours attaches at ports on the top or bottom border, so parallel edges come out as tight bundles of vertical lanes (class-routing `first`/`second`, `bypass`/`load`).
 
 ### (b) Shapes
@@ -81,7 +81,7 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 ### (d) Labels
 
 - **Placement.** PlantUML puts an edge label at the curve's midpoint, beside the line. Ours puts it at a track or lane, sometimes far from the segment it names (class-routing `fill`, usecases `include` and `retry`, sequence message labels 27 units above the arrow).
-- **Font size.** Ours is 14 everywhere. PlantUML uses 14 for names, 13 for edge and message labels, 12 for activity actions, and 11 for activity branch labels and fragment conditions.
+- **Font size.** Ours is 14 everywhere. PlantUML uses 14 for names, 13 for edge and message labels, 12 for activity actions, and 11 for activity branch labels and fragment conditions. **Status (finding 4).** Done for edge and message labels, sequence notes, activity actions (12), activity decisions and branch labels (11), and activity notes (13), all as a role scale of the base size (`TextLayout::role`). Not done: fragment conditions (11 bold) and `alt` (13 bold), C4 element names (16 bold) and descriptions (12), mindmap (16), graph-family notes (no jar sample checked yet), and sequence `ref` boxes (kept at 14, unverified).
 - **Clashes, ours.** The `error` label in state is crossed by its neighbour route. The sequence lifeline runs through `[valid request]`. In class-packages, the `bills` route and its label cross the `Billing` frame border. In c4-container, `Uses`/`Corresponds` and `Publishes`/`Reads/writes` sit close together.
 - **Clashes, PlantUML: worse in places.** endpoint-labels is unreadable in PlantUML. `many many many many`, `zero or more items`, `loop`, `itself` and `self` pile on top of one another and on the self loop. Ours is readable but 3.58x the area. In classes-extended, PlantUML's `1` and `many` touch the box borders and the diamond. In usecase-boundary, an arrow crosses PlantUML's frame title `Online shop`.
 - **Autonumber.** PlantUML prints a bold `10 Submit order`. Ours prints `10. Submit order` (sequence-extended).
@@ -90,7 +90,7 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 
 - **Palette.** Ours: slate `#334155` lines, `#eff6ff` blue-tinted fills, `#0f172a` text. PlantUML: `#181818` lines, `#F1F1F1` grey fills, `#E2E2F0` sequence participants, black text, pastel class glyphs. C4 colors are close in both.
 - **Fonts.** Ours: explicit `Liberation Sans`, with measurement matching drawing. PlantUML: generic `sans-serif` plus a `textLength` on every text, which forces the measured width whatever font the viewer uses.
-- **Title.** PlantUML centers it in bold 14. Ours is left-aligned at x = 28–36 in regular 14. Users notice this right away.
+- **Title.** PlantUML centers it in bold 14. Ours was left-aligned at x = 28–36 in regular 14. **Status (finding 4): done.** The title is bold and centred over the canvas width (`Scene::centre_titles`, measured width, no `text-anchor`, so no public API change). Canvases shrink where label heights drop from 14 to 13, 12 or 11; none grew.
 - **Legend (C4).** Ours is a framed box at the top right with swatches. PlantUML puts it at the bottom right as colored bars. In our `rsvg-convert` rasterization, those bars overlap the next row's text (c4-context, c4-container). We did not check this in a browser, so it may be an artefact of the rasterizer.
 - **Notes.** Both use pale yellow. PlantUML adds the dog-ear corner and puts activity notes right beside the node.
 
@@ -125,11 +125,11 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 ## 4. Top 10 by user impact per effort
 
 1. **Operand-order ranking** (f, S). Fixes upside-down hierarchies in the most common class idiom.
-2. **Title bold and centered** (e, S). Visible in all 24 examples for half a day of work.
+2. **Title bold and centered** (e, S). Visible in all 24 examples for half a day of work. Done (finding 4).
 3. **Activity hexagon decisions and compact actions** (b/c, M). Cuts activity height by about half (activity-repeat area ratio 4.02).
 4. **Graph rank gap and margin compaction** (c, M). Brings the median area ratio from 2.16 toward 1.3 for class, state, object, use case and component diagrams.
 5. **Sequence compaction**: participant boxes fit the label, labels sit about 5 above the arrow, row pitch about 60 (b/c/d, M).
-6. **Per-role font sizes** (d, M): 13 for edge and message labels, 12 for activity.
+6. **Per-role font sizes** (d, M): 13 for edge and message labels, 12 for activity. Partly done (finding 4); see the (d) status note.
 7. **Compact self loops with the label beside them** (a, M).
 8. **Sequence footbox and fragment tab** (b, S–M).
 9. **Class glyphs and split compartments** (b, M). Visibility icons wait for decision 5.

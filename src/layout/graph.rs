@@ -37,8 +37,9 @@ pub(crate) fn layout(
         ));
     }
     let mut specs = Vec::with_capacity(c.relations.len());
+    let label_m = m.role(13.0);
     for e in &c.relations {
-        let size = |text: Option<&str>| text.map(|t| text::dimensions(m, t)).transpose();
+        let size = |text: Option<&str>| text.map(|t| text::dimensions(&label_m, t)).transpose();
         specs.push(GraphEdgeSpec {
             from: e.from,
             to: e.to,
@@ -56,7 +57,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 30.0, y)
+        })?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (geometry, frames) = if c.packages.is_empty() {
@@ -159,7 +162,9 @@ pub(crate) fn layout(
             (Some(e.label.as_str()), route.label, Owner::EdgeLabel(i)),
         ] {
             if let (Some(text), Some(rect)) = (text, rect) {
-                scene.with_owner(owner, |scene| text::draw(scene, m, text, rect.x, rect.y))?;
+                scene.with_owner(owner, |scene| {
+                    text::draw(scene, &label_m, text, rect.x, rect.y)
+                })?;
             }
         }
     }

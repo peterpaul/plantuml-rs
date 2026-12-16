@@ -1,48 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="571.14" height="729.89" viewBox="0 0 571.14 729.89" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="528.22" height="697.50" viewBox="0 0 528.22 697.50" role="img">
 <rect width="100%" height="100%" fill="white"/>
-<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
-<text x="30.00" y="42.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order checkout</text>
-<polyline fill="none" points="301.96,83.64 301.96,118.28 383.49,118.28 383.49,152.92 "/>
-<polygon fill="#334155" points="383.49,152.92 378.99,143.92 387.99,143.92 "/>
-<polyline fill="none" points="383.49,196.56 383.49,231.20 301.96,231.20 301.96,265.84 "/>
-<polygon fill="#334155" points="301.96,265.84 297.46,256.84 306.46,256.84 "/>
-<polyline fill="none" points="301.96,289.84 301.96,327.39 117.52,327.39 117.52,364.95 "/>
-<polygon fill="#334155" points="117.52,364.95 113.02,355.95 122.02,355.95 "/>
-<text x="198.85" y="315.43" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">yes</text>
-<polyline fill="none" points="301.96,289.84 301.96,327.39 482.51,327.39 482.51,364.95 "/>
-<polygon fill="#334155" points="482.51,364.95 478.01,355.95 487.01,355.95 "/>
-<text x="384.45" y="315.43" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">no</text>
-<polyline fill="none" points="482.51,408.59 482.51,446.14 301.96,446.14 301.96,483.69 "/>
-<polygon fill="#334155" points="301.96,483.69 297.46,474.69 306.46,474.69 "/>
-<polyline fill="none" points="117.52,408.59 117.52,446.14 301.96,446.14 301.96,483.69 "/>
-<polygon fill="#334155" points="301.96,483.69 297.46,474.69 306.46,474.69 "/>
-<polyline fill="none" points="301.96,499.69 301.96,534.33 223.16,534.33 223.16,568.97 "/>
-<polygon fill="#334155" points="223.16,568.97 218.66,559.97 227.66,559.97 "/>
-<polyline fill="none" points="223.16,612.61 223.16,647.25 301.96,647.25 301.96,681.89 "/>
-<polygon fill="#334155" points="301.96,681.89 297.46,672.89 306.46,672.89 "/>
-<ellipse cx="301.96" cy="76.64" rx="7.00" ry="7.00" fill="#334155"/>
-<rect x="328.58" y="152.92" width="109.82" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="344.58" y="177.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Validate cart</text>
-<polyline fill="none" points="308.58,174.74 328.58,174.74 " stroke-dasharray="6 4"/>
-<rect x="165.52" y="156.92" width="143.05" height="35.64" fill="#fef9c3" data-role="note"/>
-<text x="177.52" y="177.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Prices are checked</text>
-<polygon fill="#eff6ff" points="250.99,265.84 352.94,265.84 364.94,277.84 352.94,289.84 250.99,289.84 238.99,277.84 "/>
-<text x="250.99" y="280.70" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Stock available?</text>
-<rect x="56.79" y="364.95" width="121.47" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="72.79" y="389.62" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Reserve items</text>
-<polyline fill="none" points="178.25,386.77 198.25,386.77 " stroke-dasharray="6 4"/>
-<rect x="198.25" y="359.12" width="136.06" height="55.28" fill="#fef9c3" data-role="note"/>
-<text x="210.25" y="379.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Reservation holds</text>
-<text x="210.25" y="399.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">for 15 minutes</text>
-<rect x="417.89" y="364.95" width="129.25" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="433.89" y="389.62" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Notify customer</text>
-<polygon fill="#eff6ff" points="301.96,483.69 309.96,491.69 301.96,499.69 293.96,491.69 "/>
-<rect x="155.41" y="568.97" width="135.50" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="171.41" y="593.64" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Charge payment</text>
-<polyline fill="none" points="290.91,590.79 310.91,590.79 " stroke-dasharray="6 4"/>
-<rect x="310.91" y="572.97" width="137.61" height="35.64" fill="#fef9c3" data-role="note"/>
-<text x="322.91" y="593.64" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Retries on timeout</text>
-<ellipse cx="301.96" cy="693.89" rx="12.00" ry="12.00" fill="white"/>
-<ellipse cx="301.96" cy="693.89" rx="7.00" ry="7.00" fill="#334155"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="212.37" y="42.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Order checkout</text>
+<polyline fill="none" points="278.17,83.64 278.17,116.14 355.44,116.14 355.44,148.64 "/>
+<polygon fill="#334155" points="355.44,148.64 350.94,139.64 359.94,139.64 "/>
+<polyline fill="none" points="355.44,190.05 355.44,222.55 278.17,222.55 278.17,255.05 "/>
+<polygon fill="#334155" points="278.17,255.05 273.67,246.05 282.67,246.05 "/>
+<polyline fill="none" points="278.17,279.05 278.17,314.46 106.46,314.46 106.46,349.87 "/>
+<polygon fill="#334155" points="106.46,349.87 101.96,340.87 110.96,340.87 "/>
+<text x="183.76" y="303.13" font-family="Liberation Sans" font-size="11.00" fill="#0f172a" stroke="none" xml:space="preserve">yes</text>
+<polyline fill="none" points="278.17,279.05 278.17,314.46 446.54,314.46 446.54,349.87 "/>
+<polygon fill="#334155" points="446.54,349.87 442.04,340.87 451.04,340.87 "/>
+<text x="356.24" y="303.13" font-family="Liberation Sans" font-size="11.00" fill="#0f172a" stroke="none" xml:space="preserve">no</text>
+<polyline fill="none" points="446.54,391.27 446.54,426.68 278.17,426.68 278.17,462.09 "/>
+<polygon fill="#334155" points="278.17,462.09 273.67,453.09 282.67,453.09 "/>
+<polyline fill="none" points="106.46,391.27 106.46,426.68 278.17,426.68 278.17,462.09 "/>
+<polygon fill="#334155" points="278.17,462.09 273.67,453.09 282.67,453.09 "/>
+<polyline fill="none" points="278.17,478.09 278.17,510.59 203.42,510.59 203.42,543.09 "/>
+<polygon fill="#334155" points="203.42,543.09 198.92,534.09 207.92,534.09 "/>
+<polyline fill="none" points="203.42,584.50 203.42,617.00 278.17,617.00 278.17,649.50 "/>
+<polygon fill="#334155" points="278.17,649.50 273.67,640.50 282.67,640.50 "/>
+<ellipse cx="278.17" cy="76.64" rx="7.00" ry="7.00" fill="#334155"/>
+<rect x="306.09" y="148.64" width="98.70" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="322.09" y="171.50" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">Validate cart</text>
+<polyline fill="none" points="286.09,169.34 306.09,169.34 " stroke-dasharray="6 4"/>
+<rect x="151.54" y="152.08" width="134.55" height="34.52" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<text x="163.54" y="171.85" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">Prices are checked</text>
+<polygon fill="#eff6ff" points="238.12,255.05 318.22,255.05 330.22,267.05 318.22,279.05 238.12,279.05 226.12,267.05 "/>
+<text x="238.12" y="268.86" font-family="Liberation Sans" font-size="11.00" fill="#0f172a" stroke="none" xml:space="preserve">Stock available?</text>
+<rect x="52.12" y="349.87" width="108.69" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="68.12" y="372.73" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">Reserve items</text>
+<polyline fill="none" points="160.81,370.57 180.81,370.57 " stroke-dasharray="6 4"/>
+<rect x="180.81" y="344.05" width="128.06" height="53.05" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<text x="192.81" y="363.82" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">Reservation holds</text>
+<text x="192.81" y="382.34" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">for 15 minutes</text>
+<rect x="388.86" y="349.87" width="115.36" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="404.86" y="372.73" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">Notify customer</text>
+<polygon fill="#eff6ff" points="278.17,462.09 286.17,470.09 278.17,478.09 270.17,470.09 "/>
+<rect x="143.06" y="543.09" width="120.72" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="159.06" y="565.96" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">Charge payment</text>
+<polyline fill="none" points="263.78,563.80 283.78,563.80 " stroke-dasharray="6 4"/>
+<rect x="283.78" y="546.54" width="129.49" height="34.52" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<text x="295.78" y="566.30" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">Retries on timeout</text>
+<ellipse cx="278.17" cy="661.50" rx="12.00" ry="12.00" fill="white"/>
+<ellipse cx="278.17" cy="661.50" rx="7.00" ry="7.00" fill="#334155"/>
 </g>
 </svg>

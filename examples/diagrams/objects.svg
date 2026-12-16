@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="250.92" height="649.89" viewBox="0 0 250.92 649.89" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="250.92" height="640.95" viewBox="0 0 250.92 640.95" role="img">
 <rect width="100%" height="100%" fill="white"/>
-<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
-<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order objects</text>
-<polyline fill="none" points="174.28,170.56 174.28,214.20 130.96,214.20 130.96,293.48 "/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="79.95" y="47.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Order objects</text>
+<polyline fill="none" points="174.28,170.56 174.28,213.09 130.96,213.09 130.96,290.13 "/>
 <polygon fill="white" points="174.28,170.56 170.28,177.56 174.28,184.56 178.28,177.56 "/>
-<text x="180.28" y="199.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
-<text x="136.96" y="284.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many</text>
-<text x="136.96" y="230.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">places</text>
-<polyline fill="none" points="112.94,364.77 112.94,436.05 164.30,436.05 164.30,534.97 "/>
-<polygon fill="#334155" points="112.94,364.77 108.94,371.77 112.94,378.77 116.94,371.77 "/>
-<text x="118.94" y="393.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
-<text x="170.30" y="526.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1..*</text>
-<text x="112.15" y="452.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">contains</text>
-<polyline fill="none" points="185.03,329.12 201.03,329.12 201.03,408.41 148.98,408.41 148.98,364.77 "/>
-<polygon fill="#334155" points="148.98,364.77 153.48,373.77 144.48,373.77 "/>
-<text x="154.98" y="425.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">revises</text>
-<polyline fill="none" points="131.63,534.97 131.63,463.69 42.00,463.69 42.00,241.84 121.64,241.84 121.64,170.56 " stroke-dasharray="6 4"/>
+<text x="180.28" y="198.33" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="136.96" y="281.38" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">many</text>
+<text x="136.96" y="228.85" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">places</text>
+<polyline fill="none" points="112.94,361.41 112.94,430.46 164.30,430.46 164.30,526.03 "/>
+<polygon fill="#334155" points="112.94,361.41 108.94,368.41 112.94,375.41 116.94,368.41 "/>
+<text x="118.94" y="389.18" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
+<text x="170.30" y="517.28" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">1..*</text>
+<text x="115.88" y="446.23" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">contains</text>
+<polyline fill="none" points="185.03,325.77 201.03,325.77 201.03,403.94 148.98,403.94 148.98,361.41 "/>
+<polygon fill="#334155" points="148.98,361.41 153.48,370.41 144.48,370.41 "/>
+<text x="154.98" y="419.71" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">revises</text>
+<polyline fill="none" points="131.63,526.03 131.63,456.98 42.00,456.98 42.00,239.61 121.64,239.61 121.64,170.56 " stroke-dasharray="6 4"/>
 <polygon fill="#334155" points="121.64,170.56 126.14,179.56 117.14,179.56 "/>
-<text x="48.00" y="480.36" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">ships to</text>
-<rect x="69.00" y="79.64" width="157.92" height="90.92" fill="#eff6ff" data-role="object"/>
+<text x="48.00" y="472.75" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">ships to</text>
+<rect x="69.00" y="79.64" width="157.92" height="90.92" fill="#eff6ff" stroke-width="0.5" data-role="object"/>
 <text x="83.00" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">customer : Customer</text>
 <polyline fill="none" points="83.00,104.31 212.92,104.31 "/>
 <polyline fill="none" points="69.00,119.28 226.92,119.28 "/>
 <text x="83.00" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">name = &quot;Ada&quot;</text>
 <text x="83.00" y="157.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">active = true</text>
-<rect x="76.89" y="293.48" width="108.14" height="71.28" fill="#eff6ff" data-role="object"/>
-<text x="90.89" y="316.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">order : Order</text>
-<polyline fill="none" points="90.89,318.16 171.03,318.16 "/>
-<polyline fill="none" points="76.89,333.12 185.03,333.12 "/>
-<text x="90.89" y="351.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">total = 42</text>
-<rect x="98.96" y="534.97" width="98.00" height="90.92" fill="#eff6ff" data-role="object"/>
-<text x="112.96" y="557.64" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">line</text>
-<polyline fill="none" points="112.96,559.64 134.75,559.64 "/>
-<text x="112.96" y="577.28" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">item</text>
-<polyline fill="none" points="112.96,579.28 139.41,579.28 "/>
-<polyline fill="none" points="98.96,594.25 196.96,594.25 "/>
-<text x="112.96" y="612.92" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">qty = 2</text>
+<rect x="76.89" y="290.13" width="108.14" height="71.28" fill="#eff6ff" stroke-width="0.5" data-role="object"/>
+<text x="90.89" y="312.81" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">order : Order</text>
+<polyline fill="none" points="90.89,314.81 171.03,314.81 "/>
+<polyline fill="none" points="76.89,329.77 185.03,329.77 "/>
+<text x="90.89" y="348.45" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">total = 42</text>
+<rect x="98.96" y="526.03" width="98.00" height="90.92" fill="#eff6ff" stroke-width="0.5" data-role="object"/>
+<text x="112.96" y="548.71" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">line</text>
+<polyline fill="none" points="112.96,550.71 134.75,550.71 "/>
+<text x="112.96" y="568.35" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">item</text>
+<polyline fill="none" points="112.96,570.35 139.41,570.35 "/>
+<polyline fill="none" points="98.96,585.31 196.96,585.31 "/>
+<text x="112.96" y="603.99" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">qty = 2</text>
 </g>
 </svg>

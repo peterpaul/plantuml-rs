@@ -384,7 +384,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 30.0, y)
+        })?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let origin_y = y;

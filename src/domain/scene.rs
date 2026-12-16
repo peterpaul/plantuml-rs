@@ -198,6 +198,24 @@ impl Scene {
         self.current = previous;
         result
     }
+    /// Moves every title text so that it is centred on the canvas width.
+    ///
+    /// Titles are drawn before the canvas width is final, so layouts place them at a provisional
+    /// x. Only positions change here: the canvas and every other primitive stay as laid out.
+    pub(crate) fn centre_titles(&mut self) {
+        let width = self.bounds.width;
+        for (primitive, owner) in self.primitives.iter_mut().zip(&self.owners) {
+            if let (
+                Primitive::Text {
+                    position, metrics, ..
+                },
+                Some(Owner::Title),
+            ) = (primitive, owner)
+            {
+                position.x = (width - metrics.width) / 2.0;
+            }
+        }
+    }
     pub(crate) fn node(&mut self, bounds: Bounds, role: &str) -> Result<(), Diagnostic> {
         let fill = self.presentation.node_fill.clone();
         self.rect(bounds, &fill, role)

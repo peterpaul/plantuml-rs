@@ -1,29 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="355.51" height="667.70" viewBox="0 0 355.51 667.70" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="333.72" height="635.93" viewBox="0 0 333.72 635.93" role="img">
 <rect width="100%" height="100%" fill="white"/>
-<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
-<text x="55.68" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Customer</text>
-<text x="257.94" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Clerk</text>
-<polyline fill="none" points="177.04,30.00 177.04,643.70 "/>
-<polyline fill="none" points="86.02,98.73 86.02,121.83 86.02,121.83 86.02,168.02 "/>
-<polygon fill="#334155" points="86.02,168.02 81.52,159.02 90.52,159.02 "/>
-<polyline fill="none" points="86.02,211.66 86.02,234.75 274.28,234.75 274.28,280.94 "/>
-<polygon fill="#334155" points="274.28,280.94 269.78,271.94 278.78,271.94 "/>
-<polyline fill="none" points="274.28,324.58 274.28,347.67 274.28,347.67 274.28,393.86 "/>
-<polygon fill="#334155" points="274.28,393.86 269.78,384.86 278.78,384.86 "/>
-<polyline fill="none" points="274.28,437.50 274.28,460.59 86.02,460.59 86.02,506.78 "/>
-<polygon fill="#334155" points="86.02,506.78 81.52,497.78 90.52,497.78 "/>
-<polyline fill="none" points="86.02,550.42 86.02,573.52 86.02,573.52 86.02,619.70 "/>
-<polygon fill="#334155" points="86.02,619.70 81.52,610.70 90.52,610.70 "/>
-<ellipse cx="86.02" cy="91.73" rx="7.00" ry="7.00" fill="#334155"/>
-<rect x="35.00" y="168.02" width="102.04" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="51.00" y="192.69" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">place order</text>
-<rect x="221.71" y="280.94" width="105.14" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="237.71" y="305.61" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">check stock</text>
-<rect x="217.04" y="393.86" width="114.47" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="233.04" y="418.53" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">confirm order</text>
-<rect x="41.02" y="506.78" width="90.00" height="43.64" rx="10.00" fill="#eff6ff" data-role="activity"/>
-<text x="57.02" y="531.46" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">pay</text>
-<ellipse cx="86.02" cy="631.70" rx="12.00" ry="12.00" fill="white"/>
-<ellipse cx="86.02" cy="631.70" rx="7.00" ry="7.00" fill="#334155"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="50.68" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Customer</text>
+<text x="242.04" y="48.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Clerk</text>
+<polyline fill="none" points="167.04,30.00 167.04,611.93 "/>
+<polyline fill="none" points="81.02,97.31 81.02,118.97 81.02,118.97 81.02,162.31 "/>
+<polygon fill="#334155" points="81.02,162.31 76.52,153.31 85.52,153.31 "/>
+<polyline fill="none" points="81.02,203.71 81.02,225.38 258.38,225.38 258.38,268.71 "/>
+<polygon fill="#334155" points="258.38,268.71 253.88,259.71 262.88,259.71 "/>
+<polyline fill="none" points="258.38,310.12 258.38,331.79 258.38,331.79 258.38,375.12 "/>
+<polygon fill="#334155" points="258.38,375.12 253.88,366.12 262.88,366.12 "/>
+<polyline fill="none" points="258.38,416.53 258.38,438.19 81.02,438.19 81.02,481.53 "/>
+<polygon fill="#334155" points="81.02,481.53 76.52,472.53 85.52,472.53 "/>
+<polyline fill="none" points="81.02,522.93 81.02,544.60 81.02,544.60 81.02,587.93 "/>
+<polygon fill="#334155" points="81.02,587.93 76.52,578.93 85.52,578.93 "/>
+<ellipse cx="81.02" cy="90.31" rx="7.00" ry="7.00" fill="#334155"/>
+<rect x="35.00" y="162.31" width="92.04" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="51.00" y="185.17" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">place order</text>
+<rect x="211.03" y="268.71" width="94.69" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="227.03" y="291.58" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">check stock</text>
+<rect x="207.04" y="375.12" width="102.69" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="223.04" y="397.98" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">confirm order</text>
+<rect x="36.02" y="481.53" width="90.00" height="41.41" rx="10.00" fill="#eff6ff" stroke-width="0.5" data-role="activity"/>
+<text x="52.02" y="504.39" font-family="Liberation Sans" font-size="12.00" fill="#0f172a" stroke="none" xml:space="preserve">pay</text>
+<ellipse cx="81.02" cy="599.93" rx="12.00" ry="12.00" fill="white"/>
+<ellipse cx="81.02" cy="599.93" rx="7.00" ry="7.00" fill="#334155"/>
 </g>
 </svg>

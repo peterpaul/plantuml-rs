@@ -1,3 +1,4 @@
+use plantuml_rs::TextMeasurer;
 use plantuml_rs::*;
 #[test]
 fn svg_is_well_formed_escaped_and_deterministic() {
@@ -87,7 +88,7 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
         .filter(|p| p.extension().is_some_and(|e| e == "puml"))
         .collect();
     paths.sort();
-    // C4 examples use the bold and italic faces; every other example stays regular.
+    // C4 examples use the bold and italic faces; every other example stays regular except its title.
     let (c4, paths): (Vec<_>, Vec<_>) = paths.into_iter().partition(|p| {
         p.file_name()
             .and_then(|n| n.to_str())
@@ -103,6 +104,11 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
     assert!(!paths.is_empty());
     for path in paths {
         let source = std::fs::read_to_string(&path).unwrap();
+        let title = source.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix("title ")
+                .map(|t| t.trim().to_string())
+        });
         let svg = render_svg(&source, &Options::default())
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
@@ -113,8 +119,162 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
             .collect();
         assert!(!texts.is_empty(), "{}", path.display());
         for text in texts {
-            assert_eq!(text.attribute("font-weight"), None, "{}", path.display());
+            // The only bold text outside C4 is the diagram title (PlantUML's title is bold too).
+            if title.as_deref().is_some_and(|t| text.text() == Some(t)) {
+                assert_eq!(
+                    text.attribute("font-weight"),
+                    Some("bold"),
+                    "{}",
+                    path.display()
+                );
+            } else {
+                assert_eq!(text.attribute("font-weight"), None, "{}", path.display());
+            }
             assert_eq!(text.attribute("font-style"), None, "{}", path.display());
         }
+    }
+}
+
+// PlantUML 1.2026.10 reference measurements (examples/comparison/plantuml/*.svg):
+// titles are bold 14 and centred; route polylines are stroked at 1.0; node boxes at 0.5;
+// edge and message labels and notes are 13; activity actions are 12; activity decisions and
+// branch labels are 11; class names, members and participants stay 14.
+
+fn example_sources(dir: &str) -> Vec<(std::path::PathBuf, String)> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
+    let mut paths: Vec<_> = std::fs::read_dir(root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "puml"))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .map(|p| {
+            let source = std::fs::read_to_string(&p).unwrap();
+            (p, source)
+        })
+        .collect()
+}
+
+fn render_xml(source: &str) -> String {
+    let svg = render_svg(source, &Options::default()).unwrap();
+    String::from_utf8(svg[0].bytes.clone()).unwrap()
+}
+
+/// The stroke width a shape inherits: the nearest `stroke-width` on itself or an ancestor.
+fn effective_stroke(node: roxmltree::Node) -> f64 {
+    node.ancestors()
+        .find_map(|n| n.attribute("stroke-width"))
+        .expect("stroke width is set")
+        .parse()
+        .unwrap()
+}
+
+fn text_node<'a, 'i>(doc: &'a roxmltree::Document<'i>, content: &str) -> roxmltree::Node<'a, 'i> {
+    doc.descendants()
+        .find(|n| n.has_tag_name("text") && n.text() == Some(content))
+        .unwrap_or_else(|| panic!("no text element {content:?}"))
+}
+
+fn font_size(node: roxmltree::Node) -> f64 {
+    node.attribute("font-size").unwrap().parse().unwrap()
+}
+
+#[test]
+fn example_titles_are_bold_and_centred_over_the_canvas() {
+    let mut checked = 0;
+    for (path, source) in example_sources("examples/diagrams") {
+        let Some(title) = source.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix("title ")
+                .map(|t| t.trim().to_string())
+        }) else {
+            continue;
+        };
+        checked += 1;
+        let xml = render_xml(&source);
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        let canvas: f64 = doc
+            .root_element()
+            .attribute("width")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let node = text_node(&doc, &title);
+        let ctx = path.display();
+        assert_eq!(
+            node.attribute("font-weight"),
+            Some("bold"),
+            "{ctx}: title weight"
+        );
+        let style = TextStyle {
+            size: font_size(node),
+            weight: FontWeight::Bold,
+            ..TextStyle::default()
+        };
+        let width = BundledFont.measure(&title, &style).unwrap().width;
+        let x: f64 = node.attribute("x").unwrap().parse().unwrap();
+        let centre = x + width / 2.0;
+        assert!(
+            (centre - canvas / 2.0).abs() <= 1.0,
+            "{ctx}: title centre {centre:.2} is not the canvas centre {:.2}",
+            canvas / 2.0
+        );
+    }
+    assert!(checked >= 20, "only {checked} titled examples");
+}
+
+#[test]
+fn example_route_polylines_and_node_boxes_use_plantuml_stroke_widths() {
+    for (path, source) in example_sources("examples/diagrams") {
+        let xml = render_xml(&source);
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        let ctx = path.display();
+        for route in doc.descendants().filter(|n| n.has_tag_name("polyline")) {
+            let width = effective_stroke(route);
+            assert!(
+                (width - 1.0).abs() <= 0.05,
+                "{ctx}: route stroke {width} is not PlantUML's 1.0"
+            );
+        }
+        for shape in doc.descendants().filter(|n| n.has_tag_name("rect")) {
+            if shape.attribute("data-role").is_none() {
+                continue;
+            }
+            let width = effective_stroke(shape);
+            assert!(
+                (width - 0.5).abs() <= 0.05,
+                "{ctx}: box stroke {width} is not PlantUML's 0.5"
+            );
+        }
+    }
+}
+
+#[test]
+fn label_note_and_activity_texts_use_plantuml_role_sizes() {
+    // (example, text, PlantUML size). Each text is the first with that content.
+    let expected = [
+        ("classes", "persists", 13.0),
+        ("sequence", "POST /orders", 13.0),
+        ("sequence-notes", "retries are", 13.0),
+        ("activity", "Read request", 12.0),
+        ("activity", "Valid request?", 11.0),
+        ("activity", "yes", 11.0),
+        // Names, participants and members keep PlantUML's 14.
+        ("classes", "Order", 14.0),
+        ("sequence", "Web client", 14.0),
+    ];
+    for (name, content, size) in expected {
+        let source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("examples/diagrams")
+                .join(format!("{name}.puml")),
+        )
+        .unwrap();
+        let xml = render_xml(&source);
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        let node = text_node(&doc, content);
+        assert_eq!(font_size(node), size, "{name}: {content:?}");
     }
 }

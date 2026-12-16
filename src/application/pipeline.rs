@@ -129,7 +129,7 @@ impl Pipeline<Validated> {
         let mut names = Vec::new();
         for d in self.state.diagrams {
             let text = crate::layout::text::TextLayout::new(measurer, &d.presentation);
-            let scene = match d.model {
+            let mut scene = match d.model {
                 crate::Diagram::Sequence(s) => crate::layout::sequence::layout(
                     &s,
                     d.title.as_deref(),
@@ -182,6 +182,7 @@ impl Pipeline<Validated> {
                     crate::layout::c4::layout(&c, d.title.as_deref(), &text, &self.options.limits)?
                 }
             };
+            scene.centre_titles();
             scenes.push(scene);
             names.push(d.name);
         }

@@ -13,6 +13,18 @@ pub(crate) struct TextLayout<'a, M> {
     style: TextStyle,
 }
 impl<'a, M: TextMeasurer> TextLayout<'a, M> {
+    /// The same layout at a PlantUML role size. `pt` is the size PlantUML uses for the role at
+    /// its default 14; it scales with `skinparam defaultFontSize` like the base size does.
+    pub(crate) fn role(&self, pt: f64) -> TextLayout<'a, M> {
+        TextLayout {
+            measurer: self.measurer,
+            presentation: self.presentation,
+            style: TextStyle {
+                size: self.style.size * pt / 14.0,
+                ..self.style.clone()
+            },
+        }
+    }
     pub(crate) fn new(measurer: &'a M, presentation: &'a crate::Presentation) -> Self {
         Self {
             measurer,
@@ -220,6 +232,26 @@ pub(crate) fn draw_centered(
     draw(scene, m, text, x + (width - w) / 2.0, top)?;
     Ok(h)
 }
+/// Draws a diagram title: bold, at the base size. Its position is fixed later by
+/// [`Scene::centre_titles`], once the canvas width is known.
+pub(crate) fn draw_title(
+    scene: &mut Scene,
+    m: &TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+    x: f64,
+    top: f64,
+) -> Result<(), Diagnostic> {
+    let bold = TextLayout {
+        measurer: m.measurer,
+        presentation: m.presentation,
+        style: TextStyle {
+            weight: FontWeight::Bold,
+            ..m.style.clone()
+        },
+    };
+    draw(scene, &bold, text, x, top)
+}
+
 pub(crate) fn draw(
     scene: &mut Scene,
     m: &TextLayout<'_, impl TextMeasurer>,

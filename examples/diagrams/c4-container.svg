@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1164.30" height="1256.27" viewBox="0 0 1164.30 1256.27" role="img">
 <rect width="100%" height="100%" fill="white"/>
-<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
-<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Container view: Internet banking system</text>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="447.56" y="47.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Container view: Internet banking system</text>
 <polyline fill="none" points="229.94,198.96 900.58,198.96 900.58,1220.27 229.94,1220.27 229.94,198.96 " stroke-dasharray="6 4"/>
 <text x="241.94" y="217.64" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Big Bank plc</text>
 <text x="241.94" y="235.38" font-family="Liberation Sans" font-size="11.90" fill="#0f172a" stroke="none" xml:space="preserve">[enterprise]</text>
@@ -51,21 +51,21 @@
 <polyline fill="none" points="785.48,1152.63 785.48,1220.27 "/>
 <polyline fill="none" points="780.98,1211.27 785.48,1220.27 789.98,1211.27 "/>
 <text x="791.48" y="1201.30" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Escalates</text>
-<rect x="43.95" y="79.64" width="137.05" height="105.32" rx="10.00" fill="#08427B" data-role="c4-element"/>
+<rect x="43.95" y="79.64" width="137.05" height="105.32" rx="10.00" fill="#08427B" stroke-width="0.5" data-role="c4-element"/>
 <ellipse cx="112.47" cy="97.24" rx="5.60" ry="5.60" fill="#FFFFFF"/>
-<rect x="101.27" y="104.24" width="22.40" height="9.80" rx="4.90" fill="#FFFFFF" data-role="c4-glyph"/>
+<rect x="101.27" y="104.24" width="22.40" height="9.80" rx="4.90" fill="#FFFFFF" stroke-width="0.5" data-role="c4-glyph"/>
 <text x="87.66" y="128.81" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">«person»</text>
 <text x="74.90" y="149.91" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Customer</text>
 <text x="59.95" y="170.00" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">A bank customer</text>
-<rect x="35.00" y="884.50" width="154.94" height="78.92" rx="10.00" fill="#999999" data-role="c4-element"/>
+<rect x="35.00" y="884.50" width="154.94" height="78.92" rx="10.00" fill="#999999" stroke-width="0.5" data-role="c4-element"/>
 <text x="87.01" y="907.28" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">«system»</text>
 <text x="57.44" y="928.37" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">E-mail System</text>
 <text x="51.00" y="948.46" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Microsoft Exchange</text>
-<rect x="434.96" y="375.41" width="174.41" height="78.92" rx="10.00" fill="#438DD5" data-role="c4-element"/>
+<rect x="434.96" y="375.41" width="174.41" height="78.92" rx="10.00" fill="#438DD5" stroke-width="0.5" data-role="c4-element"/>
 <text x="458.20" y="401.98" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Single-Page App</text>
 <text x="471.57" y="420.17" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">[TypeScript, React]</text>
 <text x="450.96" y="439.36" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Banking in the browser</text>
-<rect x="446.68" y="523.27" width="150.97" height="78.92" rx="10.00" fill="#438DD5" data-role="c4-element"/>
+<rect x="446.68" y="523.27" width="150.97" height="78.92" rx="10.00" fill="#438DD5" stroke-width="0.5" data-role="c4-element"/>
 <text x="462.68" y="549.84" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">API Application</text>
 <text x="488.77" y="568.03" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">[Rust, axum]</text>
 <text x="465.38" y="587.22" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">JSON/HTTPS API</text>
@@ -79,23 +79,23 @@
 <text x="742.62" y="911.08" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Event Bus</text>
 <text x="763.46" y="929.26" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">[Kafka]</text>
 <text x="734.12" y="948.46" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Account events</text>
-<rect x="694.38" y="1073.71" width="182.19" height="78.92" rx="10.00" fill="#438DD5" data-role="c4-element"/>
+<rect x="694.38" y="1073.71" width="182.19" height="78.92" rx="10.00" fill="#438DD5" stroke-width="0.5" data-role="c4-element"/>
 <text x="734.03" y="1100.28" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Audit Service</text>
 <text x="769.94" y="1118.47" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">[Rust]</text>
 <text x="710.38" y="1137.66" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Records account events</text>
-<rect x="241.94" y="884.50" width="120.00" height="78.92" rx="10.00" fill="#1168BD" data-role="c4-element"/>
+<rect x="241.94" y="884.50" width="120.00" height="78.92" rx="10.00" fill="#1168BD" stroke-width="0.5" data-role="c4-element"/>
 <text x="276.48" y="907.28" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#FFFFFF" stroke="none" xml:space="preserve">«system»</text>
 <text x="261.68" y="928.37" font-family="Liberation Sans" font-size="16.10" font-weight="bold" fill="#FFFFFF" stroke="none" xml:space="preserve">Mainframe</text>
 <text x="260.31" y="948.46" font-family="Liberation Sans" font-size="14.00" fill="#FFFFFF" stroke="none" xml:space="preserve">Core banking</text>
-<rect x="960.58" y="79.64" width="179.72" height="153.48" fill="white" data-role="c4-legend"/>
+<rect x="960.58" y="79.64" width="179.72" height="153.48" fill="white" stroke-width="0.5" data-role="c4-legend"/>
 <text x="970.58" y="102.31" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Legend</text>
-<rect x="970.58" y="109.28" width="25.20" height="15.64" rx="5.00" fill="#08427B" data-role="c4-legend-swatch"/>
+<rect x="970.58" y="109.28" width="25.20" height="15.64" rx="5.00" fill="#08427B" stroke-width="0.5" data-role="c4-legend-swatch"/>
 <text x="1005.78" y="121.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">person</text>
-<rect x="970.58" y="128.92" width="25.20" height="15.64" rx="5.00" fill="#1168BD" data-role="c4-legend-swatch"/>
+<rect x="970.58" y="128.92" width="25.20" height="15.64" rx="5.00" fill="#1168BD" stroke-width="0.5" data-role="c4-legend-swatch"/>
 <text x="1005.78" y="141.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">system</text>
-<rect x="970.58" y="148.56" width="25.20" height="15.64" rx="5.00" fill="#999999" data-role="c4-legend-swatch"/>
+<rect x="970.58" y="148.56" width="25.20" height="15.64" rx="5.00" fill="#999999" stroke-width="0.5" data-role="c4-legend-swatch"/>
 <text x="1005.78" y="161.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">external system</text>
-<rect x="970.58" y="168.20" width="25.20" height="15.64" rx="5.00" fill="#438DD5" data-role="c4-legend-swatch"/>
+<rect x="970.58" y="168.20" width="25.20" height="15.64" rx="5.00" fill="#438DD5" stroke-width="0.5" data-role="c4-legend-swatch"/>
 <text x="1005.78" y="180.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">container</text>
 <polyline fill="none" points="970.58,187.84 995.78,187.84 995.78,203.48 970.58,203.48 970.58,187.84 " stroke-dasharray="6 4"/>
 <text x="1005.78" y="200.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">enterprise boundary</text>

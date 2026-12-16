@@ -1,44 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="375.27" height="460.41" viewBox="0 0 375.27 460.41" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="375.27" height="453.70" viewBox="0 0 375.27 453.70" role="img">
 <rect width="100%" height="100%" fill="white"/>
-<g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
-<text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order processing components</text>
-<polyline fill="none" points="198.48,119.28 198.48,168.92 101.37,168.92 101.37,238.20 "/>
-<polygon fill="#334155" points="101.37,238.20 96.87,229.20 105.87,229.20 "/>
-<text x="107.37" y="185.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit</text>
-<polyline fill="none" points="133.74,277.84 133.74,319.48 210.13,319.48 210.13,396.77 " stroke-dasharray="6 4"/>
-<polygon fill="#334155" points="210.13,396.77 205.63,387.77 214.63,387.77 "/>
-<text x="139.74" y="336.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">persist</text>
-<polyline fill="none" points="221.79,119.28 221.79,196.56 133.74,196.56 133.74,238.20 "/>
-<polygon fill="#334155" points="133.74,238.20 129.24,229.20 138.24,229.20 "/>
-<text x="139.74" y="213.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
-<polyline fill="none" points="166.11,258.02 182.11,258.02 182.11,291.84 101.37,291.84 101.37,277.84 "/>
-<polygon fill="#334155" points="101.37,277.84 105.87,286.84 96.87,286.84 "/>
-<text x="107.37" y="308.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">poll</text>
-<polyline fill="none" points="295.69,277.84 295.69,347.12 232.63,347.12 232.63,396.77 " stroke-dasharray="6 4"/>
-<polygon fill="#334155" points="232.63,396.77 228.13,387.77 237.13,387.77 "/>
-<text x="238.63" y="363.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reads</text>
-<polyline fill="none" points="245.11,119.28 245.11,133.28 295.69,133.28 295.69,238.20 "/>
-<polyline fill="none" points="175.16,119.28 175.16,141.28 42.00,141.28 42.00,374.77 187.63,374.77 187.63,396.77 " stroke-dasharray="6 4"/>
-<text x="48.00" y="157.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">health</text>
-<rect x="151.84" y="79.64" width="116.59" height="39.64" fill="#eff6ff" data-role="component"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="85.72" y="47.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Order processing components</text>
+<polyline fill="none" points="198.48,119.28 198.48,167.80 101.37,167.80 101.37,234.85 "/>
+<polygon fill="#334155" points="101.37,234.85 96.87,225.85 105.87,225.85 "/>
+<text x="107.37" y="183.57" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">submit</text>
+<polyline fill="none" points="133.74,274.49 133.74,315.02 210.13,315.02 210.13,390.06 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="210.13,390.06 205.63,381.06 214.63,381.06 "/>
+<text x="139.74" y="330.78" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">persist</text>
+<polyline fill="none" points="221.79,119.28 221.79,194.33 133.74,194.33 133.74,234.85 "/>
+<polygon fill="#334155" points="133.74,234.85 129.24,225.85 138.24,225.85 "/>
+<text x="139.74" y="210.10" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
+<polyline fill="none" points="166.11,254.67 182.11,254.67 182.11,288.49 101.37,288.49 101.37,274.49 "/>
+<polygon fill="#334155" points="101.37,274.49 105.87,283.49 96.87,283.49 "/>
+<text x="107.37" y="304.26" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">poll</text>
+<polyline fill="none" points="295.69,274.49 295.69,341.54 232.63,341.54 232.63,390.06 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="232.63,390.06 228.13,381.06 237.13,381.06 "/>
+<text x="238.63" y="357.31" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">reads</text>
+<polyline fill="none" points="245.11,119.28 245.11,133.28 295.69,133.28 295.69,234.85 "/>
+<polyline fill="none" points="175.16,119.28 175.16,141.28 42.00,141.28 42.00,368.06 187.63,368.06 187.63,390.06 " stroke-dasharray="6 4"/>
+<text x="48.00" y="157.05" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">health</text>
+<rect x="151.84" y="79.64" width="116.59" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="component"/>
 <text x="165.84" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Public API</text>
-<rect x="246.43" y="89.64" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
-<rect x="242.43" y="92.64" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="242.43" y="99.14" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="69.00" y="238.20" width="97.11" height="39.64" fill="#eff6ff" data-role="component"/>
-<text x="83.00" y="260.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Worker</text>
-<rect x="144.11" y="248.20" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
-<rect x="140.11" y="251.20" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="140.11" y="257.70" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="165.13" y="396.77" width="90.00" height="39.64" fill="#eff6ff" data-role="component"/>
-<text x="179.13" y="419.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
-<rect x="233.13" y="406.77" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
-<rect x="229.13" y="409.77" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="229.13" y="416.27" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="240.11" y="238.20" width="111.16" height="39.64" fill="#eff6ff" data-role="component"/>
-<text x="254.11" y="260.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Audit Log</text>
-<rect x="329.27" y="248.20" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>
-<rect x="325.27" y="251.20" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
-<rect x="325.27" y="257.70" width="8.00" height="3.50" fill="#eff6ff" data-role="component-icon"/>
+<rect x="246.43" y="89.64" width="12.00" height="16.00" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="242.43" y="92.64" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="242.43" y="99.14" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="69.00" y="234.85" width="97.11" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="component"/>
+<text x="83.00" y="257.53" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Worker</text>
+<rect x="144.11" y="244.85" width="12.00" height="16.00" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="140.11" y="247.85" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="140.11" y="254.35" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="165.13" y="390.06" width="90.00" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="component"/>
+<text x="179.13" y="412.74" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<rect x="233.13" y="400.06" width="12.00" height="16.00" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="229.13" y="403.06" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="229.13" y="409.56" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="240.11" y="234.85" width="111.16" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="component"/>
+<text x="254.11" y="257.53" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Audit Log</text>
+<rect x="329.27" y="244.85" width="12.00" height="16.00" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="325.27" y="247.85" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
+<rect x="325.27" y="254.35" width="8.00" height="3.50" fill="#eff6ff" stroke-width="0.5" data-role="component-icon"/>
 </g>
 </svg>

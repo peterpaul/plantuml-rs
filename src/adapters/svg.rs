@@ -29,7 +29,7 @@ impl Generator for SvgGenerator {
         let b = scene.bounds();
         let mut out = String::with_capacity(scene.primitives().len() * 110);
         writeln!(out,"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{:.2}\" height=\"{:.2}\" viewBox=\"0 0 {:.2} {:.2}\" role=\"img\">",b.width,b.height,b.width,b.height).expect("String write");
-        writeln!(out,"<rect width=\"100%\" height=\"100%\" fill=\"{}\"/>\n<g stroke=\"{}\" stroke-width=\"1.3\" stroke-linejoin=\"round\">",xml(&scene.presentation().background_color)?,xml(&scene.presentation().line_color)?).expect("String write");
+        writeln!(out,"<rect width=\"100%\" height=\"100%\" fill=\"{}\"/>\n<g stroke=\"{}\" stroke-width=\"1.0\" stroke-linejoin=\"round\">",xml(&scene.presentation().background_color)?,xml(&scene.presentation().line_color)?).expect("String write");
         for primitive in scene.primitives() {
             match primitive {
                 Primitive::Rect {
@@ -37,7 +37,7 @@ impl Generator for SvgGenerator {
                     fill,
                     role,
                 } => {
-                    writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,xml(fill)?,xml(role)?).expect("String write");
+                    writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke-width=\"0.5\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,xml(fill)?,xml(role)?).expect("String write");
                 }
                 Primitive::RoundedRect {
                     bounds: b,
@@ -45,7 +45,7 @@ impl Generator for SvgGenerator {
                     role,
                     radius,
                 } => {
-                    writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{}\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,radius,xml(fill)?,xml(role)?).expect("String write");
+                    writeln!(out,"<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{}\" stroke-width=\"0.5\" data-role=\"{}\"/>",b.x,b.y,b.width,b.height,radius,xml(fill)?,xml(role)?).expect("String write");
                 }
                 Primitive::Ellipse { bounds: b, fill } => {
                     writeln!(out,"<ellipse cx=\"{:.2}\" cy=\"{:.2}\" rx=\"{:.2}\" ry=\"{:.2}\" fill=\"{}\"/>",b.x+b.width/2.0,b.y+b.height/2.0,b.width/2.0,b.height/2.0,xml(fill)?).expect("String write");

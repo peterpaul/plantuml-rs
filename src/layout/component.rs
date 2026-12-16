@@ -29,6 +29,7 @@ pub(crate) fn layout(
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
+    let label_m = m.role(13.0);
     let mut sizes = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
         if node.kind == ComponentNodeKind::Interface {
@@ -54,7 +55,7 @@ pub(crate) fn layout(
             label_size: if l.label.is_empty() {
                 None
             } else {
-                Some(text::dimensions(m, &l.label)?)
+                Some(text::dimensions(&label_m, &l.label)?)
             },
             from_label_size: None,
             to_label_size: None,
@@ -76,7 +77,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 30.0, y)
+        })?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (geometry, frames) = if c.packages.is_empty() {
@@ -145,7 +148,7 @@ pub(crate) fn layout(
         })?;
         if let Some(rect) = route.label {
             scene.with_owner(Owner::EdgeLabel(i), |scene| {
-                text::draw(scene, m, &l.label, rect.x, rect.y)
+                text::draw(scene, &label_m, &l.label, rect.x, rect.y)
             })?;
         }
     }

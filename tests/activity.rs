@@ -26,7 +26,8 @@ fn linear_multiline_and_shared_presentation_flow() {
         p.scenes()[0]
             .primitives()
             .iter()
-            .any(|p| matches!(p,Primitive::Text{style,..}if style.size==20.0))
+            // Actions are PlantUML's 12 at the default 14, so the 20-unit base scales to 12/14 of it.
+            .any(|p| matches!(p,Primitive::Text{style,..}if (style.size - 20.0 * 12.0 / 14.0).abs() < 1e-9))
     );
 }
 #[test]
@@ -984,10 +985,11 @@ fn cross_lane_label_clear_of_nodes() {
     }
 }
 
-/// PlantUML 1.2026.10 hexagon for `Valid request?` at a 14 px activity font (reference jar with
-/// `skinparam ActivityFontSize 14`): 113.503 x 24.000. The label width plus 24 by a fixed 24, with
-/// corners inset 12 from the bounding box. Measured with the dev reference jar only.
-const JAR_DECISION_WIDTH: f64 = 113.503;
+/// PlantUML 1.2026.10 hexagon for `Valid request?` at its decision role size of 11 (see
+/// examples/comparison/plantuml/activity.svg): 94.324 x 24.000. The width is the label width plus
+/// a fixed 24, with corners inset 12 from the bounding box. Measured with the dev reference jar
+/// only.
+const JAR_DECISION_WIDTH: f64 = 94.324;
 const JAR_DECISION_HEIGHT: f64 = 24.0;
 const DECISION_SIZE_TOLERANCE: f64 = 1.0;
 const DECISION_LABEL: &str = "Valid request?";

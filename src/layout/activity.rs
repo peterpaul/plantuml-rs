@@ -41,6 +41,10 @@ pub(crate) fn layout(
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
+    // PlantUML's activity roles: actions 12, decisions and branch labels 11, notes 13.
+    let action_m = m.role(12.0);
+    let branch_m = m.role(11.0);
+    let note_m = m.role(13.0);
     let n = a.nodes.len();
     // Notes sit outside control flow: they have no edges and no rank or row.
     let is_flow = |i: usize| !matches!(a.nodes[i].kind, Kind::Note { .. });
@@ -76,7 +80,12 @@ pub(crate) fn layout(
     }
     let mut sizes = Vec::new();
     for node in &a.nodes {
-        let (w, h) = text::dimensions(m, label(&node.kind))?;
+        let shape_m = match node.kind {
+            Kind::Action(_) => &action_m,
+            Kind::Decision(_) => &branch_m,
+            _ => m,
+        };
+        let (w, h) = text::dimensions(shape_m, label(&node.kind))?;
         sizes.push(match node.kind {
             Kind::Start => (14.0, 14.0),
             Kind::Stop => (24.0, 24.0),
@@ -92,7 +101,7 @@ pub(crate) fn layout(
             ),
             Kind::Action(_) => ((w + 32.0).max(90.0), h + 24.0),
             Kind::Note { ref text, .. } => {
-                let (w, h) = text::dimensions(m, text)?;
+                let (w, h) = text::dimensions(&note_m, text)?;
                 (w + 24.0, h + 16.0)
             }
         });
@@ -123,7 +132,7 @@ pub(crate) fn layout(
     let mut edge_label_width: f64 = 0.0;
     let mut edge_label_height: f64 = 0.0;
     for e in &a.edges {
-        let (w, h) = text::dimensions(m, &e.label)?;
+        let (w, h) = text::dimensions(&branch_m, &e.label)?;
         edge_label_width = edge_label_width.max(w);
         edge_label_height = edge_label_height.max(h);
     }
@@ -198,7 +207,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 30.0;
     if let Some(title) = title {
-        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 30.0, y)
+        })?;
         y += text::dimensions(m, title)?.1 + 20.0;
     }
     let header_top = y;
@@ -390,7 +401,8 @@ pub(crate) fn layout(
             )
         })?;
         if !e.label.is_empty() {
-            let (w, h) = text::dimensions(m, &e.label)?;
+            let branch = m.role(11.0);
+            let (w, h) = text::dimensions(&branch, &e.label)?;
             let xx = if e.back_edge {
                 points[2].x + 8.0
             } else if bypass[edge_index] {
@@ -406,7 +418,7 @@ pub(crate) fn layout(
                 (points[1].y - h - 5.0).max(5.0)
             };
             scene.with_owner(Owner::EdgeLabel(edge_index), |scene| {
-                text::draw(scene, m, &e.label, xx.max(5.0), label_y)
+                text::draw(scene, &branch, &e.label, xx.max(5.0), label_y)
             })?;
         }
     }
@@ -475,7 +487,7 @@ fn draw_activity_node(
                     role: "activity".into(),
                     radius: 10.0,
                 })?;
-                text::draw(scene, m, label, b.x + 16.0, b.y + 12.0)?;
+                text::draw(scene, &m.role(12.0), label, b.x + 16.0, b.y + 12.0)?;
             }
             Kind::Decision(label) => {
                 let inset = DECISION_CORNER_INSET;
@@ -490,10 +502,11 @@ fn draw_activity_node(
                     ],
                     fill: m.presentation.node_fill.clone(),
                 })?;
-                let (w, h) = text::dimensions(m, label)?;
+                let branch = m.role(11.0);
+                let (w, h) = text::dimensions(&branch, label)?;
                 text::draw(
                     scene,
-                    m,
+                    &branch,
                     label,
                     b.x + (b.width - w) / 2.0,
                     b.y + (b.height - h) / 2.0,
@@ -526,7 +539,7 @@ fn draw_activity_node(
                 };
                 scene.line(vec![start, end], true)?;
                 scene.rect(b, "#fef9c3", "note")?;
-                text::draw(scene, m, text, b.x + 12.0, b.y + 8.0)?;
+                text::draw(scene, &m.role(13.0), text, b.x + 12.0, b.y + 8.0)?;
             }
         }
     }

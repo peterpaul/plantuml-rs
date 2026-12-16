@@ -42,12 +42,24 @@ fn font_size_changes_measured_geometry_and_svg_for_every_family() {
         options.presentation.font_size = 28.0;
         let large = scene(source, options);
         assert!(large.scenes()[0].bounds().width > small.scenes()[0].bounds().width);
+        // Every role scales with the base size: PlantUML's role sizes at 14 map to 28 here.
+        let roles = [11.0, 12.0, 13.0, 14.0];
+        let mut texts = 0;
         for p in large.scenes()[0].primitives() {
             if let Primitive::Text { style, metrics, .. } = p {
-                assert_eq!(style.size, 28.0);
-                assert!(metrics.ascent > 20.0);
+                texts += 1;
+                assert!(
+                    roles
+                        .iter()
+                        .any(|r| (style.size - 28.0 * r / 14.0).abs() < 1e-9),
+                    "{} at {}",
+                    source,
+                    style.size
+                );
+                assert!(metrics.ascent > 20.0 * style.size / 28.0);
             }
         }
+        assert!(texts > 0);
     }
 }
 #[test]

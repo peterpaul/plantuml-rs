@@ -119,6 +119,8 @@ pub(crate) fn layout(
     limits: &Limits,
 ) -> Result<Scene, Diagnostic> {
     let n = s.participants.len();
+    // Messages and notes are drawn at PlantUML's 13; participants and titles keep the base size.
+    let label_m = m.role(13.0);
     let mut widths = Vec::with_capacity(n);
     let mut heights = Vec::with_capacity(n);
     let mut label_sizes = Vec::with_capacity(n);
@@ -140,7 +142,7 @@ pub(crate) fn layout(
     }
     for e in &s.events {
         if let Event::Note { over, label } = &e.kind {
-            widths[*over] = widths[*over].max(text::dimensions(m, label)?.0 + 36.0);
+            widths[*over] = widths[*over].max(text::dimensions(&label_m, label)?.0 + 36.0);
         }
     }
     let mut constraints = vec![Vec::new(); n];
@@ -163,7 +165,7 @@ pub(crate) fn layout(
                 number,
                 ..
             } => {
-                let (w, _) = text::dimensions(m, &message_label(label, *number))?;
+                let (w, _) = text::dimensions(&label_m, &message_label(label, *number))?;
                 let left = (*from).min(*to);
                 let right = (*from).max(*to);
                 if left != right {
@@ -177,7 +179,7 @@ pub(crate) fn layout(
                 }
             }
             Event::SideNote { over, right, label } => {
-                let w = text::dimensions(m, label)?.0 + 24.0;
+                let w = text::dimensions(&label_m, label)?.0 + 24.0;
                 match (*right, *over) {
                     (true, o) if o + 1 < n => constraints[o + 1].push((o, w + 20.0)),
                     (true, _) => reach = reach.max(w + 20.0),
@@ -185,7 +187,15 @@ pub(crate) fn layout(
                     (false, o) => constraints[o].push((o - 1, w + 20.0)),
                 }
             }
-            Event::SpanNote { first, last, label } | Event::Ref { first, last, label } => {
+            Event::SpanNote { first, last, label } => {
+                let w = text::dimensions(&label_m, label)?.0;
+                if first == last {
+                    widths[*first] = widths[*first].max(w + 36.0);
+                } else {
+                    constraints[(*first).max(*last)].push(((*first).min(*last), w + 36.0));
+                }
+            }
+            Event::Ref { first, last, label } => {
                 let w = text::dimensions(m, label)?.0;
                 if first == last {
                     widths[*first] = widths[*first].max(w + 36.0);
@@ -214,7 +224,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut top = 28.0;
     if let Some(title) = title {
-        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 28.0, top))?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 28.0, top)
+        })?;
         top += text::dimensions(m, title)?.1 + 20.0;
     }
     // The header band above the first message. Participant boxes are drawn at their own size.
@@ -231,7 +243,7 @@ pub(crate) fn layout(
                 to,
                 ..
             } => {
-                let text_h = text::dimensions(m, &message_label(label, *number))?.1;
+                let text_h = text::dimensions(&label_m, &message_label(label, *number))?.1;
                 if from == to {
                     text_h + 28.0 + 18.0
                 } else {
@@ -240,8 +252,8 @@ pub(crate) fn layout(
             }
             Event::Note { label, .. }
             | Event::SideNote { label, .. }
-            | Event::SpanNote { label, .. }
-            | Event::Ref { label, .. }
+            | Event::SpanNote { label, .. } => text::dimensions(&label_m, label)?.1 + 28.0,
+            Event::Ref { label, .. }
             | Event::Divider(label)
             | Event::FragmentStart { label, .. }
             | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
@@ -408,7 +420,7 @@ pub(crate) fn layout(
                 let yy = y + h - 8.0 - if from == to { 18.0 } else { 0.0 };
                 let edge = Owner::Edge(idx);
                 if from == to {
-                    let width = text::dimensions(m, &label)?.0.max(30.0) + 22.0;
+                    let width = text::dimensions(&label_m, &label)?.0.max(30.0) + 22.0;
                     let xx = endpoint(*from, 1.0, &depths);
                     let a = pt(xx, yy);
                     let b = pt(xx + width, yy);
@@ -419,7 +431,7 @@ pub(crate) fn layout(
                         head(scene, c, d, false)
                     })?;
                     scene.with_owner(Owner::EdgeLabel(idx), |scene| {
-                        text::draw(scene, m, &label, xx + 10.0, y)
+                        text::draw(scene, &label_m, &label, xx + 10.0, y)
                     })?;
                 } else {
                     let side = if from < to { 1.0 } else { -1.0 };
@@ -432,9 +444,15 @@ pub(crate) fn layout(
                         )
                     })?;
                     // The last line's baseline sits `LABEL_ARROW_GAP` above the arrow.
-                    let label_top = yy - LABEL_ARROW_GAP - text::last_baseline(m, &label)?;
+                    let label_top = yy - LABEL_ARROW_GAP - text::last_baseline(&label_m, &label)?;
                     scene.with_owner(Owner::EdgeLabel(idx), |scene| {
-                        text::draw(scene, m, &label, x[*from].min(x[*to]) + 12.0, label_top)
+                        text::draw(
+                            scene,
+                            &label_m,
+                            &label,
+                            x[*from].min(x[*to]) + 12.0,
+                            label_top,
+                        )
                     })?;
                 }
             }
@@ -442,7 +460,7 @@ pub(crate) fn layout(
             Event::Deactivate(id) => depths[*id] -= 1,
             Event::Create(_) | Event::Destroy(_) => {}
             Event::Note { over, label } => {
-                let (w, hh) = text::dimensions(m, label)?;
+                let (w, hh) = text::dimensions(&label_m, label)?;
                 let xx = x[*over] - (w + 24.0) / 2.0;
                 scene.with_owner(Owner::Note(idx), |scene| {
                     scene.rect(
@@ -455,7 +473,7 @@ pub(crate) fn layout(
                         "#fef9c3",
                         "note",
                     )?;
-                    text::draw(scene, m, label, xx + 12.0, y + 8.0)
+                    text::draw(scene, &label_m, label, xx + 12.0, y + 8.0)
                 })?;
             }
             Event::FragmentStart { kind, label } => {
@@ -474,7 +492,7 @@ pub(crate) fn layout(
                 })?;
             }
             Event::SideNote { over, right, label } => {
-                let (w, hh) = text::dimensions(m, label)?;
+                let (w, hh) = text::dimensions(&label_m, label)?;
                 let xx = if *right {
                     x[*over] + 10.0
                 } else {
@@ -491,11 +509,11 @@ pub(crate) fn layout(
                         "#fef9c3",
                         "note",
                     )?;
-                    text::draw(scene, m, label, xx + 12.0, y + 8.0)
+                    text::draw(scene, &label_m, label, xx + 12.0, y + 8.0)
                 })?;
             }
             Event::SpanNote { first, last, label } => {
-                let (_, hh) = text::dimensions(m, label)?;
+                let (_, hh) = text::dimensions(&label_m, label)?;
                 let lo = x[*first].min(x[*last]);
                 let hi = x[*first].max(x[*last]);
                 scene.with_owner(Owner::Note(idx), |scene| {
@@ -509,7 +527,7 @@ pub(crate) fn layout(
                         "#fef9c3",
                         "note",
                     )?;
-                    text::draw(scene, m, label, lo, y + 8.0)
+                    text::draw(scene, &label_m, label, lo, y + 8.0)
                 })?;
             }
             Event::Divider(label) => {
