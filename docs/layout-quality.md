@@ -13,7 +13,7 @@ Status: decided. Applies to the orthogonal graph families (class, state, compone
 2. **Edge crossings.** Proper interior crossings between different routes. Measured and ratcheted now.
 3. **Bends.** 90-degree corners on routes. Used first as a tie-breaker where crossings are equal.
 4. **Surface.** Bounding-box area of the diagram. Lane detours that widen the layout count against it.
-5. **Aspect ratio.** Height over width. Not universally optimal: the preferred shape depends on rank direction and output medium. Treated as a configurable preference, never ratcheted toward one fixed target.
+5. **Aspect ratio.** Height over width. Not universally optimal: the preferred shape depends on rank direction and output medium. Report only: no preference is added and it is never ratcheted toward one fixed target (see [Aspect ratio decision](#aspect-ratio-decision)).
 6. **Total edge length.** Tie-breaker only.
 
 ## Implementation rules
@@ -36,6 +36,16 @@ Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1
 | Length | Sum of Euclidean segment lengths of all routes. | Report and slice acceptance only |
 
 Overlap is reported to two decimals, surface to whole units, aspect to three decimals and length to one decimal. Reference fixtures under `tests/reference/**` are measured by `quality_report` as well; they have no ratchet table and must not regress in any slice.
+
+## Aspect ratio decision
+
+Aspect stays in the report and this document only. No configurable aspect option, preference or layout decision is added, and no runtime code reads aspect.
+
+- No current layout decision can change aspect without first being decided by surface. Lane side is the only shape-affecting choice, and L2 assigns it by surface, so aspect follows from surface rather than being a separate lever.
+- PlantUML has no matching option, so an aspect preference would not serve compatibility.
+- A new `Options` field is a public API change. It would need documented exhaustive-match impact, which this slice does not justify.
+
+Revisit only when a layout decision exists whose candidates tie on crossings, bends and surface but differ in shape. Until then, aspect is read from the report, not optimized.
 
 ## Baselines at ebdd8b7
 
@@ -79,6 +89,8 @@ L1 (bends, aligned ports): an adjacent or local skip route whose two single-atta
 L2 (surface, lane side by lane-count growth): stopped, negative result, no `src/` change kept. Rule tried: when a blocked skip route has no interleaving conflict on either side, take the side whose lane count grows less (ties keep the preferred side; skipped above 256 intervals per side). Failing-first fixture `disjoint_lane_routes_share_one_side` (two blocked skip routes in opposite columns with disjoint gap intervals) measured scene width 349 on `fc833bb` and failed there. The rule as specified raised crossings in `class-routing` (0 to 2), `cyclic-classes` (0 to 1) and `state` (0 to 1), and in the reference fixtures `c4-boundary-endpoints` and `component-brackets` (0 to 1 each). The one narrowing the plan allows (switch only when the route's interval is disjoint from every interval on the other side) left the same crossings, so the rule was reverted. Its surface effect with the narrowing, before to after: `components` 190789 to 183671, `objects` 164077 to 154922, `state` 176459 to 161297, `usecases` 283088 to 272562, `cyclic-classes` 156854 to 162427 (up), `class-routing` unchanged. No bend or overlap value rose. The rejected rule changed 16 of 61 snapshot SVGs (6 examples, 10 reference fixtures); none is committed, and the committed example SVGs and ratchets are unchanged. Surface can only be reduced by lane choice without a crossing if the crossing pairs are first identified; that analysis is not part of this slice.
 
 L3 (length, third track-order tie-break): the track-order cost in `graph_skip_cost.rs` is now `(overlaps, crossings, length)`. `length` is the sum of the varying segments' lengths quantised to 1/64 unit, added once before the pair scan so the branch-and-bound cut still holds; `best_order`, the search bounds and the identity tie rule are unchanged. Failing-first: `self_loop_track_takes_the_short_slot` (`tests/crossing_routes.rs`, `Order --> Order : revise` among three classes, 0 crossings) measured total length 716.74 on `7a3d3f5` and fails there; it measures 668.74 now. Measured with `quality_report` (before to after): class-routing length 3101.9 to 3046.6, components 1913.9 to 1858.6 (crossings stay 1, the pre-existing `persist` crossing with the `poll` loop), cyclic-classes 1966.2 to 1863.0. Bends, crossings, overlap and surface are unchanged in all 24 examples and every reference fixture; no ratchet changed. `tools/svg_snapshot.sh` changed 4 of 61 SVGs: the three above and c4-context, whose bottom-gap tracks were swapped with identical bends, crossings, surface and length (3718.96 both, so a tie in true length that the quantisation broke); it is recorded as a changed example with no metric gain. Visual check (rsvg-convert, scratchpad): the self loops close nearer their nodes, arrowheads stay on the node borders and labels stay clear. Lib tests (`cargo test --lib`, debug): 21.9 s on `7a3d3f5` (44 tests), 21.9 s after (46 tests); `ungrouped_layout_is_unchanged` 20.9 s before, 20.4 s after. Remaining: none from this slice; the example SVGs are not regenerated until L5.
+
+L4 (aspect, report only): docs only. No `src/`, test or SVG change; the aspect column is unchanged from the baselines table (for example activity 1.777, c4-context 0.648) and `quality_report` still prints it for all 24 examples and reference fixtures. No option or layout decision was added; the reasons and the revisit condition are in [Aspect ratio decision](#aspect-ratio-decision). `tools/svg_snapshot.sh` output is byte-identical before and after (61 SVGs). Remaining: none from this slice.
 
 ## Future ideas
 
