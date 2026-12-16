@@ -1,12 +1,15 @@
 //! Crossing cost of track routes and the track order within a gap that minimises it.
 //!
 //! The modelled routes are rank-skipping routes and the single-track routes (adjacent rank or
-//! same row) that share their gaps. The cost of a set of orthogonal polylines is the triple
-//! `(overlaps, crossings, length)`, compared lexicographically: segments of different routes that
-//! run on top of each other for a positive length are worse than any number of proper crossings,
-//! because two merged edges read as one. Crossings use the same strict geometry as the crossing
-//! metric. Length only breaks ties between orders with equal overlaps and crossings: it is the
-//! sum of the varying segments' lengths, quantised to `LENGTH_QUANTUM` units. Track order cannot
+//! same row) that share their gaps. The cost of a set of orthogonal polylines is the quadruple
+//! `(overlaps, spacing, crossings, length)`, compared lexicographically: segments of different
+//! routes that run on top of each other for a positive length are worse than any number of
+//! proper crossings, because two merged edges read as one. Parallel segments of different routes
+//! closer than `MIN_PARALLEL_GAP` are the next tier (the spacing metric of
+//! `docs/layout-quality.md`, "Spacing as layout cost"): a near-overlap ranks above any crossing.
+//! Crossings use the same strict geometry as the crossing metric. Length only breaks ties between
+//! orders with equal overlaps, spacing and crossings: it is the sum of the varying segments'
+//! lengths, quantised to `LENGTH_QUANTUM` units. Track order cannot
 //! change bends or surface, so length is the last tie-breaker. Track order is searched by
 //! enumerating the permutations of at most `MAX_TRACKS` tracks in one gap; the identity order
 //! wins ties.
@@ -99,12 +102,20 @@ fn segments_overlap(a: (Point2, Point2), b: (Point2, Point2)) -> bool {
             && shared(span(a.0.1, a.1.1), span(b.0.1, b.1.1)))
 }
 
-/// Length quantum of the cost: one unit of route length is `LENGTH_QUANTUM` cost units.
+/// Length quantum of the cost: one unit of route length is `LENGTH_QUANTUM` cost units. The
+/// spacing value is quantised the same way.
 const LENGTH_QUANTUM: f64 = 64.0;
 
-/// Cost of a set of routes: overlapping segment pairs first, then proper crossings, then the
-/// quantised length of the varying segments (the shortest of otherwise equal orders wins).
-pub(super) type Cost = (usize, usize, u64);
+/// Minimum distance between parallel segments of different routes, in scene units. The same
+/// value as `MIN_PARALLEL_GAP` of the spacing metric (`tests/common/spacing.rs`, which cannot
+/// import this crate-private constant; keep the two equal). Half the track pitch `TRACK`
+/// (`graph_core.rs`).
+pub(super) const MIN_PARALLEL_GAP: f64 = 6.0;
+
+/// Cost of a set of routes: overlapping segment pairs first, then the quantised spacing value
+/// of parallel near-overlaps, then proper crossings, then the quantised length of the varying
+/// segments (the shortest of otherwise equal orders wins).
+pub(super) type Cost = (usize, u64, usize, u64);
 
 /// One segment of a modelled route, with the terminal points of its route.
 #[derive(Clone, Copy, Debug)]
@@ -138,11 +149,50 @@ pub(super) fn segments(line: &[Point2], route: usize) -> impl Iterator<Item = Se
     })
 }
 
-/// Overlap and crossing of two segments of different routes. Segments that both end in a
-/// terminal point shared by their two routes (routes converging on one port) are not overlaps.
-fn segment_cost(s: &Segment, t: &Segment) -> (usize, usize) {
+/// Perpendicular gap and positive projection overlap of two parallel axis-aligned segments.
+/// `None` unless both are horizontal or both vertical, the gap is positive and the projections
+/// share a stretch of positive length. Exact overlap (gap zero) is the overlap metric's, not
+/// this one's. This is the geometry of the spacing metric (see `docs/layout-quality.md`).
+fn parallel_gap(sa: (Point2, Point2), sb: (Point2, Point2)) -> Option<(f64, f64)> {
+    let horizontal = |s: (Point2, Point2)| s.0.1 == s.1.1 && s.0.0 != s.1.0;
+    let vertical = |s: (Point2, Point2)| s.0.0 == s.1.0 && s.0.1 != s.1.1;
+    // Along the segment's axis, the fixed coordinate and the varying one.
+    let split = |s: (Point2, Point2)| -> Option<(f64, (f64, f64))> {
+        if horizontal(s) {
+            Some((s.0.1, (s.0.0.min(s.1.0), s.0.0.max(s.1.0))))
+        } else if vertical(s) {
+            Some((s.0.0, (s.0.1.min(s.1.1), s.0.1.max(s.1.1))))
+        } else {
+            None
+        }
+    };
+    let ((fa, (a0, a1)), (fb, (b0, b1))) = (split(sa)?, split(sb)?);
+    // Both horizontal or both vertical: the axes must agree.
+    if horizontal(sa) != horizontal(sb) {
+        return None;
+    }
+    let gap = (fa - fb).abs();
+    let overlap = a1.min(b1) - a0.max(b0);
+    (gap > 0.0 && overlap > 0.0).then_some((gap, overlap))
+}
+
+/// Quantised spacing value of two segments of different routes: `overlap * (MIN_PARALLEL_GAP -
+/// gap)` in `LENGTH_QUANTUM` units when they are closer than `MIN_PARALLEL_GAP`, else zero.
+fn spacing_value(sa: (Point2, Point2), sb: (Point2, Point2)) -> u64 {
+    match parallel_gap(sa, sb) {
+        Some((gap, overlap)) if gap < MIN_PARALLEL_GAP => {
+            (overlap * (MIN_PARALLEL_GAP - gap) * LENGTH_QUANTUM).round() as u64
+        }
+        _ => 0,
+    }
+}
+
+/// Overlap, spacing value and crossing of two segments of different routes. Segments that both
+/// end in a terminal point shared by their two routes (routes converging on one port) are not
+/// overlaps.
+fn segment_cost(s: &Segment, t: &Segment) -> (usize, u64, usize) {
     if s.route == t.route {
-        return (0, 0);
+        return (0, 0, 0);
     }
     let terminal = |seg: &Segment, p: Point2| p == seg.ends.0 || p == seg.ends.1;
     let shared_terminal = [s.a, s.b]
@@ -151,6 +201,7 @@ fn segment_cost(s: &Segment, t: &Segment) -> (usize, usize) {
     let (sa, sb) = ((s.a, s.b), (t.a, t.b));
     (
         usize::from(!shared_terminal && segments_overlap(sa, sb)),
+        spacing_value(sa, sb),
         usize::from(segments_cross(sa, sb)),
     )
 }
@@ -169,19 +220,20 @@ fn segment_length(s: &Segment) -> u64 {
 /// component only grows, so the order can no longer win and the returned value is at least
 /// `bound`.
 pub(super) fn varying_cost(varying: &[Segment], fixed: &[Segment], bound: Option<Cost>) -> Cost {
-    let (mut overlaps, mut crossings) = (0, 0);
+    let (mut overlaps, mut spacing, mut crossings) = (0, 0, 0);
     let length: u64 = varying.iter().map(segment_length).sum();
     for (i, s) in varying.iter().enumerate() {
-        if bound.is_some_and(|b| (overlaps, crossings, length) >= b) {
+        if bound.is_some_and(|b| (overlaps, spacing, crossings, length) >= b) {
             break;
         }
         for t in varying[i + 1..].iter().chain(fixed) {
-            let (o, c) = segment_cost(s, t);
+            let (o, sp, c) = segment_cost(s, t);
             overlaps += o;
+            spacing += sp;
             crossings += c;
         }
     }
-    (overlaps, crossings, length)
+    (overlaps, spacing, crossings, length)
 }
 
 /// Advances `p` to the next permutation in lexicographic order; false after the last one.
@@ -239,7 +291,7 @@ mod tests {
 
     /// The overlap and crossing components of a cost.
     fn pair(c: Cost) -> (usize, usize) {
-        (c.0, c.1)
+        (c.0, c.2)
     }
 
     fn lane_path(gaps: (usize, usize), start: Point2, end: Point2, lx: f64) -> TrackPath {
@@ -301,6 +353,32 @@ mod tests {
     }
 
     #[test]
+    fn parallel_routes_closer_than_the_gap_cost_spacing() {
+        // Two vertical runs of different routes overlapping for 10 units, `gap` apart.
+        let pair_at = |gap: f64| {
+            let lines = [vec![(0.0, 0.0), (0.0, 10.0)], vec![(gap, 0.0), (gap, 10.0)]];
+            cost_involving(&lines, &[true, true])
+        };
+        let close = pair_at(2.0);
+        let at_gap = pair_at(MIN_PARALLEL_GAP);
+        let expected = (10.0 * (MIN_PARALLEL_GAP - 2.0) * LENGTH_QUANTUM).round() as u64;
+        assert_eq!(close.1, expected);
+        assert_eq!(at_gap.1, 0);
+        assert_eq!((close.0, close.2), (0, 0));
+    }
+
+    #[test]
+    fn spacing_ranks_between_overlaps_and_crossings() {
+        // A parallel pair 2 units apart is worse than a crossing and better than a collinear overlap.
+        let parallel = [vec![(0.0, 0.0), (0.0, 10.0)], vec![(2.0, 0.0), (2.0, 10.0)]];
+        let merged = [vec![(0.0, 0.0), (0.0, 10.0)], vec![(0.0, 3.0), (0.0, 7.0)]];
+        let crossed = [vec![(0.0, 0.0), (0.0, 10.0)], vec![(-5.0, 5.0), (5.0, 5.0)]];
+        let spaced = cost_involving(&parallel, &[true, true]);
+        assert!(cost_involving(&merged, &[true, true]) > spaced);
+        assert!(spaced > cost_involving(&crossed, &[true, true]));
+    }
+
+    #[test]
     fn routes_converging_on_one_port_do_not_overlap() {
         let a = vec![(0.0, 0.0), (0.0, 10.0), (20.0, 10.0), (20.0, 30.0)];
         let b = vec![(40.0, 0.0), (40.0, 12.0), (20.0, 12.0), (20.0, 30.0)];
@@ -328,7 +406,7 @@ mod tests {
         let swapped = cost(&[1, 0]);
         assert_eq!(pair(identity), (0, 0));
         assert_eq!(pair(swapped), (0, 0));
-        assert!(swapped.2 < identity.2, "{identity:?} vs {swapped:?}");
+        assert!(swapped.3 < identity.3, "{identity:?} vs {swapped:?}");
         assert_eq!(best_order(2, |p, _| cost(p)), vec![1, 0]);
     }
 

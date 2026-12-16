@@ -210,3 +210,19 @@ fn self_loop_track_takes_the_short_slot() {
         "total route length {length} is not at least one unit below the HEAD value {SELF_LOOP_HEAD_LENGTH}"
     );
 }
+
+// The state example had two parallel near-overlaps between different routes before the spacing
+// term of the track-order cost (gaps 5.57 and 2.67, value 201.41).
+// Parallel routes must keep `MIN_PARALLEL_GAP`, so the layout must leave none of them.
+#[test]
+fn state_example_routes_keep_parallel_spacing() {
+    let found = routes("state", include_str!("../examples/diagrams/state.puml"));
+    let report = common::spacing::parallel_spacing(&found);
+    assert_eq!(
+        report.pairs,
+        0,
+        "parallel routes closer than {} units: {:?}",
+        common::spacing::MIN_PARALLEL_GAP,
+        report.violations
+    );
+}

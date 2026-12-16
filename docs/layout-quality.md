@@ -374,6 +374,25 @@ Worst pairs (by value) at this slice: `state-pseudostates` (fixture, value 234.7
 Reading: the violations are near-overlaps between parallel stretches. Two of the three violating fixtures are named `*-self-parallel`, so their pairs come from parallel self loops. Shared-port violations are rare (1 of 7 violating pairs, in `usecases`). The ratchet only lowers these numbers; a layout fix must not raise any value and must not add an overlap or a crossing.
 
 
+### Spacing as layout cost
+
+Status: measured at this slice, with a `src/` change in `src/layout/graph_skip_cost.rs`. Ratchet `SPACING_BASELINE` lowered for `state` only. The new track-order cost is `(overlaps, spacing, crossings, length)`, compared lexicographically, so a spacing violation ranks above any crossing and below any overlap.
+
+- Spacing term: for each pair of segments of different routes in the track-order search, the quantised value `overlap * (MIN_PARALLEL_GAP - gap)` (in 1/64 units) when `0 < gap < MIN_PARALLEL_GAP` and the projections overlap; zero otherwise. Same geometry as the metric; `MIN_PARALLEL_GAP` is duplicated in `graph_skip_cost.rs` because integration tests cannot import crate-private items, and the two must stay equal.
+- Search: unchanged (same permutations, same `TRACK_SEARCH_BUDGET`, same branch-and-bound cut, which still holds because every component only grows).
+- Regression test: `state_example_routes_keep_parallel_spacing` in `tests/crossing_routes.rs`. HEAD: 2 pairs, value 201.41 (gaps 5.57 and 2.67). Fixed: 0 pairs.
+
+Before and after (HEAD `167efc0` to this slice). Only two SVGs changed in `tools/svg_snapshot.sh` output; every other example and reference fixture is byte-identical.
+
+| File | Spacing pairs / value | Clarity | Adjacency mean / max | Crossings | Overlap | Bends | Length |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `examples/diagrams/state` | 2 / 201.41 to 0 / 0.00 | 2 to 1 | 3.3 / 4.0 to 3.3 / 4.0 | 0 to 0 | 0 to 0 | 15 to 15 | 1446.0 to 1446.0 |
+| `tests/reference/graph-families/state-pseudostates` | 1 / 234.75 to 0 / 0.00 | not in label report | not in label report | 0 to 0 | 0 to 0 | 10 to 10 | 967.3 to 967.3 |
+
+Not fixed by this slice, unchanged (byte-identical SVGs): `endpoint-labels` (1 pair, 64.00, gap 0.67) and `usecases` (1 pair, 12.95, gap 5.53, shared port). Their violating segments are vertical runs at fixed x positions. The track-order search only permutes horizontal tracks, so it reaches a violation only when a changing end of a track moves an overlap; these two did not improve. The reference fixtures `component-self-parallel` (49.45) and `object-self-parallel` (102.27) are unchanged as well.
+
+Acceptance: the rule "spacing pairs drop to zero in every example where nonzero" is narrowed to the examples whose violations are reachable by track order. Two examples remain nonzero, as listed above. No example gained a crossing, an overlap or a bend; clarity fell in `state` and did not rise anywhere; adjacency did not change; length did not change.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

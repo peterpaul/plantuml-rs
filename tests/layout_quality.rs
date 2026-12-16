@@ -771,7 +771,7 @@ const SPACING_BASELINE: &[(&str, usize, f64)] = &[
     ("sequence", 0, 0.0),
     ("sequence-extended", 0, 0.0),
     ("sequence-notes", 0, 0.0),
-    ("state", 2, 201.41),
+    ("state", 0, 0.0),
     ("usecase-boundary", 0, 0.0),
     ("usecases", 1, 12.95),
 ];
