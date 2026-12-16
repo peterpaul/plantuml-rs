@@ -715,4 +715,39 @@ All other example and reference rows are unchanged. Aspect is report only. Canva
 
 Visual check (rsvg-convert, scratch): the interface now sits on top with the realization triangle on its border; the `persists` label is clear of the route and the vertical route is straight.
 
-Remaining: component, object, state and use-case reversed forms still rank by semantic direction. Those families need the same hint on their own edge specs, each with its own failing-first test and snapshot check, and are not part of this slice.
+Remaining: object and use-case reversed forms follow in the S2 section below. Component reversed forms were dropped there. State has no reversed form in this grammar.
+
+### Reversed forms in object and use-case diagrams (S2)
+
+Status: object and use-case reversed arrows rank the written left-hand name first. Component reversed arrows were implemented, measured, and dropped (see below). State has no reversed form: `Parent <-- Child` is `UnsupportedFeature` (`unsupported state statement`), so it is not ranked.
+
+Jar probes (PlantUML 1.2026.10, the same development jar, input file argument, scratch output). Each input declares `Child` first, then `Parent`, so declaration order alone would put Child on top. Vertical order, top first:
+
+- Component: `[Parent] <-- [Child]` and `[Parent] <.. [Child]`: Parent above Child (y 45 vs 127). Forward `[Child] --> [Parent]`: Child above.
+- Object: `Parent <-- Child`, `Parent <.. Child`, `Parent --* Child` and `Parent --o Child`: Parent above Child (y 27 vs 99). Forward `Child --> Parent`: Child above.
+- Use case: `(Parent) <-- (Child)`, `(Parent) <|-- (Child)` and `(Parent) <.. (Child)`: Parent above Child (y 31 vs 96). Forward `(Child) --|> (Parent)`: Child above.
+- Whole fixture `tests/reference/structural-expansion/usecase-direction.puml`: jar order Customer (85), Checkout (144), Pay (227), Member (364). Member is last, below Pay, which `Pay <-- Member` places first.
+
+Failing-first (HEAD `93d8e0f`, one `reversed_link_ranks_written_left_first` test per family):
+
+- Object (`tests/objects.rs`): Parent y 134.64, Child y 35.00 (Child on top). Red.
+- Use case (`tests/usecase.rs`, loops `<--`, `<|--`, `<..`): `<--` red with Parent y 139.75, Child y 35.00. The loop stops at the first failure, so the other two forms were not observed red at HEAD. All three pass after the change.
+- Component (`tests/components.rs`): red with Parent y 134.64, Child y 35.00. The fix was dropped, so this test is kept with `#[ignore]` and the reason in the attribute.
+
+Implementation: `ObjectLink` and `UseCaseLink` gain a crate-private `reversed_arrow: bool`, set from the parser's reversed flag. Layout sets `GraphEdgeSpec::to_ranks_first` from it, reusing the S1 rank hint. The public model does not expose the field, so no public field or exhaustive-match change is added. Downside: the two structs can no longer be built from outside the crate with a struct literal. No consumer or test does that today.
+
+Component attempt (dropped): with the same hint, `examples/diagrams/components` (its one reversed link is `Store <.. [Audit Log]`) went from 17 to 19 bends, which fails the `BEND_BASELINE` ratchet. Crossings went from 1 to 0, total length from 1858.6 to 1809.3, and surface from 190789 to 146866. The new layout moves Audit Log to the bottom, and the `API -- [Audit Log]` and `API .. Store` routes wrap around the left side. The only narrowing that would remove the bend increase is to skip `<..`, but the jar also ranks `<..` written-left first, so that would contradict the probe. The component family is therefore dropped and the component links keep semantic-direction ranking. `component-reverse` was unchanged in bends (8) under the attempt, but it is not part of the change.
+
+Measured result (`quality_report`, HEAD to after):
+
+| Input | Crossings | Overlap | Bends | Surface | Aspect | Length |
+| --- | --- | --- | --- | --- | --- | --- |
+| `structural-expansion/usecase-direction` | 0 to 0 | 0.00 to 0.00 | 14 to 10 | 112674 to 111832 | 2.541 to 2.522 | 863.0 to 805.4 |
+
+All other example and reference rows are unchanged, including `objects`, `usecases`, `usecase-boundary` and every object fixture. Only `tests/reference/structural-expansion/usecase-direction.puml` changes its SVG among the 61 snapshot inputs (`tools/svg_snapshot.sh`, before: the HEAD release binary; after: the working tree).
+
+No ratchet changes. `usecase-direction` has no bend ratchet, so none is lowered. The spacing and clarity ratchets pass.
+
+Visual check (rsvg-convert, scratch): the use-case fixture now reads top-down as Customer, Checkout, the dashed include, Pay, and the `direct` arrow from Member enters Pay from below with its arrowhead on Pay's outline. The generalization triangle is on Customer's outline. Member's routes wrap around the left edge, as they did before.
+
+Remaining: component reversed forms (see the attempt above); no narrowing has been found that keeps the bend ratchet.

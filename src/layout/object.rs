@@ -71,7 +71,7 @@ pub(crate) fn layout(
             label_size: size((!l.label.is_empty()).then_some(l.label.as_str()))?,
             from_label_size: size(l.from_cardinality.as_deref())?,
             to_label_size: size(l.to_cardinality.as_deref())?,
-            to_ranks_first: false,
+            to_ranks_first: l.reversed_arrow,
         });
     }
     let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];

@@ -76,4 +76,8 @@ pub struct ObjectLink {
     pub to_cardinality: Option<String>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
+    /// Written as a reversed arrow, so `to` is the written left-hand name. Layout ranks the
+    /// written left-hand name first; semantic direction stays `from -> to`. Crate-private hint:
+    /// it is not part of the public model.
+    pub(crate) reversed_arrow: bool,
 }

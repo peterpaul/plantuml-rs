@@ -651,3 +651,38 @@ fn duplicate_boundary_is_duplicate_alias() {
     let err = parse("usecase U\nrectangle S {\n}\nrectangle S {\n}").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::DuplicateAlias);
 }
+
+#[test]
+fn reversed_link_ranks_written_left_first() {
+    // PlantUML 1.2026.10 draws Parent above Child for each reversed form, although Child is
+    // declared first. Each arrowhead still touches Parent (the written left-hand name).
+    for arrow in ["<--", "<|--", "<.."] {
+        let source = format!("(Child)\n(Parent)\n(Parent) {arrow} (Child)");
+        let model = parse(&source).unwrap();
+        let ends: Vec<_> = usecases(&model)
+            .links
+            .iter()
+            .map(|l| (l.from, l.to))
+            .collect();
+        assert_eq!(
+            ends,
+            [(0, 1)],
+            "{arrow}: semantic direction stays Child -> Parent"
+        );
+        let laid = parse(&source).unwrap().layout(&BundledFont).unwrap();
+        let scene = &laid.scenes()[0];
+        let boxes = envelopes(scene, usecases(&model));
+        let (child, parent) = (boxes[0], boxes[1]);
+        assert!(
+            parent.y + parent.height <= child.y,
+            "{arrow}: Parent {parent:?} must rank above Child {child:?}"
+        );
+        let tips = common::arrow_tips(scene);
+        assert_eq!(tips.len(), 1, "{arrow}: one arrowhead: {tips:?}");
+        assert!(
+            on_ellipse(&parent, tips[0]),
+            "{arrow}: arrowhead {:?} must sit on Parent's outline {parent:?}",
+            tips[0]
+        );
+    }
+}

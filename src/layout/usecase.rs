@@ -56,7 +56,7 @@ pub(crate) fn layout(
             },
             from_label_size: None,
             to_label_size: None,
-            to_ranks_first: false,
+            to_ranks_first: l.reversed_arrow,
         });
     }
     graph_notes::extend(&u.notes, &mut sizes, &mut policies, &mut specs, m)?;

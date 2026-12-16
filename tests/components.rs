@@ -585,3 +585,43 @@ fn duplicate_component_package_is_duplicate_alias() {
     let err = parse("package A {\n[X]\n}\npackage A {\n[Y]\n}").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::DuplicateAlias);
 }
+
+/// The component rectangle whose box contains the centre of the named label.
+fn component_named(scene: &Scene, nodes: &[Bounds], name: &str) -> Bounds {
+    let label = common::text_bounds(scene, name)[0];
+    let (cx, cy) = (label.x + label.width / 2.0, label.y + label.height / 2.0);
+    *nodes
+        .iter()
+        .find(|b| b.x <= cx && cx <= b.x + b.width && b.y <= cy && cy <= b.y + b.height)
+        .unwrap_or_else(|| panic!("no component box holds label {name}"))
+}
+
+#[test]
+#[ignore = "S2 component ranking dropped: examples/diagrams/components bends 17 -> 19; see docs/layout-quality.md"]
+fn reversed_link_ranks_written_left_first() {
+    // PlantUML 1.2026.10 draws Parent above Child for this input, although Child is declared
+    // first. The arrowhead still points at Parent (the written left-hand name).
+    let p = parse("[Child]\n[Parent]\n[Parent] <-- [Child]").unwrap();
+    let ends: Vec<_> = components(&p)
+        .links
+        .iter()
+        .map(|l| (l.from, l.to))
+        .collect();
+    assert_eq!(ends, [(0, 1)], "semantic direction stays Child -> Parent");
+    let laid = p.layout(&BundledFont).unwrap();
+    let scene = &laid.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["component"]);
+    let parent_box = component_named(scene, &nodes, "Parent");
+    let child_box = component_named(scene, &nodes, "Child");
+    assert!(
+        parent_box.y + parent_box.height <= child_box.y,
+        "Parent {parent_box:?} must rank above Child {child_box:?}"
+    );
+    let tips = common::arrow_tips(scene);
+    assert_eq!(tips.len(), 1, "one arrowhead: {tips:?}");
+    assert!(
+        common::on_boundary(&parent_box, tips[0]),
+        "arrowhead {:?} must sit on Parent's border {parent_box:?}",
+        tips[0]
+    );
+}

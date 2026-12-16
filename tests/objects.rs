@@ -496,3 +496,28 @@ fn note_box_clear_of_all_nodes_and_routes() {
         }
     }
 }
+
+#[test]
+fn reversed_link_ranks_written_left_first() {
+    // PlantUML 1.2026.10 draws Parent above Child for this input, although Child is declared
+    // first. The arrowhead still points at Parent (the written left-hand name).
+    let p = parse("object Child\nobject Parent\nParent <-- Child").unwrap();
+    let ends: Vec<_> = objects(&p).links.iter().map(|l| (l.from, l.to)).collect();
+    assert_eq!(ends, [(0, 1)], "semantic direction stays Child -> Parent");
+    let laid = p.layout(&BundledFont).unwrap();
+    let scene = &laid.scenes()[0];
+    let boxes = nodes(scene);
+    assert_eq!(boxes.len(), 2);
+    let (child, parent) = (boxes[0], boxes[1]);
+    assert!(
+        parent.y + parent.height <= child.y,
+        "Parent {parent:?} must rank above Child {child:?}"
+    );
+    let tips = common::arrow_tips(scene);
+    assert_eq!(tips.len(), 1, "one arrowhead: {tips:?}");
+    assert!(
+        common::on_boundary(&parent, tips[0]),
+        "arrowhead {:?} must sit on Parent's border {parent:?}",
+        tips[0]
+    );
+}

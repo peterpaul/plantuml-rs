@@ -28,6 +28,7 @@ enum Pending {
         label: String,
         from_cardinality: Option<String>,
         to_cardinality: Option<String>,
+        reversed_arrow: bool,
     },
 }
 /// `Name` with an optional quoted cardinality before (`cardinality_first`) or after it.
@@ -262,6 +263,7 @@ impl Builder {
                     label: label.into(),
                     from_cardinality,
                     to_cardinality,
+                    reversed_arrow: reverse,
                 },
                 line.clone(),
             ));
@@ -344,6 +346,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 label,
                 from_cardinality,
                 to_cardinality,
+                reversed_arrow,
             } => {
                 links.push(ObjectLink {
                     from: resolve(&from)?,
@@ -354,6 +357,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     to_cardinality,
                     span: line.span.clone(),
                     context: line.context.clone(),
+                    reversed_arrow,
                 });
             }
         }
@@ -403,6 +407,7 @@ mod tests {
                 message: "included".into(),
                 span: None,
             }],
+            reversed_arrow: false,
         };
         let node = ObjectNode {
             alias: "A".into(),

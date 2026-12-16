@@ -385,6 +385,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             label: link.label,
             span: link.line.span,
             context: link.line.context,
+            reversed_arrow: link.reverse,
         });
     }
     if let Some(open) = build.note {
@@ -459,6 +460,7 @@ mod tests {
                 message: "included".into(),
                 span: None,
             }],
+            reversed_arrow: false,
         };
         let bad_index = UseCaseDiagram {
             nodes: vec![node(Kind::Actor)],
