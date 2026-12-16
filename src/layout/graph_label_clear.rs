@@ -170,49 +170,60 @@ pub(super) fn clear_edge_labels(
     let mut budget = LABEL_CLEARANCE_BUDGET;
     let mut moved = 0;
     for i in 0..edges.len() {
-        let Some(current) = edges[i].label else {
-            continue;
-        };
-        let segments: usize = edges.iter().map(|e| e.points.len().saturating_sub(1)).sum();
-        let label_count: usize = edges
-            .iter()
-            .map(|e| [e.label, e.from_label, e.to_label].iter().flatten().count())
-            .sum();
-        let cost = segments + nodes.len() + label_count;
-        if cost > budget {
-            break;
-        }
-        budget -= cost;
-
-        let routes: Vec<(usize, &[Point])> = edges
-            .iter()
-            .enumerate()
-            .map(|(j, e)| (j, e.points.as_slice()))
-            .collect();
-        // Every other label rectangle, at its current place (the label itself is excluded).
-        let others: Vec<Bounds> = edges
-            .iter()
-            .enumerate()
-            .flat_map(|(j, e)| {
-                let own_label = if j == i { None } else { e.label };
-                [own_label, e.from_label, e.to_label]
-            })
-            .flatten()
-            .collect();
-        if !label_hits(current, i, &routes, nodes, &others).is_clear() {
-            let touching = touches_own_route(current, &edges[i].points);
-            let search = Search {
-                current,
-                own: i,
-                touching,
-                edges,
-                nodes,
-                labels: &others,
-                min_x,
-                max_x,
+        for slot in 0..3 {
+            let Some(current) = slot_of(&edges[i], slot) else {
+                continue;
             };
-            if let Some(next) = nearest_free_x(&search) {
-                edges[i].label = Some(next);
+            let segments: usize = edges.iter().map(|e| e.points.len().saturating_sub(1)).sum();
+            let label_count: usize = edges
+                .iter()
+                .map(|e| [e.label, e.from_label, e.to_label].iter().flatten().count())
+                .sum();
+            let cost = segments + nodes.len() + label_count;
+            if cost > budget {
+                return moved;
+            }
+            budget -= cost;
+
+            let routes: Vec<(usize, &[Point])> = edges
+                .iter()
+                .enumerate()
+                .map(|(j, e)| (j, e.points.as_slice()))
+                .collect();
+            // Every other label rectangle, at its current place (the label itself is excluded).
+            let others: Vec<Bounds> = edges
+                .iter()
+                .enumerate()
+                .flat_map(|(j, e)| {
+                    [e.label, e.from_label, e.to_label]
+                        .into_iter()
+                        .enumerate()
+                        .filter_map(move |(k, b)| (!(j == i && k == slot)).then_some(b).flatten())
+                })
+                .collect();
+            if label_hits(current, i, &routes, nodes, &others).is_clear() {
+                continue;
+            }
+            let touching = touches_own_route(current, &edges[i].points);
+            let next = if slot == 0 {
+                let search = Search {
+                    current,
+                    own: i,
+                    touching,
+                    edges,
+                    nodes,
+                    labels: &others,
+                    min_x,
+                    max_x,
+                };
+                nearest_free_x(&search)
+            } else {
+                mirror_endpoint(
+                    current, i, &routes, nodes, &others, min_x, max_x, touching, &edges[i],
+                )
+            };
+            if let Some(next) = next {
+                *slot_mut(&mut edges[i], slot) = Some(next);
                 moved += 1;
             }
         }
@@ -220,7 +231,81 @@ pub(super) fn clear_edge_labels(
     moved
 }
 
-/// Whether a label of an edge with route `points` at rectangle `r` touches the route.
+/// The label rectangle of an edge in `slot`: 0 edge label, 1 source endpoint label, 2 target
+/// endpoint label.
+fn slot_of(e: &EdgeGeometry, slot: usize) -> Option<Bounds> {
+    match slot {
+        0 => e.label,
+        1 => e.from_label,
+        _ => e.to_label,
+    }
+}
+
+fn slot_mut(e: &mut EdgeGeometry, slot: usize) -> &mut Option<Bounds> {
+    match slot {
+        0 => &mut e.label,
+        1 => &mut e.from_label,
+        _ => &mut e.to_label,
+    }
+}
+
+/// Upper bound on the adjacency of an endpoint label (distance to the nearest node) that a move
+/// may reach. A move never raises adjacency above this value from a lower one.
+const ENDPOINT_ADJACENCY_LIMIT: f64 = 24.0;
+
+/// The mirror of an endpoint label across its port, in the same row: the label sits at
+/// `port + 6` on the right of the port, so the mirror is at `port - 6 - w`. The mirror is kept
+/// only when it is clear (same rules as edge labels), inside the pre-pass extents, keeps the
+/// own touch when the label had one, and does not raise the node adjacency above
+/// [`ENDPOINT_ADJACENCY_LIMIT`] from a lower value.
+#[allow(clippy::too_many_arguments)]
+fn mirror_endpoint(
+    current: Bounds,
+    own: usize,
+    routes: &[(usize, &[Point])],
+    nodes: &[Bounds],
+    labels: &[Bounds],
+    min_x: f64,
+    max_x: f64,
+    touching: bool,
+    edge: &EdgeGeometry,
+) -> Option<Bounds> {
+    let port = current.x - LABEL_INSET;
+    let next = Bounds {
+        x: port - LABEL_INSET - current.width,
+        ..current
+    };
+    if next.x < min_x || next.x + next.width > max_x {
+        return None;
+    }
+    if !label_hits(next, own, routes, nodes, labels).is_clear() {
+        return None;
+    }
+    if touching && !touches_own_route(next, &edge.points) {
+        return None;
+    }
+    let distance = |r: Bounds| {
+        nodes
+            .iter()
+            .map(|&n| rect_gap(r, n))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let (before, after) = (distance(current), distance(next));
+    if after > ENDPOINT_ADJACENCY_LIMIT && after > before {
+        return None;
+    }
+    Some(next)
+}
+
+/// Distance between two closed rectangles (0 when they touch or overlap).
+fn rect_gap(a: Bounds, b: Bounds) -> f64 {
+    let dx = (a.x - (b.x + b.width)).max(b.x - (a.x + a.width)).max(0.0);
+    let dy = (a.y - (b.y + b.height))
+        .max(b.y - (a.y + a.height))
+        .max(0.0);
+    (dx * dx + dy * dy).sqrt()
+}
+
 fn touches_own_route(r: Bounds, points: &[Point]) -> bool {
     points.windows(2).any(|w| segment_touches(r, w[0], w[1]))
 }

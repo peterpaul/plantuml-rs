@@ -348,3 +348,17 @@ fn label_touching_its_route_stays_touching() {
         assert_eq!(l.adjacency, 0.0, "{example}: {l:?}");
     }
 }
+
+/// Endpoint labels `many` (class-routing, cyclic-classes) sit right of their port, where a sibling
+/// port column passes. The mirror of the label on the other side of its port, in the same row,
+/// is clear. (The first `many many many many` of endpoint-labels cannot be mirrored: its
+/// 149-unit mirror would start left of the canvas, which the surface rule forbids.)
+#[test]
+fn endpoint_label_mirrors_off_sibling_ports() {
+    for example in ["class-routing", "cyclic-classes"] {
+        let labels = example_label_records(example);
+        for l in labels.iter().filter(|l| l.text == "many") {
+            assert_eq!(l.clarity, 0, "{example}: {l:?}");
+        }
+    }
+}
