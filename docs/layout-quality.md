@@ -499,7 +499,7 @@ Counts: 16 clean, 8 with a route-crossing label (`c4-container`, `c4-context`, `
 
 ## Label clearance
 
-Status: slices S1 to S5 and S7 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md) landed (S6 docs are the Results and Remaining below). Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`. The diagnosis below was measured at `855847e`.
+Status: slices S1 to S5 and S7 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md) landed, and the endpoint slice S8 (`self`, see Endpoint result) on top of them (S6 docs are the Results, Endpoint result and Remaining below). Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`. The diagnosis below was measured at `855847e`.
 
 ### Diagnosis
 
@@ -538,7 +538,8 @@ Implementation: `src/layout/graph_label_clear.rs` (`clear_edge_labels`, called f
 - Order: labels in edge index order, edge label before the endpoint labels of the same edge. Each label is first tested with `label_hits` (other routes touching it, own route entering its open interior, nodes within `CLEAR`, other labels touching it). A clear label is kept.
 - Edge label (not clear): candidates are x values in its band. The band (y and height) is kept. The labelled run is the own horizontal segment one `CLEAR` above the label that contains the label's left vertical (`x - 6`). A candidate must overlap that run in x. Obstacles are blocked as open x-intervals: other routes and other labels with a 2-unit margin, own non-run segments with the same margin, nodes with `CLEAR`. The free x nearest the current x wins, ties to the smaller x.
 - Edge label that touched its own route (adjacency 0): only own-vertical touch positions (`x - w` and `x` of an own vertical in the band) are candidates, so it stays touching and crosses nothing of its own route.
-- Endpoint label (not clear): one candidate, the mirror across its port in the same row, `x = port - 6 - w` with `port = x - 6`. The mirror must be clear, keep the own touch if it had one, and not raise the distance to the nearest node above `ENDPOINT_ADJACENCY_LIMIT` (24).
+- Edge label, still not clear after S3 (S5): it moves to the side of a vertical of its own route, 6 units off it and overlapping it in y. The first candidate is the band y; otherwise the nearest free y along that vertical. Only edge labels take this rule.
+- Endpoint label (not clear): the mirror across its port in the same row, `x = port - 6 - w` with `port = x - 6` (S4), is tried first. It must be clear, keep the own touch if it had one, and not raise the distance to the nearest node above `ENDPOINT_ADJACENCY_LIMIT` (24). If the mirror fails, the label is placed just above its own terminal at its current x (S8): its bottom sits `CLEAR` above the terminal and its top is clamped to the pre-pass top, so the vertical extent is kept. It must be within `ENDPOINT_RANGE` (24) of its terminal, within 6 units of its node (`BESIDE_TERMINAL_ADJACENCY_LIMIT`), no further from its node than before, and clear. An endpoint label is measured to its node, so no own touch is required.
 - Every candidate lies in `[min_x, max_x]` of the pre-pass geometry (per axis, since the canvas width is the largest right edge). A move therefore cannot change the canvas size upward. Each move keeps the label disjoint from other labels and 4 units from nodes.
 - Budget: `LABEL_CLEARANCE_BUDGET` = 1,000,000 obstacle checks (segments, nodes and labels visited per label, charged before each label is searched). When it is exhausted, the remaining labels keep their rectangles. The pass is iterative and uses no hash maps; ties and order are deterministic.
 - Why not track order (L6): track order changes which routes exist where, so it moved other drops into labels that were clear and cannot see a label wider than its own run. Moving only labels keeps routes byte-identical, so no crossing, overlap, bend, spacing or length can change.
@@ -579,12 +580,30 @@ S5 (beside the own vertical, `12ac8d0`): an edge label that is still not clear a
 
 S7 (example regeneration): nine committed examples differed from the output of the same HEAD code. Apart from `cyclic-classes`, whose canvas narrows 236.59 to 233.69, the differences are text lines only. They were regenerated from the release CLI with the input file argument and copied over `examples/diagrams`. The changed label texts, by file: `c4-component` `Signs in [JSON/HTTPS]`; `c4-container` `Uses [HTTPS]`, `Reads/writes [SQL]`; `c4-context` `Gets account information from`; `class-routing` `dispatch`, `many`, `first`; `cyclic-classes` `many`, `requests`, `produces`, `notifies`, `refund`; `endpoint-labels` `itself`; `objects` `contains`; `state` `error`; `usecases` `include`. Each moved along its own route. Unchanged examples are byte-identical to the regenerated output. The changed examples were rasterized with rsvg-convert and inspected.
 
+### Endpoint result (S8)
+
+Investigation at `e9c4b8d` (`examples/diagrams/endpoint-labels.puml`). Terminals and route polylines were read from the scene; clear positions were checked by a grid search over the pre-pass extent (x 35 to 411.9, y from the node top 79.64) with the placement rules above, using the label size of the layout (19.64 units high). The search and its raw output are in scratch and are not committed.
+
+| Label (owner edge, terminal) | Before: adjacency, clarity, own cross | Routes touching it | Clear position within 24 of its terminal and 6 of its node |
+| --- | --- | --- | --- |
+| `many many many many` (edge 0, source (172.33, 119.28)) | 16.0, 4, 0 | edges 1, 2, 3, 4 | none. The band under `Parent` is crossed by five verticals (x 188.67, 205, 221.33, 237.67, 270); the mirror starts at x 17.7, left of the pre-pass minimum (35) |
+| `many many many many` (edge 1, source (188.67, 119.28)) | 39.6, 3, 0 | edges 2, 3, 4 | none. Right of the terminal the verticals at 205, 221.33, 237.67 and 270 block it; left of it the label reaches the own vertical of edge 0 at x 172.33 and the vertical at x 84 |
+| `zero or more items` (edge 2, source (221.33, 119.28)) | 63.3, 2, 0 | edges 3, 4 | none. Clear positions within 6 of `Parent` lie more than 24 from the terminal; the only clear band near the terminal is blocked by the verticals at 237.67 and 270 |
+| `loop` (edge 3, target (205, 119.28)) | 110.6, 1, 0 | edge 2 | none. Beside its own vertical there is no 26.5-unit gap between x 188.67 and 221.33 (the gaps are 16 wide) |
+| `self` (edge 3, source (254, 99.46)) | 87.0, 0, 1 | none | yes: above its own stub, adjacency 4.0, own cross 0 |
+
+Only `self` moved. Its clear position is `x` 258 (unchanged) with its top clamped to the node top (79.64), so the label box ends 0.18 units above the stub at y 99.46. That is clear under the closed-set rules, which allow no margin for endpoint moves (an edge-label slide keeps 2 units); a 2-unit margin would lift the label above the pre-pass top, and the vertical extent is kept on purpose. `examples/diagrams/endpoint-labels.svg` is regenerated from the release CLI with the input file argument in the commit after this one. Rasterized with rsvg-convert, the word sits at the top right corner of `Parent`, above the loop's stub, and reads with it.
+
+Failing-first: `endpoint_label_beside_its_terminal_clears_own_cross` (`tests/crossing_routes.rs`) measured `self` at HEAD as own cross 1, adjacency 87.01, clarity 0; it passes with own cross 0, adjacency 4.0, clarity 0.
+
+Acceptance (before `e9c4b8d` to the S8 commit): `tools/svg_snapshot.sh` changed 1 of 61 SVGs, `examples/diagrams/endpoint-labels/endpoint-labels-0.svg`, and in it only the `<text>` line of `self` (y 218.88 to 92.31). Routes, nodes, canvas and every other output are byte-identical. `endpoint-labels` label report: mean adjacency 56.7 to 49.8, labels over 24 from 8 to 7, own crosses 1 to 0, clarity 4 unchanged (the three labels that stay unclear are listed under Remaining). Ratchet: `OWN_CROSS_BASELINE` endpoint-labels 1 to 0; `CLARITY_BASELINE` endpoint-labels stays 4.
+
 ### Remaining
 
 After S5 (clarity labels, measured with the owner rules; the list above is the S4 state and is superseded here for `dispatch`, `requests`, `Reads/writes [SQL]`):
 
 - `Corresponds` (c4-container, adjacency 0, own cross 1) and `second` (class-routing, adjacency 0, own cross 1): touching at adjacency 0, not moved.
-- `many many many many` (endpoint-labels, edge 0 and 1), `zero or more items` (endpoint-labels) and `loop` (endpoint-labels, adjacency 110.6): endpoint labels are not moved by S5 (the cap of 6 is measured to the node, which is not met).
+- `many many many many` (endpoint-labels, edges 0 and 1), `zero or more items` and `loop` (endpoint-labels, adjacency 110.6): no clear position within the endpoint range and node cap (see Endpoint result). They stay as they are; the labels are wider than the gaps between sibling ports, so they need a placement outside this pass.
 - `submit [valid] / begin` (state, adjacency 4.0), and the reference fixtures `state-implicit` `submit`, `state-labels` `event second`, `state-self-parallel` `complete` (adjacency 0) and `restart` (adjacency 0): not moved.
 
 Clarity labels (touched by a route of another edge), by mechanism:
@@ -593,7 +612,7 @@ Clarity labels (touched by a route of another edge), by mechanism:
 - `second` (class-routing, adjacency 0, clarity 1, own cross 1): touching at adjacency 0. It is not moved: no touch position in its band was free (not traced further).
 - `Corresponds` (c4-container, adjacency 0, clarity 1, own cross 1): its only touch position in the band (its own vertical at x 86.6, label at x 86.6) is not free. The plan's position x 0.1 would cross that vertical (the 87-unit label would span it).
 - `many many many many` (endpoint-labels, edge 0, clarity 4, adjacency 16.0) and edge 1 (clarity 3, adjacency 39.6), `zero or more items` (clarity 2, adjacency 63.3), `loop` (clarity 1, adjacency 110.6): the endpoint labels are 117 to 149 wide, the sibling ports are about 16 apart, and the mirror leaves the canvas (see the correction above).
-- Own cross remaining: `self` (endpoint-labels, endpoint, adjacency 87.0), not handled by the pass.
+- Own cross: none remaining in endpoint-labels (`self` fixed in S8). The own crosses of c4-container, class-routing and the other examples are in the table above.
 
 Visual check (rsvg-convert, scratchpad, final renders): class-routing `many` now reads left of its port in its row, and `first` and `dispatch` read as attached to their own routes. Limitation: a label placed by a touch position at adjacency 0 sits flush against its own vertical line (`refund`, `contains`, `error`, `second`, `itself`), with no inset. The label is still measured as touching its own route, not crossing it, but the glyphs touch the line. The fix would be an inset of a few units on own-vertical touch positions, which is a new rule and is not part of S1 to S4. Endpoint labels in endpoint-labels remain crowded, as before.
 

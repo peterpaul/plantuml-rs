@@ -139,7 +139,9 @@ const ROUTE_MARGIN: f64 = 2.0;
 
 /// Moves edge labels along their own labelled run, off other routes, own crosses, nodes and
 /// labels (see `docs/layout-quality.md`, Label clearance). Only label rectangles move, and only
-/// in x: the band of the labelled run is kept. Labels are visited in edge order; each one takes
+/// in x (the band of the labelled run is kept), except S5 and S8 moves: an edge label beside a
+/// vertical of its own route moves in y, and an endpoint label above its own terminal stays inside
+/// the pre-pass vertical extent. Labels are visited in edge order; each one takes
 /// the free x nearest its current x, ties to the smaller x. A move is kept only when it stays
 /// inside the pre-pass extents, keeps the label overlapping its run, and keeps adjacency 0 when
 /// the label touched its own route before. Returns the number of labels moved.
@@ -149,7 +151,7 @@ pub(super) fn clear_edge_labels(
     groups: &[Bounds],
 ) -> usize {
     // Horizontal pre-pass extent: the canvas width is the largest right edge of the geometry, so a
-    // moved label must stay within it. Labels move in x only, so the vertical extent is unchanged.
+    // moved label must stay within it. Vertical moves are clamped to the pre-pass vertical extent.
     let mut extent = Extent {
         min_x: f64::INFINITY,
         max_x: 0.0,
@@ -201,6 +203,9 @@ pub(super) fn clear_edge_labels(
                 mirror_endpoint(
                     current, i, &routes, nodes, &others, min_x, max_x, touching, &edges[i],
                 )
+                .or_else(|| {
+                    beside_terminal(current, i, slot, &routes, nodes, &others, extent, &edges[i])
+                })
             };
             if let Some(next) = next {
                 *slot_mut(&mut edges[i], slot) = Some(next);
@@ -510,6 +515,71 @@ fn mirror_endpoint(
         return None;
     }
     Some(next)
+}
+
+/// Upper bound on the node adjacency of an endpoint label moved beside its own terminal (the
+/// node cap of the endpoint rule: distance to the owner node at most 6).
+const BESIDE_TERMINAL_ADJACENCY_LIMIT: f64 = 6.0;
+
+/// Distance from an endpoint label to its terminal within which it still reads as that end's label
+/// (the endpoint rule of `tests/common/labels.rs`).
+const ENDPOINT_RANGE: f64 = 24.0;
+
+/// The endpoint label of `slot` moved just above its own terminal, at its current x: its bottom
+/// edge sits `CLEAR` above the terminal (its top is clamped to the pre-pass top), so it lies beside
+/// the first stub of its own route. Used
+/// when the mirror across the port is not clear. The move stays inside the pre-pass extents,
+/// within [`ENDPOINT_RANGE`] of its terminal, within [`BESIDE_TERMINAL_ADJACENCY_LIMIT`] of its
+/// node and no further from it than before, and is clear by the same rules as edge labels. The
+/// own route is not required to keep touching: an endpoint label is measured to its node.
+#[allow(clippy::too_many_arguments)]
+fn beside_terminal(
+    current: Bounds,
+    own: usize,
+    slot: usize,
+    routes: &[(usize, &[Point])],
+    nodes: &[Bounds],
+    labels: &[Bounds],
+    extent: Extent,
+    edge: &EdgeGeometry,
+) -> Option<Bounds> {
+    let terminal = if slot == 1 {
+        *edge.points.first()?
+    } else {
+        *edge.points.last()?
+    };
+    // Above the terminal, clamped to the pre-pass top so the vertical extent is kept.
+    let next = Bounds {
+        y: (terminal.y - CLEAR - current.height).max(extent.min_y),
+        ..current
+    };
+    if next.y < extent.min_y
+        || next.y + next.height > extent.max_y
+        || next.x < extent.min_x
+        || next.x + next.width > extent.max_x
+    {
+        return None;
+    }
+    let terminal_point = Bounds {
+        x: terminal.x,
+        y: terminal.y,
+        width: 0.0,
+        height: 0.0,
+    };
+    if rect_gap(next, terminal_point) > ENDPOINT_RANGE {
+        return None;
+    }
+    if !label_hits(next, own, routes, nodes, labels).is_clear() {
+        return None;
+    }
+    let node_gap = |r: Bounds| {
+        nodes
+            .iter()
+            .map(|&n| rect_gap(r, n))
+            .fold(f64::INFINITY, f64::min)
+    };
+    let (before, after) = (node_gap(current), node_gap(next));
+    (after <= BESIDE_TERMINAL_ADJACENCY_LIMIT && after <= before).then_some(next)
 }
 
 /// Distance between two closed rectangles (0 when they touch or overlap).

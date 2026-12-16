@@ -170,7 +170,7 @@ Slice B (rank node ordering): `src/layout/graph_rank.rs` refines the barycenter 
 
 ## Label clearance placement pass
 
-After every route and label is placed, `src/layout/graph_label_clear.rs` moves edge labels that touch another edge's route, or cross their own, along their own labelled run within the same band (x only), and mirrors endpoint labels across their port in the same row. Routes, tracks, ports and gap heights are unchanged, so the crossing, overlap, bend, spacing and length metrics cannot change. Candidates stay inside the pre-pass canvas, keep 2 units from other routes and labels and `CLEAR` from nodes, and are bounded by `LABEL_CLEARANCE_BUDGET`. The rules, measurements and remaining labels are in [Label clearance](layout-quality.md#label-clearance).
+After every route and label is placed, `src/layout/graph_label_clear.rs` moves labels that touch another edge's route, or cross their own, and changes nothing else. Edge labels slide along their own labelled run within the same band (x only). An edge label that is still unclear moves beside a vertical of its own route, 6 units off it (y only). An endpoint label is mirrored across its port in the same row; if that is not clear, it moves just above its own terminal, within 24 units of the terminal and 6 units of its node, without raising its distance to the node. Routes, tracks, ports and gap heights are unchanged, so the crossing, overlap, bend, spacing and length metrics cannot change. Candidates stay inside the pre-pass extents, keep 2 units from other routes and labels and `CLEAR` from nodes, and are bounded by `LABEL_CLEARANCE_BUDGET`. The rules, measurements and remaining labels are in [Label clearance](layout-quality.md#label-clearance).
 
 ## Remaining gaps
 

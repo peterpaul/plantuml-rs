@@ -380,3 +380,16 @@ fn short_run_label_moves_beside_its_vertical() {
         assert!(l.adjacency <= 6.0, "{example}: {l:?}");
     }
 }
+
+/// `self` (endpoint-labels, source end of the self loop on `Parent`) sits at x 258, y 206, where
+/// the loop's own vertical at x 270 runs through it (own cross). An endpoint label is measured to
+/// its node, so the move must stay within the node cap: the label moves above its own terminal
+/// stub (the loop leaves `Parent` at y 99.46), 4 units from the node, and is clear.
+#[test]
+fn endpoint_label_beside_its_terminal_clears_own_cross() {
+    let labels = example_label_records("endpoint-labels");
+    let l = label_named(&labels, "self");
+    assert_eq!(l.own_cross, 0, "{l:?}");
+    assert_eq!(l.clarity, 0, "{l:?}");
+    assert!(l.adjacency <= 6.0, "{l:?}");
+}

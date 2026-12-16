@@ -99,7 +99,7 @@ const OWN_CROSS_BASELINE: &[(&str, usize)] = &[
     ("component-packages", 0),
     ("components", 0),
     ("cyclic-classes", 0),
-    ("endpoint-labels", 1),
+    ("endpoint-labels", 0),
     ("mindmap", 0),
     ("objects", 0),
     ("sequence", 0),
