@@ -15,16 +15,16 @@
 <polyline fill="none" points="925.37,527.08 925.37,551.08 835.36,551.08 835.36,686.93 "/>
 <polyline fill="none" points="830.86,677.93 835.36,686.93 839.86,677.93 "/>
 <text x="841.36" y="567.75" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Uses</text>
-<polyline fill="none" points="706.30,520.32 706.30,574.72 754.61,574.72 754.61,686.93 "/>
+<polyline fill="none" points="706.30,520.32 706.30,639.29 754.61,639.29 754.61,686.93 "/>
 <polyline fill="none" points="750.11,677.93 754.61,686.93 759.11,677.93 "/>
-<text x="712.30" y="591.39" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Gets account information from</text>
-<polyline fill="none" points="245.23,686.93 245.23,598.36 96.90,598.36 96.90,204.60 "/>
+<text x="712.30" y="655.97" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Gets account information from</text>
+<polyline fill="none" points="245.23,686.93 245.23,574.72 96.90,574.72 96.90,204.60 "/>
 <polyline fill="none" points="101.40,213.60 96.90,204.60 92.40,213.60 "/>
-<text x="102.90" y="615.03" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mails to</text>
-<polyline fill="none" points="632.71,520.32 632.71,622.00 296.88,622.00 296.88,686.93 "/>
+<text x="102.90" y="591.39" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mails to</text>
+<polyline fill="none" points="632.71,520.32 632.71,598.36 296.88,598.36 296.88,686.93 "/>
 <polyline fill="none" points="292.38,677.93 296.88,686.93 301.38,677.93 "/>
-<text x="302.88" y="638.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mail using</text>
-<text x="346.84" y="656.41" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[SMTP]</text>
+<text x="302.88" y="615.03" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mail using</text>
+<text x="346.84" y="632.77" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[SMTP]</text>
 <polyline fill="none" points="414.86,184.96 414.86,228.60 794.99,228.60 794.99,276.24 "/>
 <polyline fill="none" points="790.49,267.24 794.99,276.24 799.49,267.24 "/>
 <text x="420.86" y="245.28" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Audits</text>

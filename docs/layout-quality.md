@@ -92,6 +92,39 @@ L3 (length, third track-order tie-break): the track-order cost in `graph_skip_co
 
 L4 (aspect, report only): docs only. No `src/`, test or SVG change; the aspect column is unchanged from the baselines table (for example activity 1.777, c4-context 0.648) and `quality_report` still prints it for all 24 examples and reference fixtures. No option or layout decision was added; the reasons and the revisit condition are in [Aspect ratio decision](#aspect-ratio-decision). `tools/svg_snapshot.sh` output is byte-identical before and after (61 SVGs). Remaining: none from this slice.
 
+L5 (cross-check and example regeneration): no `src/` change. Snapshot diff from `4cfada6` (the last regenerated examples commit) to `55eedea`: `tools/svg_snapshot.sh` changed 5 of 61 SVGs, all of them examples: c4-component, c4-context, class-routing, components and cyclic-classes. No reference fixture SVG changed. The committed `examples/diagrams/*.svg` equalled the `4cfada6` snapshot for all 24 examples before this commit. Determinism: two snapshot runs on the `55eedea` release CLI give identical manifests. Acceptance: `quality_report` shows no crossing, overlap or bend increase in any example or reference fixture against `4cfada6`; surface is unchanged in every example and fixture; length drops in class-routing, components and cyclic-classes, and c4-component drops from 3 to 2 crossings (bends 67 to 65, length 5000.2 to 4733.6). c4-context has identical report values (its tie-broken track swap from L3 is only visible in the SVG). Regenerated examples: the five above only. No rejected SVG. Visual check (rsvg-convert, scratchpad, base and final side by side): routes clear nodes and arrowheads land on node borders in all five. Remaining visual issues, all pre-existing in `4cfada6` and not caused by L1-L3 unless noted: c4-context `Gets account information from` sits on the `Uses` arrow and a route; components keeps the `persist` dashed route crossing the `poll` loop (the one crossing, unchanged); cyclic-classes `requests` label is crossed by the `refund` route, and the L3 move of the `revise` loop track now also runs its vertical through that label. These are label-over-route overlaps the current tests do not measure; they are recorded here as limitations, not fixed in this slice.
+
+### Final results at `55eedea`
+
+Baseline is `4cfada6`. Metrics that changed are shown as `base to final`; unchanged metrics show the single value. Aspect is never changed by the slices (report only).
+
+| Example | Crossings | Overlap | Bends | Surface | Aspect | Length | Changed in L5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| activity-fork | 0 | 16.35 | 16 | 405961 | 1.174 | 1540.8 | no |
+| activity-notes | 0 | 0.00 | 16 | 443871 | 1.361 | 1628.2 | no |
+| activity | 0 | 0.00 | 16 | 393169 | 1.777 | 1995.2 | no |
+| activity-repeat | 0 | 0.00 | 12 | 431768 | 1.787 | 2157.2 | no |
+| activity-swimlanes | 0 | 0.00 | 4 | 237375 | 1.878 | 722.9 | no |
+| c4-component | 3 to 2 | 0.00 to 0.00 | 67 to 65 | 1181827 to 1181827 | 0.755 | 5000.2 to 4733.6 | yes |
+| c4-container | 5 | 0.00 | 49 | 1611706 | 1.189 | 5826.8 | no |
+| c4-context | 0 | 0.00 | 14 | 1072358 | 0.648 | 3719.0 | no |
+| classes-extended | 0 | 0.00 | 0 | 88991 | 2.942 | 114.9 | no |
+| classes | 0 | 0.00 | 4 | 135854 | 1.115 | 289.9 | no |
+| class-packages | 0 | 0.00 | 6 | 275971 | 1.011 | 841.8 | no |
+| class-routing | 0 to 0 | 0.00 to 0.00 | 29 to 29 | 258931 to 258931 | 3.860 | 3101.9 to 3046.6 | yes |
+| component-packages | 0 | 0.00 | 6 | 306273 | 1.339 | 702.1 | no |
+| components | 1 to 1 | 0.00 to 0.00 | 17 to 17 | 190789 to 190789 | 1.355 | 1913.9 to 1858.6 | yes |
+| cyclic-classes | 0 to 0 | 0.00 to 0.00 | 19 to 19 | 156854 to 156854 | 2.802 | 1966.2 to 1863.0 | yes |
+| endpoint-labels | 8 | 0.00 | 11 | 240014 | 1.263 | 2349.9 | no |
+| mindmap | 0 | 0.00 | 12 | 236480 | 0.628 | 824.3 | no |
+| objects | 0 | 0.00 | 11 | 164077 | 2.606 | 1120.4 | no |
+| sequence-extended | 0 | 0.00 | 3 | 294708 | 1.450 | 847.2 | no |
+| sequence-notes | 0 | 0.00 | 0 | 372469 | 0.791 | 554.7 | no |
+| sequence | 0 | 0.00 | 1 | 318347 | 1.486 | 694.5 | no |
+| state | 0 | 0.00 | 15 | 176459 | 2.389 | 1446.0 | no |
+| usecase-boundary | 4 | 0.00 | 10 | 322675 | 0.750 | 1452.7 | no |
+| usecases | 0 | 0.00 | 27 | 283088 | 1.997 | 1457.4 | no |
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

@@ -5,9 +5,9 @@
 <polyline fill="none" points="149.00,178.56 149.00,202.56 132.00,202.56 132.00,309.48 "/>
 <polygon fill="#334155" points="132.00,309.48 127.50,300.48 136.50,300.48 "/>
 <text x="138.00" y="219.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">dispatch</text>
-<polyline fill="none" points="102.60,349.12 102.60,373.12 56.00,373.12 56.00,638.61 149.00,638.61 149.00,686.61 "/>
+<polyline fill="none" points="102.60,349.12 102.60,400.77 56.00,400.77 56.00,638.61 149.00,638.61 149.00,686.61 "/>
 <polygon fill="#334155" points="149.00,686.61 144.50,677.61 153.50,677.61 "/>
-<text x="62.00" y="389.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">load</text>
+<text x="62.00" y="417.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">load</text>
 <polyline fill="none" points="117.97,178.56 117.97,230.20 42.00,230.20 42.00,650.61 121.87,650.61 121.87,686.61 "/>
 <polygon fill="#334155" points="121.87,686.61 117.37,677.61 126.37,677.61 "/>
 <text x="48.00" y="246.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">bypass</text>
@@ -25,9 +25,9 @@
 <polyline fill="none" points="165.33,559.33 165.33,583.33 235.00,583.33 235.00,880.45 165.33,880.45 165.33,936.09 "/>
 <polygon fill="#334155" points="165.33,936.09 160.83,927.09 169.83,927.09 "/>
 <text x="171.33" y="600.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">log</text>
-<polyline fill="none" points="181.00,329.30 197.00,329.30 197.00,400.77 161.40,400.77 161.40,349.12 "/>
+<polyline fill="none" points="181.00,329.30 197.00,329.30 197.00,373.12 161.40,373.12 161.40,349.12 "/>
 <polygon fill="#334155" points="161.40,349.12 165.90,358.12 156.90,358.12 "/>
-<text x="167.40" y="417.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">self check</text>
+<text x="167.40" y="389.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">self check</text>
 <polyline fill="none" points="122.20,349.12 122.20,440.41 124.50,440.41 124.50,519.69 "/>
 <polygon fill="#334155" points="124.50,519.69 120.00,510.69 129.00,510.69 "/>
 <text x="128.20" y="457.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">first</text>
