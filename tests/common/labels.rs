@@ -10,6 +10,10 @@
 //!   (node text, package headers, note text). Skipped, counted separately.
 //! - otherwise a label of a route (edge label or endpoint label), see the assumptions below.
 //!
+//! Grouping (before ownership): consecutive text primitives that form one text block (same left
+//! edge or centre line, next line starting within one line height below the previous one) are one
+//! label with the union rectangle and the joined text. Titles and container texts are not grouped.
+//!
 //! Ownership assumptions:
 //! - A label belongs to the route (see [`crate::common::crossings::polyline_routes`]) whose
 //!   polyline is nearest to the label rectangle centre. Ties go to the lowest route index and
@@ -176,6 +180,93 @@ fn centre(b: Bounds) -> Point {
     }
 }
 
+/// One label: a run of consecutive text primitives forming one text block (grouping rule below).
+struct TextBlock {
+    text: String,
+    /// Union of the member boxes.
+    bounds: Bounds,
+    /// Index of the last member primitive and its own box.
+    last: usize,
+    last_box: Bounds,
+}
+
+/// Whether box `b` lies inside box `c` (with tolerance `EPS`).
+fn contains(c: &Bounds, b: &Bounds) -> bool {
+    b.x >= c.x - EPS
+        && b.x + b.width <= c.x + c.width + EPS
+        && b.y >= c.y - EPS
+        && b.y + b.height <= c.y + c.height + EPS
+}
+
+fn union(a: Bounds, b: Bounds) -> Bounds {
+    let x0 = a.x.min(b.x);
+    let y0 = a.y.min(b.y);
+    let x1 = (a.x + a.width).max(b.x + b.width);
+    let y1 = (a.y + a.height).max(b.y + b.height);
+    Bounds {
+        x: x0,
+        y: y0,
+        width: x1 - x0,
+        height: y1 - y0,
+    }
+}
+
+/// Grouping rule: whether text box `next` continues the block whose last line box is `prev`.
+/// Both lines share a left edge or a centre line (the layout aligns a text block on one of
+/// them, and centred lines of different width differ in x), and `next` starts no higher than
+/// the bottom of `prev` and no more than one line height (the height of `prev`) below it.
+fn stacks(prev: Bounds, next: Bounds) -> bool {
+    let same_left = (prev.x - next.x).abs() <= EPS;
+    let same_centre = ((prev.x + prev.width / 2.0) - (next.x + next.width / 2.0)).abs() <= EPS;
+    let gap = next.y - (prev.y + prev.height);
+    (same_left || same_centre) && gap >= -EPS && gap <= prev.height + EPS
+}
+
+/// Groups the route-label candidates of a scene into text blocks, in primitive order.
+///
+/// Titles and container texts are counted and skipped as in [`label_report`]. A candidate joins
+/// the open block when its primitive directly follows the block's last member and [`stacks`]
+/// holds; otherwise it starts a new block. Grouping happens before owner assignment, so a
+/// two-line label has one rectangle, one owner and one adjacency value.
+fn text_blocks(
+    prims: &[Primitive],
+    first_non_text: usize,
+    containers: &[Bounds],
+    report: &mut LabelReport,
+) -> Vec<TextBlock> {
+    let mut blocks: Vec<TextBlock> = Vec::new();
+    for (i, prim) in prims.iter().enumerate() {
+        let Primitive::Text { text, .. } = prim else {
+            continue;
+        };
+        if i < first_non_text {
+            report.titles += 1;
+            continue;
+        }
+        let b = prim.bounds();
+        if containers.iter().any(|c| contains(c, &b)) {
+            report.containers += 1;
+            continue;
+        }
+        match blocks.last_mut() {
+            Some(prev) if prev.last + 1 == i && stacks(prev.last_box, b) => {
+                prev.text.push(' ');
+                prev.text.push_str(text);
+                prev.bounds = union(prev.bounds, b);
+                prev.last = i;
+                prev.last_box = b;
+            }
+            _ => blocks.push(TextBlock {
+                text: text.clone(),
+                bounds: b,
+                last: i,
+                last_box: b,
+            }),
+        }
+    }
+    blocks
+}
+
 /// Classifies and measures every route label of one scene's primitives.
 pub fn label_report(prims: &[Primitive]) -> LabelReport {
     let routes = polyline_routes(prims);
@@ -201,25 +292,9 @@ pub fn label_report(prims: &[Primitive]) -> LabelReport {
         .position(|p| !matches!(p, Primitive::Text { .. }))
         .unwrap_or(prims.len());
     let mut report = LabelReport::default();
-    for (i, prim) in prims.iter().enumerate() {
-        let Primitive::Text { text, .. } = prim else {
-            continue;
-        };
-        if i < first_non_text {
-            report.titles += 1;
-            continue;
-        }
-        let b = prim.bounds();
-        let inside = |c: &Bounds| {
-            b.x >= c.x - EPS
-                && b.x + b.width <= c.x + c.width + EPS
-                && b.y >= c.y - EPS
-                && b.y + b.height <= c.y + c.height + EPS
-        };
-        if containers_bounds.iter().any(inside) {
-            report.containers += 1;
-            continue;
-        }
+    let blocks = text_blocks(prims, first_non_text, &containers_bounds, &mut report);
+    for block in &blocks {
+        let b = block.bounds;
         if routes.is_empty() {
             report.unowned += 1;
             continue;
@@ -255,7 +330,7 @@ pub fn label_report(prims: &[Primitive]) -> LabelReport {
             .filter(|(j, other)| *j != owner && rect_polyline_distance(b, other) <= EPS)
             .count();
         report.labels.push(LabelRecord {
-            text: text.clone(),
+            text: block.text.clone(),
             kind,
             adjacency,
             clarity,

@@ -3,7 +3,7 @@
 //! Each test checks one definition on hand-built points or on a tiny inline source, so the
 //! metric code cannot silently drift from the documented meaning.
 mod common;
-use common::crossings::edge_routes;
+use common::crossings::{edge_routes, polyline_routes};
 use common::labels::{ADJACENCY_LIMIT, LabelKind, example_labels, label_report};
 use common::quality::{
     count_bends, example_quality, fixture_quality, route_bends, route_length, scene_aspect,
@@ -332,4 +332,55 @@ fn label_adjacency_sanity() {
         "{crossed:?}"
     );
     assert_eq!(crossed.labels[0].clarity, 1);
+}
+
+/// A two-line label ("Reads/writes" over "[SQL]", centred on one axis, baselines one line pitch
+/// apart) is one label: one rectangle, one owner, one adjacency value.
+#[test]
+fn multi_line_label_is_one_label() {
+    let text = |x: f64, y: f64, s: &str, width: f64| Primitive::Text {
+        position: p(x, y),
+        text: s.to_string(),
+        style: TextStyle::default(),
+        metrics: TextMetrics {
+            width,
+            ascent: 10.0,
+            descent: 4.0,
+        },
+    };
+    // Line 1 bounds x 40..70, y 30..44; line 2 centred on x 55 (width 20), y 48..62.
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(0.0, 70.0), p(200.0, 70.0), p(400.0, 70.0)],
+            dashed: false,
+        },
+        text(40.0, 40.0, "Reads/writes", 30.0),
+        text(45.0, 58.0, "[SQL]", 20.0),
+    ];
+    let report = label_report(&prims);
+    assert_eq!(report.labels.len(), 1, "{report:?}");
+    assert_eq!(report.labels[0].text, "Reads/writes [SQL]");
+    // Union rectangle y 30..62 is 8 units above the route at y 70.
+    assert!(
+        (report.labels[0].adjacency - 8.0).abs() < 1e-6,
+        "{report:?}"
+    );
+}
+
+/// A two-point route whose open chevron arrowhead follows as a polyline is an edge route.
+#[test]
+fn two_point_chevron_edge_is_a_route() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(0.0, 50.0), p(100.0, 50.0)],
+            dashed: false,
+        },
+        Primitive::Polyline {
+            points: vec![p(90.0, 45.0), p(100.0, 50.0), p(90.0, 55.0)],
+            dashed: false,
+        },
+    ];
+    let routes = polyline_routes(&prims);
+    assert_eq!(routes.len(), 1, "{routes:?}");
+    assert_eq!(routes[0], vec![p(0.0, 50.0), p(100.0, 50.0)]);
 }

@@ -8,9 +8,9 @@ use common::crossings::{example_crossings, example_overlap};
 
 /// Examples with edge crossings at the time of measurement (scene geometry, not SVG text).
 const CROSSING_BASELINE: &[(&str, usize)] = &[
-    ("c4-container", 5),
+    ("c4-container", 6),
     ("endpoint-labels", 8),
-    ("c4-component", 2),
+    ("c4-component", 3),
     ("components", 1),
     ("usecase-boundary", 4),
 ];
@@ -58,7 +58,10 @@ fn zero_crossing_examples_stay_at_zero() {
 
 /// Examples whose routes share collinear stretches, with the measured total overlap length.
 /// The activity fork bars gather flows onto shared stubs; that family is not graph-routed.
-const OVERLAP_BASELINE: &[(&str, f64)] = &[("activity-fork", 16.35)];
+///
+/// `c4-container` (63.64) was not measured before the open-chevron routes were counted (see
+/// `docs/layout-quality.md`, "Label adjacency baseline (corrected)"). It is recorded, not fixed.
+const OVERLAP_BASELINE: &[(&str, f64)] = &[("activity-fork", 16.35), ("c4-container", 63.64)];
 
 #[test]
 fn examples_do_not_draw_edges_on_top_of_each_other() {

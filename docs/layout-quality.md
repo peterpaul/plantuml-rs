@@ -171,6 +171,61 @@ Ambiguous ownership (centre equidistant from two routes): activity (1), c4-compo
 
 Remaining: the classification is heuristic (title, container, endpoint range 24, centre ownership). A sharper ownership needs the scene to record each label's owner, which is a scene-model change and is not part of this slice. Visual check of the worst labels is still open.
 
+## Label adjacency baseline (corrected)
+
+Status: measured, not ratcheted. Test-side correction at `8b61451` (no `src/` change, layout identical to `a8b0730`). Two measurement artifacts of the previous baseline are fixed; the layout is unchanged. Re-measure with `cargo test --test layout_quality label_adjacency_report -- --nocapture`.
+
+Corrections:
+
+- Grouping rule (labels). Consecutive text primitives that form one text block are one label, with one rectangle (union of the member boxes), one owner and one adjacency value. A text joins the open block when it directly follows the block's last member in primitive order, shares a left edge or a centre line with it (centred lines of different width differ in x, so a shared centre is the anchor for centred blocks), and starts no higher than the bottom of the previous line and no more than one line height (the previous line's box height) below it. The label text is the member texts joined by a space. Titles and container texts are not grouped (their counts are unchanged). Before this rule, `Reads/writes` and `[SQL]` were two labels with their own owners.
+- Chevron rule (routes). A two-point polyline whose endpoint is the middle point of the immediately following three-point polyline (an open chevron arrowhead) is an edge route. Before, only two-point lines followed by a filled `Polygon` head were routes, so chevron-headed edges (for example the C4 relations, including the Bus route of `tests/reference/c4/c4-system.puml`) were invisible to crossings, overlap, length, clarity and adjacency.
+- Sanity tests: `multi_line_label_is_one_label` and `two_point_chevron_edge_is_a_route` in `tests/layout_quality.rs`. Before the fix they failed with `labels: 2` (adjacency 26 and 8) and `routes: 0`.
+
+Label table summary (all examples, corrected; previous values in the table above):
+
+- Labels: 152 to 127 in total. Only `c4-component` (22 to 13), `c4-container` (29 to 16) and `c4-context` (11 to 8) change.
+- Endpoint labels: 23, unchanged. Clarity violations: 10 labels in 7 examples (`c4-container`, `c4-context`, `class-routing`, `cyclic-classes`, `endpoint-labels` (4), `state`, `usecases`), unchanged.
+- Over 24 units: `c4-component` 5 to 1, `c4-container` 11 to 3. Other examples unchanged.
+- Max adjacency: `c4-component` 84.1 to 63.0, `c4-container` 189.2 to 152.3, `c4-context` 23.6 to 6.0.
+- Mean adjacency: `c4-component` 17.1 to 9.8, `c4-container` 34.5 to 23.8, `c4-context` 7.4 to 3.8.
+- Ties: `c4-context` 0 to 1 (a grouped label is now equidistant from two routes). Other examples unchanged.
+
+| Example | Labels | Endpoint | Mean | Max | >24 | Clarity violations | Ties | Contained |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| activity | 6 | 1 | 20.4 | 43.6 | 3 | 0 | 1 | 4 |
+| activity-fork | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 5 |
+| activity-notes | 3 | 0 | 14.6 | 25.8 | 1 | 0 | 0 | 8 |
+| activity-repeat | 5 | 0 | 15.5 | 25.8 | 2 | 0 | 0 | 3 |
+| activity-swimlanes | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 4 |
+| c4-component | 13 | 1 | 9.8 | 63.0 | 1 | 0 | 3 | 24 |
+| c4-container | 16 | 2 | 23.8 | 152.3 | 3 | 1 | 1 | 25 |
+| c4-context | 8 | 0 | 3.8 | 6.0 | 0 | 1 | 1 | 27 |
+| class-packages | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 10 |
+| class-routing | 12 | 2 | 5.7 | 20.0 | 0 | 1 | 0 | 10 |
+| classes | 1 | 0 | 4.0 | 4.0 | 0 | 0 | 0 | 8 |
+| classes-extended | 6 | 2 | 52.7 | 123.1 | 3 | 0 | 0 | 5 |
+| component-packages | 3 | 1 | 4.7 | 6.0 | 0 | 0 | 0 | 7 |
+| components | 6 | 0 | 4.0 | 4.0 | 0 | 0 | 0 | 4 |
+| cyclic-classes | 9 | 2 | 5.3 | 20.0 | 0 | 1 | 0 | 4 |
+| endpoint-labels | 12 | 2 | 5.3 | 20.0 | 0 | 4 | 0 | 4 |
+| mindmap | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 8 |
+| objects | 8 | 4 | 10.5 | 20.0 | 0 | 0 | 0 | 8 |
+| sequence | 2 | 1 | 30.5 | 37.0 | 1 | 0 | 0 | 8 |
+| sequence-extended | 6 | 2 | 22.5 | 37.0 | 1 | 0 | 0 | 4 |
+| sequence-notes | 4 | 0 | 24.0 | 24.0 | 0 | 0 | 0 | 7 |
+| state | 6 | 0 | 2.7 | 4.0 | 0 | 1 | 0 | 6 |
+| usecase-boundary | 2 | 2 | 38.0 | 38.0 | 2 | 0 | 1 | 6 |
+| usecases | 5 | 2 | 16.1 | 38.0 | 2 | 1 | 1 | 5 |
+
+Changed crossing, overlap and route values (chevron rule; scene geometry, layout unchanged):
+
+- `c4-component` crossings 2 to 3 (ratchet in `tests/crossing_budget.rs` updated); length 4733.6 to 4893.5.
+- `c4-container` crossings 5 to 6 (ratchet updated); collinear overlap 0 to 63.64 (recorded in `OVERLAP_BASELINE`, not fixed: the overlap is between routes that were previously invisible and has not been inspected visually); length 5826.8 to 6143.7.
+- Reference fixtures, length only (no crossing, overlap or bend change): `c4-escapes` 0 to 88.9, `c4-person` 0 to 88.9, `c4-probe-quote-escape` 0 to 71.6, `c4-probe-stereotype` 0 to 71.6, `c4-boundary-endpoints` 2353.2 to 2428.9, `c4-container` 734.9 to 1035.4, `c4-nested-boundaries` 845.1 to 928.8, `c4-system` 1272.7 to 1409.0.
+- Exact-count calibration tests (`class-routing`, `components`, `endpoint-labels`) are unchanged: no value moved.
+
+Known limitations: the ownership rules of the previous section still apply (nearest centre; endpoint range 24). A block joins only text that is directly consecutive in primitive order, so a label whose lines are emitted apart is not grouped. Containers are not grouped, so the `Contained` count still counts text primitives.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

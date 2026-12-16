@@ -1,8 +1,9 @@
 //! Edge-crossing metric over scene geometry.
 //!
 //! Definition: an edge route is a `Primitive::Polyline` that is either at least three points
-//! long or is a two-point line whose endpoint is the tip of the immediately following arrowhead
-//! `Primitive::Polygon`. Closed polylines (boundary and legend frames) and open chevron arrowheads
+//! long or is a two-point line whose endpoint is the tip of the immediately following arrowhead:
+//! a `Primitive::Polygon` whose first point is the tip, or an open chevron (a three-point
+//! `Primitive::Polyline` whose middle point is the tip). Closed polylines (boundary and legend frames) and open chevron arrowheads
 //! (three points whose middle point is the end of the preceding route) are excluded. Node boxes,
 //! arrowheads, labels, frames, lifelines and separators are therefore never edges. The crossing count is the number of pairs of straight segments
 //! belonging to two different edge routes that cross properly: the interiors meet at a single
@@ -40,6 +41,10 @@ pub fn polyline_routes(prims: &[Primitive]) -> Vec<Vec<Point>> {
         let arrow_tip = match prims.get(i + 1) {
             Some(Primitive::Polygon { points: tip, .. }) => {
                 tip.first().is_some_and(|t| same_point(*t, last))
+            }
+            // Open chevron head: three points whose middle point is the route's tip.
+            Some(Primitive::Polyline { points: wings, .. }) => {
+                wings.len() == 3 && same_point(wings[1], last)
             }
             _ => false,
         };
