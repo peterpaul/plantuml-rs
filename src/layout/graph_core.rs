@@ -3,7 +3,7 @@
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
 use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
-use super::graph_label_clear::{edge_label_rect, endpoint_label_rect};
+use super::graph_label_clear::{self, edge_label_rect, endpoint_label_rect};
 use super::graph_lanes::{LaneInterval, assign_lanes, interleaved};
 use super::graph_skip_cost::{
     MAX_MIXED_TRACKS, MAX_TRACKS, TrackPath, best_order, segments, varying_cost,
@@ -1088,6 +1088,8 @@ pub(super) fn layout_core(
             to_label: end_label(e.to_label_size, to_side, e.to, qx, 1),
         });
     }
+    let group_bounds: Vec<Bounds> = group_geometry.iter().map(|g| g.bounds).collect();
+    graph_label_clear::clear_edge_labels(&mut result, &bounds, &group_bounds);
     let extents = bounds
         .iter()
         .copied()

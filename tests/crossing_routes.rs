@@ -273,3 +273,78 @@ fn object_self_parallel_routes_keep_parallel_spacing() {
         include_str!("../tests/reference/structural-expansion/object-self-parallel.puml"),
     );
 }
+
+/// Labels of one example under the owner rules (`docs/layout-quality.md`, Label clearance).
+fn example_label_records(name: &str) -> Vec<common::labels::LabelRecord> {
+    common::crossings::example_metric(&common::crossings::example_path(name), |scenes| {
+        scenes
+            .iter()
+            .flat_map(|scene| common::labels::scene_label_report(scene).labels)
+            .collect()
+    })
+}
+
+fn label_named<'a>(
+    labels: &'a [common::labels::LabelRecord],
+    text: &str,
+) -> &'a common::labels::LabelRecord {
+    labels
+        .iter()
+        .find(|l| l.text == text)
+        .unwrap_or_else(|| panic!("no label {text:?} in {labels:?}"))
+}
+
+/// `Gets account information from` (c4-context) sits in the band of its run, where edge 2's
+/// port column passes through it at x 835. The clear position slides along the run.
+#[test]
+fn edge_label_slides_off_sibling_port_column() {
+    let labels = example_label_records("c4-context");
+    let l = label_named(&labels, "Gets account information from");
+    assert_eq!(l.clarity, 0, "{l:?}");
+    assert_eq!(l.adjacency, 0.0, "{l:?}");
+}
+
+/// `Signs in [JSON/HTTPS]` (c4-component) has a long run, and its label is anchored at the left
+/// of the run, so it reaches edge 8's port column. It slides right within its run.
+#[test]
+fn long_run_label_slides_along_its_run() {
+    let labels = example_label_records("c4-component");
+    let l = label_named(&labels, "Signs in [JSON/HTTPS]");
+    assert_eq!(l.clarity, 0, "{l:?}");
+    assert!(l.adjacency <= 4.0, "{l:?}");
+}
+
+/// The own vertical of `contains` (objects) and `include` (usecases) runs through the label
+/// rectangle. Both labels have a clear slide in their band at adjacency 0.
+#[test]
+fn label_is_not_crossed_by_its_own_route() {
+    for (example, text) in [("objects", "contains"), ("usecases", "include")] {
+        let labels = example_label_records(example);
+        let l = label_named(&labels, text);
+        assert_eq!(l.own_cross, 0, "{example}: {l:?}");
+        assert_eq!(l.adjacency, 0.0, "{example}: {l:?}");
+    }
+}
+
+/// Every label at adjacency 0 before the placement pass (`docs/layout-quality.md`, Label
+/// clearance, S2) still touches its own route. Clarity wins over adjacency, but a label that
+/// touches its own route must not leave it.
+#[test]
+fn label_touching_its_route_stays_touching() {
+    const TOUCHING: &[(&str, &str)] = &[
+        ("c4-container", "Corresponds"),
+        ("c4-context", "Gets account information from"),
+        ("class-routing", "second"),
+        ("cyclic-classes", "produces"),
+        ("cyclic-classes", "notifies"),
+        ("cyclic-classes", "refund"),
+        ("objects", "contains"),
+        ("state", "error"),
+        ("usecases", "include"),
+    ];
+    for &(example, text) in TOUCHING {
+        let labels = example_label_records(example);
+        let l = label_named(&labels, text);
+        assert_eq!(l.adjacency, 0.0, "{example}: {l:?}");
+    }
+}

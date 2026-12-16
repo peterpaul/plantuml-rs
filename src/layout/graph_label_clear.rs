@@ -6,7 +6,7 @@
 //! is a hit, a segment of the label's own route entering its open interior is an own cross, and
 //! a touching own border is not. Nodes count within `CLEAR`, labels count on touch or overlap.
 #![allow(dead_code)]
-use super::graph_core::CLEAR;
+use super::graph_core::{CLEAR, EdgeGeometry};
 use crate::{Bounds, Point};
 
 /// Horizontal offset of a label from its route's left vertical or its port.
@@ -129,6 +129,242 @@ pub(crate) fn label_hits(
             && l.y <= rect.y + rect.height
     });
     hits
+}
+
+/// Work budget of the placement pass, in obstacle checks (segments, nodes and labels visited per
+/// label). Charged before each label is searched; labels after exhaustion keep their rectangles.
+pub(super) const LABEL_CLEARANCE_BUDGET: usize = 1_000_000;
+/// Clearance kept from other routes and other labels by a moved edge label.
+const ROUTE_MARGIN: f64 = 2.0;
+
+/// Moves edge labels along their own labelled run, off other routes, own crosses, nodes and
+/// labels (see `docs/layout-quality.md`, Label clearance). Only label rectangles move, and only
+/// in x: the band of the labelled run is kept. Labels are visited in edge order; each one takes
+/// the free x nearest its current x, ties to the smaller x. A move is kept only when it stays
+/// inside the pre-pass extents, keeps the label overlapping its run, and keeps adjacency 0 when
+/// the label touched its own route before. Returns the number of labels moved.
+pub(super) fn clear_edge_labels(
+    edges: &mut [EdgeGeometry],
+    nodes: &[Bounds],
+    groups: &[Bounds],
+) -> usize {
+    // Horizontal pre-pass extent: the canvas width is the largest right edge of the geometry, so a
+    // moved label must stay within it. Labels move in x only, so the vertical extent is unchanged.
+    let mut max_x = 0.0_f64;
+    let mut min_x = f64::INFINITY;
+    for b in nodes.iter().chain(groups) {
+        max_x = max_x.max(b.x + b.width);
+        min_x = min_x.min(b.x);
+    }
+    for e in edges.iter() {
+        for b in [e.label, e.from_label, e.to_label].into_iter().flatten() {
+            max_x = max_x.max(b.x + b.width);
+            min_x = min_x.min(b.x);
+        }
+        for p in &e.points {
+            max_x = max_x.max(p.x);
+            min_x = min_x.min(p.x);
+        }
+    }
+
+    let mut budget = LABEL_CLEARANCE_BUDGET;
+    let mut moved = 0;
+    for i in 0..edges.len() {
+        let Some(current) = edges[i].label else {
+            continue;
+        };
+        let segments: usize = edges.iter().map(|e| e.points.len().saturating_sub(1)).sum();
+        let label_count: usize = edges
+            .iter()
+            .map(|e| [e.label, e.from_label, e.to_label].iter().flatten().count())
+            .sum();
+        let cost = segments + nodes.len() + label_count;
+        if cost > budget {
+            break;
+        }
+        budget -= cost;
+
+        let routes: Vec<(usize, &[Point])> = edges
+            .iter()
+            .enumerate()
+            .map(|(j, e)| (j, e.points.as_slice()))
+            .collect();
+        // Every other label rectangle, at its current place (the label itself is excluded).
+        let others: Vec<Bounds> = edges
+            .iter()
+            .enumerate()
+            .flat_map(|(j, e)| {
+                let own_label = if j == i { None } else { e.label };
+                [own_label, e.from_label, e.to_label]
+            })
+            .flatten()
+            .collect();
+        if !label_hits(current, i, &routes, nodes, &others).is_clear() {
+            let touching = touches_own_route(current, &edges[i].points);
+            let search = Search {
+                current,
+                own: i,
+                touching,
+                edges,
+                nodes,
+                labels: &others,
+                min_x,
+                max_x,
+            };
+            if let Some(next) = nearest_free_x(&search) {
+                edges[i].label = Some(next);
+                moved += 1;
+            }
+        }
+    }
+    moved
+}
+
+/// Whether a label of an edge with route `points` at rectangle `r` touches the route.
+fn touches_own_route(r: Bounds, points: &[Point]) -> bool {
+    points.windows(2).any(|w| segment_touches(r, w[0], w[1]))
+}
+
+impl Hits {
+    fn is_clear(&self) -> bool {
+        self.other == 0 && !self.own_cross && !self.node && !self.label
+    }
+}
+
+/// The inputs of one candidate search for the label of edge `own`.
+struct Search<'a> {
+    current: Bounds,
+    own: usize,
+    /// The label touched its own route before the search (adjacency 0).
+    touching: bool,
+    edges: &'a [EdgeGeometry],
+    nodes: &'a [Bounds],
+    labels: &'a [Bounds],
+    min_x: f64,
+    max_x: f64,
+}
+
+/// The free x nearest to the current x for the label, or `None` when no run of the label is
+/// found or nothing is free. Candidates keep their band (y and height), stay within
+/// `[min_x, max_x - w]`, and overlap the labelled run in x. Other obstacles are blocked as open
+/// x-intervals with the margins of [`ROUTE_MARGIN`] (routes, labels) and `CLEAR` (nodes). A label
+/// that touched its own route only takes the own-route touch positions (its vertical at `x` or
+/// `x - w` in the band), so its own route stays touching and never crosses it.
+fn nearest_free_x(search: &Search<'_>) -> Option<Bounds> {
+    let Search {
+        current,
+        own,
+        touching,
+        edges,
+        nodes,
+        labels,
+        min_x,
+        max_x,
+    } = *search;
+    let (w, h) = (current.width, current.height);
+    let track = current.y - CLEAR;
+    let (y0, y1) = (current.y, current.y + h);
+    // The labelled run: the horizontal own segment one `CLEAR` above the band that overlaps the
+    // label in x.
+    let run = edges[own].points.windows(2).find_map(|seg| {
+        let (a, b) = (seg[0], seg[1]);
+        let overlaps = a.x.min(b.x) < current.x + w && current.x < a.x.max(b.x);
+        ((a.y - b.y).abs() < EPS && (a.y - track).abs() < EPS && overlaps)
+            .then(|| (a.x.min(b.x), a.x.max(b.x)))
+    })?;
+    let (lo, hi) = (min_x.max(run.0 - w), (max_x - w).min(run.1));
+    if lo > hi {
+        return None;
+    }
+    let mut blocked: Vec<(f64, f64)> = Vec::new();
+    // Own vertical positions where the touching label may stand (exact, no margin).
+    let mut touch_points: Vec<f64> = Vec::new();
+    for (j, e) in edges.iter().enumerate() {
+        for seg in e.points.windows(2) {
+            let (a, b) = (seg[0], seg[1]);
+            let (ylo, yhi) = (a.y.min(b.y), a.y.max(b.y));
+            if !(ylo < y1 + ROUTE_MARGIN && yhi > y0 - ROUTE_MARGIN) {
+                continue;
+            }
+            let vertical = (a.x - b.x).abs() < EPS;
+            if j == own && touching && vertical && ylo < y1 && yhi > y0 {
+                // Standing at the border keeps the own touch and crosses nothing.
+                blocked.push((a.x - w, a.x));
+                touch_points.extend([a.x - w, a.x]);
+            } else {
+                let (xlo, xhi) = (a.x.min(b.x), a.x.max(b.x));
+                blocked.push((xlo - w - ROUTE_MARGIN, xhi + ROUTE_MARGIN));
+            }
+        }
+    }
+    for n in nodes {
+        if n.y < y1 + CLEAR && y0 < n.y + n.height + CLEAR {
+            blocked.push((n.x - w - CLEAR, n.x + n.width + CLEAR));
+        }
+    }
+    for l in labels {
+        if l.y < y1 + ROUTE_MARGIN && y0 < l.y + l.height + ROUTE_MARGIN {
+            blocked.push((l.x - w - ROUTE_MARGIN, l.x + l.width + ROUTE_MARGIN));
+        }
+    }
+    blocked.sort_by(|p, q| p.0.total_cmp(&q.0));
+    // Merge overlapping open intervals; touching ones keep their common end point free.
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for (a, b) in blocked {
+        match merged.last_mut() {
+            Some(last) if a < last.1 => last.1 = last.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
+    let x0 = current.x;
+    if touching {
+        let free = |c: f64| !merged.iter().any(|&(a, b)| a < c && c < b);
+        let mut best: Option<(f64, f64)> = None;
+        for c in touch_points
+            .into_iter()
+            .filter(|&c| c >= lo && c <= hi && free(c))
+        {
+            let d = (c - x0).abs();
+            match best {
+                Some((bd, bc)) if d > bd || (d == bd && bc <= c) => {}
+                _ => best = Some((d, c)),
+            }
+        }
+        let (_, x) = best?;
+        return (x != x0).then_some(Bounds { x, ..current });
+    }
+    // Free closed pieces of [lo, hi]; the nearest point of each piece to x0 is a candidate.
+    let mut pieces: Vec<(f64, f64)> = Vec::new();
+    let mut cur = lo;
+    for &(a, b) in &merged {
+        if cur > hi {
+            break;
+        }
+        if b <= cur {
+            continue;
+        }
+        if a >= cur {
+            pieces.push((cur, a.min(hi)));
+        }
+        cur = cur.max(b);
+    }
+    if cur <= hi {
+        pieces.push((cur, hi));
+    }
+    let mut best: Option<(f64, f64)> = None;
+    for (s, e) in pieces {
+        let x = x0.clamp(s, e);
+        let d = (x - x0).abs();
+        match best {
+            Some((bd, _)) if d >= bd => {}
+            _ => best = Some((d, x)),
+        }
+    }
+    let (_, x) = best?;
+    if x == x0 {
+        return None;
+    }
+    Some(Bounds { x, ..current })
 }
 
 #[cfg(test)]
