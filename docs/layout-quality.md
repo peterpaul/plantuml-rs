@@ -22,6 +22,58 @@ Status: decided. Applies to the orthogonal graph families (class, state, compone
 - A metric that improves at the cost of a higher priority is rejected.
 - Baselines are lowered only for improved examples, with the justification recorded in the family document.
 
+## Metric definitions
+
+Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1 of the [layout-quality plan](superpowers/plans/2026-12-16-layout-quality.md)). All work on the edge routes of scene geometry (`tests/common/crossings.rs`) or on `Scene::bounds()`, and are summed over the scenes of a diagram unless stated.
+
+| Metric | Definition | Guard |
+| --- | --- | --- |
+| Crossings | Proper interior crossings between segments of different routes. | Ratchet: `CROSSING_BASELINE`, `ZERO_BASELINE` |
+| Overlap | Positive-length collinear overlap between different routes, except segments meeting at a terminal shared by both routes. | Ratchet: `OVERLAP_BASELINE` |
+| Bends | Per route, zero-length segments are dropped; a 90-degree corner counts 1, an exact reversal counts 2, any other direction change counts 1. | Ratchet: `BEND_BASELINE` |
+| Surface | Width times height of `Scene::bounds()`, the SVG canvas including the origin and the 24-unit margin. | Report and slice acceptance only |
+| Aspect | Height over width of the first scene's canvas. | Report only; never ratcheted, never used by layout |
+| Length | Sum of Euclidean segment lengths of all routes. | Report and slice acceptance only |
+
+Overlap is reported to two decimals, surface to whole units, aspect to three decimals and length to one decimal. Reference fixtures under `tests/reference/**` are measured by `quality_report` as well; they have no ratchet table and must not regress in any slice.
+
+## Baselines at ebdd8b7
+
+Measured by `cargo test --test layout_quality quality_report -- --nocapture` on the `ebdd8b7` renderer (no `src/` change since). Bends are ratcheted in `tests/layout_quality.rs` at exactly these values.
+
+| Example | Crossings | Overlap | Bends | Surface | Aspect | Length | Scenes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| activity | 0 | 0.00 | 16 | 393169 | 1.777 | 1995.2 | 1 |
+| activity-fork | 0 | 16.35 | 16 | 405961 | 1.174 | 1540.8 | 1 |
+| activity-notes | 0 | 0.00 | 16 | 443871 | 1.361 | 1628.2 | 1 |
+| activity-repeat | 0 | 0.00 | 12 | 431768 | 1.787 | 2157.2 | 1 |
+| activity-swimlanes | 0 | 0.00 | 4 | 237375 | 1.878 | 722.9 | 1 |
+| c4-component | 3 | 0.00 | 67 | 1181827 | 0.755 | 5000.2 | 1 |
+| c4-container | 5 | 0.00 | 49 | 1611706 | 1.189 | 5826.8 | 1 |
+| c4-context | 0 | 0.00 | 14 | 1072358 | 0.648 | 3719.0 | 1 |
+| class-packages | 0 | 0.00 | 6 | 275971 | 1.011 | 841.8 | 1 |
+| class-routing | 0 | 0.00 | 29 | 258931 | 3.860 | 3101.9 | 1 |
+| classes | 0 | 0.00 | 4 | 135854 | 1.115 | 289.9 | 1 |
+| classes-extended | 0 | 0.00 | 0 | 88991 | 2.942 | 114.9 | 1 |
+| component-packages | 0 | 0.00 | 6 | 306273 | 1.339 | 702.1 | 1 |
+| components | 1 | 0.00 | 17 | 190789 | 1.355 | 1913.9 | 1 |
+| cyclic-classes | 0 | 0.00 | 19 | 156854 | 2.802 | 1966.2 | 1 |
+| endpoint-labels | 8 | 0.00 | 11 | 240014 | 1.263 | 2349.9 | 1 |
+| mindmap | 0 | 0.00 | 12 | 236480 | 0.628 | 824.3 | 1 |
+| objects | 0 | 0.00 | 11 | 164077 | 2.606 | 1120.4 | 1 |
+| sequence | 0 | 0.00 | 1 | 318347 | 1.486 | 694.5 | 1 |
+| sequence-extended | 0 | 0.00 | 3 | 294708 | 1.450 | 847.2 | 1 |
+| sequence-notes | 0 | 0.00 | 0 | 372469 | 0.791 | 554.7 | 1 |
+| state | 0 | 0.00 | 15 | 176459 | 2.389 | 1446.0 | 1 |
+| usecase-boundary | 4 | 0.00 | 10 | 322675 | 0.750 | 1452.7 | 1 |
+| usecases | 0 | 0.00 | 27 | 283088 | 1.997 | 1457.4 | 1 |
+
+Surface and length are checked against this table by slice acceptance, not by a ratchet. Aspect is never ratcheted.
+
+## Results
+
+Each landed slice appends one paragraph here: before and after numbers, changed examples and the reason, and remaining issues.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

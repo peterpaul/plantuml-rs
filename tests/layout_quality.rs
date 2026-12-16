@@ -5,9 +5,121 @@
 mod common;
 use common::crossings::edge_routes;
 use common::quality::{
-    count_bends, route_bends, route_length, scene_aspect, scene_surface, total_length,
+    count_bends, example_quality, fixture_quality, route_bends, route_length, scene_aspect,
+    scene_surface, total_length,
 };
 use plantuml_rs::*;
+use std::path::{Path, PathBuf};
+
+/// Sorted `.puml` stems of `examples/diagrams`.
+fn example_names() -> Vec<String> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/diagrams");
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "puml"))
+        .map(|p| p.file_stem().unwrap().to_str().unwrap().to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Every `.puml` under `tests/reference`, as repository-relative paths in sorted order.
+/// The directory walk is iterative (explicit stack).
+fn reference_fixtures() -> Vec<String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found: Vec<PathBuf> = Vec::new();
+    let mut stack = vec![root.join("tests/reference")];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|x| x == "puml") {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+        .iter()
+        .map(|p| p.strip_prefix(root).unwrap().to_str().unwrap().to_string())
+        .collect()
+}
+
+/// Bends of every example at the time of measurement (sorted by name, scene geometry). Bends
+/// may fall below the recorded value; lower the value only for examples that improve.
+const BEND_BASELINE: &[(&str, usize)] = &[
+    ("activity", 16),
+    ("activity-fork", 16),
+    ("activity-notes", 16),
+    ("activity-repeat", 12),
+    ("activity-swimlanes", 4),
+    ("c4-component", 67),
+    ("c4-container", 49),
+    ("c4-context", 14),
+    ("class-packages", 6),
+    ("class-routing", 29),
+    ("classes", 4),
+    ("classes-extended", 0),
+    ("component-packages", 6),
+    ("components", 17),
+    ("cyclic-classes", 19),
+    ("endpoint-labels", 11),
+    ("mindmap", 12),
+    ("objects", 11),
+    ("sequence", 1),
+    ("sequence-extended", 3),
+    ("sequence-notes", 0),
+    ("state", 15),
+    ("usecase-boundary", 10),
+    ("usecases", 27),
+];
+
+#[test]
+fn examples_do_not_gain_bends() {
+    for &(name, baseline) in BEND_BASELINE {
+        let measured = example_quality(name).bends;
+        assert!(
+            measured <= baseline,
+            "{name}: {measured} bends exceeds baseline {baseline}"
+        );
+    }
+}
+
+#[test]
+fn every_example_has_a_bend_baseline() {
+    let recorded: Vec<String> = BEND_BASELINE.iter().map(|(n, _)| n.to_string()).collect();
+    assert_eq!(recorded, example_names());
+}
+
+/// Prints one row per example and reference fixture. Only checks that every example renders
+/// and that its values are finite.
+#[test]
+fn quality_report() {
+    println!(
+        "{:<48} {:>9} {:>10} {:>6} {:>10} {:>7} {:>10} {:>6}",
+        "input", "crossings", "overlap", "bends", "surface", "aspect", "length", "scenes"
+    );
+    for name in example_names() {
+        let q = example_quality(&name);
+        assert!(q.overlap.is_finite() && q.surface.is_finite(), "{name}");
+        assert!(q.aspect.is_finite() && q.length.is_finite(), "{name}");
+        println!(
+            "{:<48} {:>9} {:>10.2} {:>6} {:>10.0} {:>7.3} {:>10.1} {:>6}",
+            name, q.crossings, q.overlap, q.bends, q.surface, q.aspect, q.length, q.scenes
+        );
+    }
+    for path in reference_fixtures() {
+        match fixture_quality(&path) {
+            Some(q) => println!(
+                "{:<48} {:>9} {:>10.2} {:>6} {:>10.0} {:>7.3} {:>10.1} {:>6}",
+                path, q.crossings, q.overlap, q.bends, q.surface, q.aspect, q.length, q.scenes
+            ),
+            None => println!("{path:<28} error"),
+        }
+    }
+}
 
 fn p(x: f64, y: f64) -> Point {
     Point { x, y }
