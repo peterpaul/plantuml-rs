@@ -5,8 +5,8 @@ use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::domain::scene::{FontStyle, FontWeight};
 use crate::{
-    ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, GraphDirection, Limits, RelationKind,
-    Scene, TextMeasurer,
+    ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, EdgeEnd, GraphDirection, Limits, Owner,
+    RelationKind, Scene, TextMeasurer,
 };
 use text::Run;
 /// Horizontal and vertical padding around a package label inside its header.
@@ -55,7 +55,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (geometry, frames) = if c.packages.is_empty() {
@@ -95,65 +95,89 @@ pub(crate) fn layout(
         (geometry, frames)
     };
     let bounds = geometry.nodes.clone();
-    for (package, frame) in c.packages.iter().zip(&frames) {
-        scene.rect(frame.bounds, "none", "package")?;
-        text::draw(
-            &mut scene,
-            m,
-            &package.label,
-            frame.header.x + PACKAGE_HEADER_PAD.0,
-            frame.header.y + PACKAGE_HEADER_PAD.1,
-        )?;
+    for (k, (package, frame)) in c.packages.iter().zip(&frames).enumerate() {
+        scene.with_owner(Owner::Group(k), |scene| {
+            scene.rect(frame.bounds, "none", "package")?;
+            text::draw(
+                scene,
+                m,
+                &package.label,
+                frame.header.x + PACKAGE_HEADER_PAD.0,
+                frame.header.y + PACKAGE_HEADER_PAD.1,
+            )
+        })?;
     }
     // Edges first, then opaque nodes keep routes out of node interiors.
-    for (e, route) in c.relations.iter().zip(&geometry.edges) {
+    for (i, (e, route)) in c.relations.iter().zip(&geometry.edges).enumerate() {
         let points = route.points.clone();
         let dashed = matches!(
             e.kind,
             RelationKind::Dependency | RelationKind::Realization | RelationKind::DashedUndirected
         );
-        scene.line(points.clone(), dashed)?;
-        match e.kind {
-            RelationKind::Composition | RelationKind::Aggregation => diamond(
-                &mut scene,
-                points[0],
-                points[1],
-                e.kind == RelationKind::Composition,
-            )?,
-            RelationKind::Undirected | RelationKind::DashedUndirected => {}
-            _ => head(
-                &mut scene,
-                points[points.len() - 2],
-                points[points.len() - 1],
-                matches!(
-                    e.kind,
-                    RelationKind::Inheritance | RelationKind::Realization
-                ),
-            )?,
-        }
-        for (text, rect) in [
-            (e.from_cardinality.as_deref(), route.from_label),
-            (e.to_cardinality.as_deref(), route.to_label),
-            (Some(e.label.as_str()), route.label),
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), dashed)?;
+            match e.kind {
+                RelationKind::Composition | RelationKind::Aggregation => diamond(
+                    scene,
+                    points[0],
+                    points[1],
+                    e.kind == RelationKind::Composition,
+                )?,
+                RelationKind::Undirected | RelationKind::DashedUndirected => {}
+                _ => head(
+                    scene,
+                    points[points.len() - 2],
+                    points[points.len() - 1],
+                    matches!(
+                        e.kind,
+                        RelationKind::Inheritance | RelationKind::Realization
+                    ),
+                )?,
+            }
+            Ok(())
+        })?;
+        for (text, rect, owner) in [
+            (
+                e.from_cardinality.as_deref(),
+                route.from_label,
+                Owner::EndpointLabel {
+                    edge: i,
+                    end: EdgeEnd::Source,
+                    node: Some(e.from),
+                },
+            ),
+            (
+                e.to_cardinality.as_deref(),
+                route.to_label,
+                Owner::EndpointLabel {
+                    edge: i,
+                    end: EdgeEnd::Target,
+                    node: Some(e.to),
+                },
+            ),
+            (Some(e.label.as_str()), route.label, Owner::EdgeLabel(i)),
         ] {
             if let (Some(text), Some(rect)) = (text, rect) {
-                text::draw(&mut scene, m, text, rect.x, rect.y)?;
+                scene.with_owner(owner, |scene| text::draw(scene, m, text, rect.x, rect.y))?;
             }
         }
     }
     for (id, node) in c.nodes.iter().enumerate() {
         let b = bounds[id];
-        scene.node(b, "class")?;
-        draw_header(&mut scene, m, node, b)?;
-        if !node.members.is_empty() {
-            let mut y = b.y + header_heights[id];
-            scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
-            y += 6.0;
-            for member in &node.members {
-                text::draw(&mut scene, m, member, b.x + 14.0, y)?;
-                y += text::dimensions(m, member)?.1 + 4.0;
+        scene.with_owner(Owner::Node(id), |scene| {
+            scene.node(b, "class")?;
+            draw_header(scene, m, node, b)?;
+            if !node.members.is_empty() {
+                let mut y = b.y + header_heights[id];
+                scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
+                y += 6.0;
+                for member in &node.members {
+                    text::draw(scene, m, member, b.x + 14.0, y)?;
+                    y += text::dimensions(m, member)?.1 + 4.0;
+                }
             }
-        }
+            Ok(())
+        })?;
     }
     graph_notes::draw(
         &mut scene,

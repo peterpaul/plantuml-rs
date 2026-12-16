@@ -4,7 +4,7 @@ use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Primitive, Scene, TextMeasurer, UseCaseDiagram,
+    Bounds, Diagnostic, Limits, Owner, Primitive, Scene, TextMeasurer, UseCaseDiagram,
     UseCaseLinkKind as Link, UseCaseNodeKind as Kind,
 };
 /// Horizontal and vertical padding around a boundary label inside its header.
@@ -65,7 +65,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (geometry, frames) = if u.boundaries.is_empty() {
@@ -104,57 +104,67 @@ pub(crate) fn layout(
         )?;
         (geometry, frames)
     };
-    for (boundary, frame) in u.boundaries.iter().zip(&frames) {
-        scene.rect(frame.bounds, "none", "system-boundary")?;
-        text::draw(
-            &mut scene,
-            m,
-            &boundary.label,
-            frame.header.x + BOUNDARY_HEADER_PAD.0,
-            frame.header.y + BOUNDARY_HEADER_PAD.1,
-        )?;
+    for (k, (boundary, frame)) in u.boundaries.iter().zip(&frames).enumerate() {
+        scene.with_owner(Owner::Group(k), |scene| {
+            scene.rect(frame.bounds, "none", "system-boundary")?;
+            text::draw(
+                scene,
+                m,
+                &boundary.label,
+                frame.header.x + BOUNDARY_HEADER_PAD.0,
+                frame.header.y + BOUNDARY_HEADER_PAD.1,
+            )
+        })?;
     }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (l, route) in u.links.iter().zip(&geometry.edges) {
+    for (i, (l, route)) in u.links.iter().zip(&geometry.edges).enumerate() {
         let points = &route.points;
         let dashed = matches!(l.kind, Link::Dependency | Link::DashedUndirected);
-        scene.line(points.clone(), dashed)?;
-        if !matches!(l.kind, Link::Association | Link::DashedUndirected) {
-            let last = points.len() - 1;
-            head(
-                &mut scene,
-                points[last - 1],
-                points[last],
-                l.kind == Link::Generalization,
-            )?;
-        }
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), dashed)?;
+            if !matches!(l.kind, Link::Association | Link::DashedUndirected) {
+                let last = points.len() - 1;
+                head(
+                    scene,
+                    points[last - 1],
+                    points[last],
+                    l.kind == Link::Generalization,
+                )?;
+            }
+            Ok(())
+        })?;
         if let Some(rect) = route.label {
-            text::draw(&mut scene, m, &l.label, rect.x, rect.y)?;
+            scene.with_owner(Owner::EdgeLabel(i), |scene| {
+                text::draw(scene, m, &l.label, rect.x, rect.y)
+            })?;
         }
     }
-    for (node, b) in u.nodes.iter().zip(&geometry.nodes) {
+    for (id, (node, b)) in u.nodes.iter().zip(&geometry.nodes).enumerate() {
         let cx = b.x + b.width / 2.0;
-        match node.kind {
-            Kind::UseCase => {
-                scene.push(Primitive::Ellipse {
-                    bounds: *b,
-                    fill: m.presentation.node_fill.clone(),
-                })?;
-                // Center each line inside the ellipse.
-                let (_, h) = text::dimensions(m, &node.label)?;
-                let mut top = b.y + (b.height - h) / 2.0;
-                for line in node.label.split('\n') {
-                    let (lw, lh) = text::dimensions(m, line)?;
-                    text::draw(&mut scene, m, line, cx - lw / 2.0, top)?;
-                    top += lh;
+        scene.with_owner(Owner::Node(id), |scene| {
+            match node.kind {
+                Kind::UseCase => {
+                    scene.push(Primitive::Ellipse {
+                        bounds: *b,
+                        fill: m.presentation.node_fill.clone(),
+                    })?;
+                    // Center each line inside the ellipse.
+                    let (_, h) = text::dimensions(m, &node.label)?;
+                    let mut top = b.y + (b.height - h) / 2.0;
+                    for line in node.label.split('\n') {
+                        let (lw, lh) = text::dimensions(m, line)?;
+                        text::draw(scene, m, line, cx - lw / 2.0, top)?;
+                        top += lh;
+                    }
+                }
+                Kind::Actor => {
+                    actor(scene, cx, b.y, &m.presentation.background_color)?;
+                    let (w, _) = text::dimensions(m, &node.label)?;
+                    text::draw(scene, m, &node.label, cx - w / 2.0, b.y + ACTOR_FIGURE)?;
                 }
             }
-            Kind::Actor => {
-                actor(&mut scene, cx, b.y, &m.presentation.background_color)?;
-                let (w, _) = text::dimensions(m, &node.label)?;
-                text::draw(&mut scene, m, &node.label, cx - w / 2.0, b.y + ACTOR_FIGURE)?;
-            }
-        }
+            Ok(())
+        })?;
     }
     graph_notes::draw(
         &mut scene,

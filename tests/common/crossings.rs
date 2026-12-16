@@ -23,6 +23,11 @@ pub fn edge_routes(scene: &Scene) -> Vec<Vec<Point>> {
 
 /// Routed edge polylines of a primitive list, in primitive order (see [`edge_routes`]).
 pub fn polyline_routes(prims: &[Primitive]) -> Vec<Vec<Point>> {
+    route_indices(prims).into_iter().map(|(_, r)| r).collect()
+}
+
+/// Routed edge polylines with the index of their primitive in `prims`, in primitive order.
+pub fn route_indices(prims: &[Primitive]) -> Vec<(usize, Vec<Point>)> {
     let mut routes = Vec::new();
     let mut previous_end: Option<Point> = None;
     for (i, prim) in prims.iter().enumerate() {
@@ -49,7 +54,7 @@ pub fn polyline_routes(prims: &[Primitive]) -> Vec<Vec<Point>> {
             _ => false,
         };
         if points.len() >= 3 || arrow_tip {
-            routes.push(points.clone());
+            routes.push((i, points.clone()));
         }
     }
     routes

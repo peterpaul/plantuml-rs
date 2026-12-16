@@ -1,8 +1,8 @@
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Activity, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits, NoteSide,
-    Primitive, Scene, TextMeasurer,
+    Activity, ActivityNode, ActivityNodeKind as Kind, Bounds, Diagnostic, DiagnosticCode, Limits,
+    NoteSide, Owner, Primitive, Scene, TextMeasurer,
 };
 use std::collections::{BTreeSet, VecDeque};
 fn label(kind: &Kind) -> &str {
@@ -183,20 +183,22 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 30.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 20.0;
     }
     let header_top = y;
     if laned {
         for (lane, name) in a.lanes.iter().enumerate() {
             let (w, _) = text::dimensions(m, name)?;
-            text::draw(
-                &mut scene,
-                m,
-                name,
-                lane_left[lane] + (lane_base[lane] - w) / 2.0,
-                y + LANE_HEADER_VERTICAL_PADDING,
-            )?;
+            scene.with_owner(Owner::Group(lane), |scene| {
+                text::draw(
+                    scene,
+                    m,
+                    name,
+                    lane_left[lane] + (lane_base[lane] - w) / 2.0,
+                    y + LANE_HEADER_VERTICAL_PADDING,
+                )
+            })?;
         }
         y += header_height + vertical_gap / 3.0;
     }
@@ -238,9 +240,11 @@ pub(crate) fn layout(
     }
     if laned {
         let bottom = row_bottoms.last().copied().unwrap_or(header_top);
-        for &left in lane_left.iter().skip(1) {
+        for (lane, &left) in lane_left.iter().enumerate().skip(1) {
             let x = left - gap / 2.0;
-            scene.line(vec![pt(x, header_top), pt(x, bottom)], false)?;
+            scene.with_owner(Owner::Group(lane), |scene| {
+                scene.line(vec![pt(x, header_top), pt(x, bottom)], false)
+            })?;
         }
     }
     for (id, node) in a.nodes.iter().enumerate() {
@@ -336,13 +340,15 @@ pub(crate) fn layout(
             };
             vec![start, pt(start.x, mid), pt(end.x, mid), end]
         };
-        scene.line(points.clone(), false)?;
-        head(
-            &mut scene,
-            points[points.len() - 2],
-            points[points.len() - 1],
-            false,
-        )?;
+        scene.with_owner(Owner::Edge(edge_index), |scene| {
+            scene.line(points.clone(), false)?;
+            head(
+                scene,
+                points[points.len() - 2],
+                points[points.len() - 1],
+                false,
+            )
+        })?;
         if !e.label.is_empty() {
             let (w, h) = text::dimensions(m, &e.label)?;
             let xx = if e.back_edge {
@@ -354,21 +360,46 @@ pub(crate) fn layout(
             } else {
                 points[1].x + 10.0
             };
-            text::draw(
-                &mut scene,
-                m,
-                &e.label,
-                xx.max(5.0),
-                if bypass[edge_index] {
-                    ((points[2].y + points[3].y - h) / 2.0).max(5.0)
-                } else {
-                    (points[1].y - h - 5.0).max(5.0)
-                },
-            )?;
+            let label_y = if bypass[edge_index] {
+                ((points[2].y + points[3].y - h) / 2.0).max(5.0)
+            } else {
+                (points[1].y - h - 5.0).max(5.0)
+            };
+            scene.with_owner(Owner::EdgeLabel(edge_index), |scene| {
+                text::draw(scene, m, &e.label, xx.max(5.0), label_y)
+            })?;
+        }
+    }
+    // Node and note indexes count their own kind in model order.
+    let mut node_owner = Vec::with_capacity(a.nodes.len());
+    let (mut nodes_seen, mut notes_seen) = (0, 0);
+    for node in &a.nodes {
+        if matches!(node.kind, Kind::Note { .. }) {
+            node_owner.push(Owner::Note(notes_seen));
+            notes_seen += 1;
+        } else {
+            node_owner.push(Owner::Node(nodes_seen));
+            nodes_seen += 1;
         }
     }
     for (id, node) in a.nodes.iter().enumerate() {
         let b = boxes[id];
+        scene.with_owner(node_owner[id], |scene| {
+            draw_activity_node(scene, m, node, b, &boxes)
+        })?;
+    }
+    Ok(scene)
+}
+
+/// Draws one activity node or note (the body of the node loop in [`layout`]).
+fn draw_activity_node(
+    scene: &mut Scene,
+    m: &text::TextLayout<'_, impl TextMeasurer>,
+    node: &ActivityNode,
+    b: Bounds,
+    boxes: &[Bounds],
+) -> Result<(), Diagnostic> {
+    {
         match &node.kind {
             Kind::Start => scene.push(Primitive::Ellipse {
                 bounds: b,
@@ -396,7 +427,7 @@ pub(crate) fn layout(
                     role: "activity".into(),
                     radius: 10.0,
                 })?;
-                text::draw(&mut scene, m, label, b.x + 16.0, b.y + 12.0)?;
+                text::draw(scene, m, label, b.x + 16.0, b.y + 12.0)?;
             }
             Kind::Decision(label) => {
                 scene.push(Primitive::Polygon {
@@ -410,7 +441,7 @@ pub(crate) fn layout(
                 })?;
                 let (w, h) = text::dimensions(m, label)?;
                 text::draw(
-                    &mut scene,
+                    scene,
                     m,
                     label,
                     b.x + (b.width - w) / 2.0,
@@ -444,9 +475,9 @@ pub(crate) fn layout(
                 };
                 scene.line(vec![start, end], true)?;
                 scene.rect(b, "#fef9c3", "note")?;
-                text::draw(&mut scene, m, text, b.x + 12.0, b.y + 8.0)?;
+                text::draw(scene, m, text, b.x + 12.0, b.y + 8.0)?;
             }
         }
     }
-    Ok(scene)
+    Ok(())
 }

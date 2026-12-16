@@ -9,7 +9,7 @@ use super::text::{self, Run, TextLayout, draw_run, measure_run, wrap};
 use crate::domain::scene::pt;
 use crate::{
     Bounds, C4BoundaryKind, C4Diagram, C4Element, C4ElementKind, C4Endpoint, C4Shape, Diagnostic,
-    FontStyle, FontWeight, Limits, Point, Primitive, Scene, TextMeasurer, TextMetrics,
+    FontStyle, FontWeight, Limits, Owner, Point, Primitive, Scene, TextMeasurer, TextMetrics,
 };
 use std::f64::consts::PI;
 /// Horizontal and vertical padding between an element outline and its text.
@@ -383,7 +383,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let origin_y = y;
@@ -396,28 +396,49 @@ pub(crate) fn layout(
         pt(35.0, y),
         limits,
     )?;
-    for (frame, header) in frames.iter().zip(&headers) {
-        scene.line(closed(frame.bounds), true)?;
-        header.draw(&mut scene, m, None, frame.header.x, frame.header.y)?;
+    for (k, (frame, header)) in frames.iter().zip(&headers).enumerate() {
+        scene.with_owner(Owner::Group(k), |scene| {
+            scene.line(closed(frame.bounds), true)?;
+            header.draw(scene, m, None, frame.header.x, frame.header.y)
+        })?;
     }
     // Routes first; opaque elements are drawn over their terminal points.
-    for ((r, route), label) in c.relations.iter().zip(&geometry.edges).zip(&labels) {
+    for (i, ((r, route), label)) in c
+        .relations
+        .iter()
+        .zip(&geometry.edges)
+        .zip(&labels)
+        .enumerate()
+    {
         let points = &route.points;
         let n = points.len();
-        scene.line(points.clone(), false)?;
-        open_head(&mut scene, points[n - 2], points[n - 1])?;
-        if r.bidirectional {
-            open_head(&mut scene, points[1], points[0])?;
-        }
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), false)?;
+            open_head(scene, points[n - 2], points[n - 1])?;
+            if r.bidirectional {
+                open_head(scene, points[1], points[0])?;
+            }
+            Ok(())
+        })?;
         if let Some(rect) = route.label {
-            label.draw(&mut scene, m, Some(rect.x + rect.width / 2.0), 0.0, rect.y)?;
+            scene.with_owner(Owner::EdgeLabel(i), |scene| {
+                label.draw(scene, m, Some(rect.x + rect.width / 2.0), 0.0, rect.y)
+            })?;
         }
     }
-    for ((e, eb), b) in c.elements.iter().zip(&boxes).zip(&geometry.nodes) {
-        draw_element(&mut scene, m, e, eb, *b, font)?;
+    for (id, ((e, eb), b)) in c
+        .elements
+        .iter()
+        .zip(&boxes)
+        .zip(&geometry.nodes)
+        .enumerate()
+    {
+        scene.with_owner(Owner::Node(id), |scene| {
+            draw_element(scene, m, e, eb, *b, font)
+        })?;
     }
     if c.legend {
-        legend(&mut scene, c, m, origin_y)?;
+        scene.with_owner(Owner::Legend, |scene| legend(scene, c, m, origin_y))?;
     }
     Ok(scene)
 }

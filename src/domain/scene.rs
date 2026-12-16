@@ -188,7 +188,6 @@ impl Scene {
     ///
     /// Nesting is allowed and the innermost owner wins. The previous owner is restored whether `f`
     /// succeeds or fails.
-    #[allow(dead_code)] // first used by family layout in S2
     pub(crate) fn with_owner<T>(
         &mut self,
         owner: Owner,

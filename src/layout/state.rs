@@ -4,7 +4,7 @@ use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, GraphDirection, Limits, Point, Primitive, Scene, StateDiagram,
+    Bounds, Diagnostic, GraphDirection, Limits, Owner, Point, Primitive, Scene, StateDiagram,
     StateNodeKind, TextMeasurer,
 };
 const INITIAL: f64 = 18.0;
@@ -140,7 +140,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (mut geometry, frames) = if s.composites.is_empty() {
@@ -150,19 +150,21 @@ pub(crate) fn layout(
     } else {
         composite_layout(s, &sizes, &specs, &policies, m, pt(35.0, y), limits)?
     };
-    for (frame, composite) in frames.iter().zip(&s.composites) {
-        scene.push(Primitive::Rect {
-            bounds: frame.bounds,
-            fill: m.presentation.background_color.clone(),
-            role: "state-composite".into(),
+    for (k, (frame, composite)) in frames.iter().zip(&s.composites).enumerate() {
+        scene.with_owner(Owner::Group(k), |scene| {
+            scene.push(Primitive::Rect {
+                bounds: frame.bounds,
+                fill: m.presentation.background_color.clone(),
+                role: "state-composite".into(),
+            })?;
+            text::draw(
+                scene,
+                m,
+                &composite.label,
+                frame.header.x + 14.0,
+                frame.header.y + 8.0,
+            )
         })?;
-        text::draw(
-            &mut scene,
-            m,
-            &composite.label,
-            frame.header.x + 14.0,
-            frame.header.y + 8.0,
-        )?;
     }
     let boxes = geometry.nodes.clone();
     for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
@@ -175,78 +177,85 @@ pub(crate) fn layout(
         }
     }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (t, route) in s.transitions.iter().zip(&geometry.edges) {
+    for (i, (t, route)) in s.transitions.iter().zip(&geometry.edges).enumerate() {
         let points = &route.points;
-        scene.line(points.clone(), false)?;
-        head(
-            &mut scene,
-            points[points.len() - 2],
-            points[points.len() - 1],
-            false,
-        )?;
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), false)?;
+            head(
+                scene,
+                points[points.len() - 2],
+                points[points.len() - 1],
+                false,
+            )
+        })?;
         if let Some(rect) = route.label {
-            text::draw(&mut scene, m, &t.label, rect.x, rect.y)?;
+            scene.with_owner(Owner::EdgeLabel(i), |scene| {
+                text::draw(scene, m, &t.label, rect.x, rect.y)
+            })?;
         }
     }
     let line = m.presentation.line_color.clone();
     for (id, node) in s.nodes.iter().enumerate() {
         let b = geometry.nodes[id];
-        match &node.kind {
-            StateNodeKind::Initial => scene.push(Primitive::Ellipse {
-                bounds: b,
-                fill: line.clone(),
-            })?,
-            StateNodeKind::Choice => scene.push(Primitive::Polygon {
-                points: vec![
-                    pt(b.x + b.width / 2.0, b.y),
-                    pt(b.x + b.width, b.y + b.height / 2.0),
-                    pt(b.x + b.width / 2.0, b.y + b.height),
-                    pt(b.x, b.y + b.height / 2.0),
-                ],
-                fill: m.presentation.node_fill.clone(),
-            })?,
-            StateNodeKind::Fork | StateNodeKind::Join => scene.push(Primitive::Rect {
-                bounds: b,
-                fill: line.clone(),
-                role: "state-bar".into(),
-            })?,
-            StateNodeKind::Final | StateNodeKind::End => {
-                scene.push(Primitive::Ellipse {
+        scene.with_owner(Owner::Node(id), |scene| {
+            match &node.kind {
+                StateNodeKind::Initial => scene.push(Primitive::Ellipse {
                     bounds: b,
-                    fill: m.presentation.background_color.clone(),
-                })?;
-                scene.push(Primitive::Ellipse {
-                    bounds: Bounds {
-                        x: b.x + 5.0,
-                        y: b.y + 5.0,
-                        width: b.width - 10.0,
-                        height: b.height - 10.0,
-                    },
                     fill: line.clone(),
-                })?;
-            }
-            StateNodeKind::Simple {
-                label,
-                descriptions,
-            } => {
-                scene.push(Primitive::RoundedRect {
-                    bounds: b,
+                })?,
+                StateNodeKind::Choice => scene.push(Primitive::Polygon {
+                    points: vec![
+                        pt(b.x + b.width / 2.0, b.y),
+                        pt(b.x + b.width, b.y + b.height / 2.0),
+                        pt(b.x + b.width / 2.0, b.y + b.height),
+                        pt(b.x, b.y + b.height / 2.0),
+                    ],
                     fill: m.presentation.node_fill.clone(),
-                    role: "state".into(),
-                    radius: 10.0,
-                })?;
-                text::draw(&mut scene, m, label, b.x + 14.0, b.y + 8.0)?;
-                if !descriptions.is_empty() {
-                    let mut y = b.y + headers[id];
-                    scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
-                    y += 7.0;
-                    for d in descriptions {
-                        text::draw(&mut scene, m, &d.text, b.x + 14.0, y)?;
-                        y += text::dimensions(m, &d.text)?.1;
+                })?,
+                StateNodeKind::Fork | StateNodeKind::Join => scene.push(Primitive::Rect {
+                    bounds: b,
+                    fill: line.clone(),
+                    role: "state-bar".into(),
+                })?,
+                StateNodeKind::Final | StateNodeKind::End => {
+                    scene.push(Primitive::Ellipse {
+                        bounds: b,
+                        fill: m.presentation.background_color.clone(),
+                    })?;
+                    scene.push(Primitive::Ellipse {
+                        bounds: Bounds {
+                            x: b.x + 5.0,
+                            y: b.y + 5.0,
+                            width: b.width - 10.0,
+                            height: b.height - 10.0,
+                        },
+                        fill: line.clone(),
+                    })?;
+                }
+                StateNodeKind::Simple {
+                    label,
+                    descriptions,
+                } => {
+                    scene.push(Primitive::RoundedRect {
+                        bounds: b,
+                        fill: m.presentation.node_fill.clone(),
+                        role: "state".into(),
+                        radius: 10.0,
+                    })?;
+                    text::draw(scene, m, label, b.x + 14.0, b.y + 8.0)?;
+                    if !descriptions.is_empty() {
+                        let mut y = b.y + headers[id];
+                        scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
+                        y += 7.0;
+                        for d in descriptions {
+                            text::draw(scene, m, &d.text, b.x + 14.0, y)?;
+                            y += text::dimensions(m, &d.text)?.1;
+                        }
                     }
                 }
             }
-        }
+            Ok(())
+        })?;
     }
     graph_notes::draw(
         &mut scene,

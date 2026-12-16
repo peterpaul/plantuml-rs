@@ -1,6 +1,8 @@
 use super::text;
 use crate::domain::scene::pt;
-use crate::{Bounds, Diagnostic, Limits, MindMap, Scene, TextMeasurer, TreeNodeStyle, TreeSide};
+use crate::{
+    Bounds, Diagnostic, Limits, MindMap, Owner, Scene, TextMeasurer, TreeNodeStyle, TreeSide,
+};
 pub(crate) fn layout(
     tree: &MindMap,
     title: Option<&str>,
@@ -59,7 +61,9 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut start = 30.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, start)?;
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw(scene, m, title, 30.0, start)
+        })?;
         start += text::dimensions(m, title)?.1 + 20.0;
     }
     let mut tops = vec![start; n];
@@ -94,30 +98,28 @@ pub(crate) fn layout(
                 (a.x + a.width, b.x)
             };
             let mid = (start + end) / 2.0;
-            scene.line(
-                vec![
-                    pt(start, a.y + a.height / 2.0),
-                    pt(mid, a.y + a.height / 2.0),
-                    pt(mid, b.y + b.height / 2.0),
-                    pt(end, b.y + b.height / 2.0),
-                ],
-                false,
-            )?;
+            scene.with_owner(Owner::Edge(i), |scene| {
+                scene.line(
+                    vec![
+                        pt(start, a.y + a.height / 2.0),
+                        pt(mid, a.y + a.height / 2.0),
+                        pt(mid, b.y + b.height / 2.0),
+                        pt(end, b.y + b.height / 2.0),
+                    ],
+                    false,
+                )
+            })?;
         }
     }
     for (i, node) in tree.nodes.iter().enumerate() {
-        match &node.style {
-            TreeNodeStyle::Boxed => scene.node(boxes[i], "mindmap")?,
-            TreeNodeStyle::Filled(fill) => scene.rect(boxes[i], fill, "mindmap")?,
-            TreeNodeStyle::Unboxed => {}
-        }
-        text::draw(
-            &mut scene,
-            m,
-            &node.label,
-            boxes[i].x + 12.0,
-            boxes[i].y + 10.0,
-        )?;
+        scene.with_owner(Owner::Node(i), |scene| {
+            match &node.style {
+                TreeNodeStyle::Boxed => scene.node(boxes[i], "mindmap")?,
+                TreeNodeStyle::Filled(fill) => scene.rect(boxes[i], fill, "mindmap")?,
+                TreeNodeStyle::Unboxed => {}
+            }
+            text::draw(scene, m, &node.label, boxes[i].x + 12.0, boxes[i].y + 10.0)
+        })?;
     }
     Ok(scene)
 }

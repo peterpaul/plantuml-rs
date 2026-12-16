@@ -5,7 +5,7 @@ use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
     Bounds, ComponentDiagram, ComponentLinkKind as Kind, ComponentNodeKind, Diagnostic, Limits,
-    Primitive, Scene, TextMeasurer,
+    Owner, Primitive, Scene, TextMeasurer,
 };
 const PAD: f64 = 14.0;
 const ICON_WIDTH: f64 = 12.0;
@@ -75,7 +75,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let (geometry, frames) = if c.packages.is_empty() {
@@ -114,75 +114,85 @@ pub(crate) fn layout(
         )?;
         (geometry, frames)
     };
-    for (package, frame) in c.packages.iter().zip(&frames) {
-        scene.rect(frame.bounds, "none", "package")?;
-        text::draw(
-            &mut scene,
-            m,
-            &package.label,
-            frame.header.x + PACKAGE_HEADER_PAD.0,
-            frame.header.y + PACKAGE_HEADER_PAD.1,
-        )?;
+    for (k, (package, frame)) in c.packages.iter().zip(&frames).enumerate() {
+        scene.with_owner(Owner::Group(k), |scene| {
+            scene.rect(frame.bounds, "none", "package")?;
+            text::draw(
+                scene,
+                m,
+                &package.label,
+                frame.header.x + PACKAGE_HEADER_PAD.0,
+                frame.header.y + PACKAGE_HEADER_PAD.1,
+            )
+        })?;
     }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (l, route) in c.links.iter().zip(&geometry.edges) {
+    for (i, (l, route)) in c.links.iter().zip(&geometry.edges).enumerate() {
         let points = &route.points;
         let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedUndirected);
-        scene.line(points.clone(), dashed)?;
-        if matches!(l.kind, Kind::Directed | Kind::Dependency) {
-            head(
-                &mut scene,
-                points[points.len() - 2],
-                points[points.len() - 1],
-                false,
-            )?;
-        }
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), dashed)?;
+            if matches!(l.kind, Kind::Directed | Kind::Dependency) {
+                head(
+                    scene,
+                    points[points.len() - 2],
+                    points[points.len() - 1],
+                    false,
+                )?;
+            }
+            Ok(())
+        })?;
         if let Some(rect) = route.label {
-            text::draw(&mut scene, m, &l.label, rect.x, rect.y)?;
+            scene.with_owner(Owner::EdgeLabel(i), |scene| {
+                text::draw(scene, m, &l.label, rect.x, rect.y)
+            })?;
         }
     }
-    for (node, b) in c.nodes.iter().zip(&geometry.nodes) {
-        if node.kind == ComponentNodeKind::Interface {
-            scene.push(Primitive::Ellipse {
-                bounds: *b,
-                fill: m.presentation.node_fill.clone(),
-            })?;
-            let (_, h) = text::dimensions(m, &node.label)?;
-            let x = b.x + INTERFACE_DIAMETER + INTERFACE_GAP;
-            text::draw(
-                &mut scene,
-                m,
-                &node.label,
+    for (id, (node, b)) in c.nodes.iter().zip(&geometry.nodes).enumerate() {
+        scene.with_owner(Owner::Node(id), |scene| {
+            if node.kind == ComponentNodeKind::Interface {
+                scene.push(Primitive::Ellipse {
+                    bounds: *b,
+                    fill: m.presentation.node_fill.clone(),
+                })?;
+                let (_, h) = text::dimensions(m, &node.label)?;
+                let x = b.x + INTERFACE_DIAMETER + INTERFACE_GAP;
+                text::draw(
+                    scene,
+                    m,
+                    &node.label,
+                    x,
+                    b.y + (INTERFACE_DIAMETER - h) / 2.0,
+                )?;
+                return Ok(());
+            }
+            scene.node(*b, "component")?;
+            let mut top = b.y + 10.0;
+            if let Some(stereotype) = &node.stereotype {
+                top +=
+                    text::draw_centered(scene, m, &format!("«{stereotype}»"), b.x, b.width, top)?;
+            }
+            text::draw(scene, m, &node.label, b.x + PAD, top)?;
+            // Standard component symbol: a body with two tabs, in the reserved header corner.
+            let x = b.x + b.width - 10.0 - ICON_WIDTH;
+            let y = top;
+            let fill = m.presentation.node_fill.clone();
+            let icon = |x, y, width, height| Bounds {
                 x,
-                b.y + (INTERFACE_DIAMETER - h) / 2.0,
-            )?;
-            continue;
-        }
-        scene.node(*b, "component")?;
-        let mut top = b.y + 10.0;
-        if let Some(stereotype) = &node.stereotype {
-            top +=
-                text::draw_centered(&mut scene, m, &format!("«{stereotype}»"), b.x, b.width, top)?;
-        }
-        text::draw(&mut scene, m, &node.label, b.x + PAD, top)?;
-        // Standard component symbol: a body with two tabs, in the reserved header corner.
-        let x = b.x + b.width - 10.0 - ICON_WIDTH;
-        let y = top;
-        let fill = m.presentation.node_fill.clone();
-        let icon = |x, y, width, height| Bounds {
-            x,
-            y,
-            width,
-            height,
-        };
-        scene.rect(icon(x, y, ICON_WIDTH, ICON_HEIGHT), &fill, "component-icon")?;
-        for offset in [3.0, 9.5] {
-            scene.rect(
-                icon(x - TAB, y + offset, 2.0 * TAB, 3.5),
-                &fill,
-                "component-icon",
-            )?;
-        }
+                y,
+                width,
+                height,
+            };
+            scene.rect(icon(x, y, ICON_WIDTH, ICON_HEIGHT), &fill, "component-icon")?;
+            for offset in [3.0, 9.5] {
+                scene.rect(
+                    icon(x - TAB, y + offset, 2.0 * TAB, 3.5),
+                    &fill,
+                    "component-icon",
+                )?;
+            }
+            Ok(())
+        })?;
     }
     graph_notes::draw(
         &mut scene,

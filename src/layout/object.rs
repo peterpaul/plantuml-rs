@@ -2,7 +2,9 @@ use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directe
 use super::graph_notes;
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
-use crate::{Diagnostic, Limits, ObjectDiagram, ObjectLinkKind as Kind, Scene, TextMeasurer};
+use crate::{
+    Diagnostic, EdgeEnd, Limits, ObjectDiagram, ObjectLinkKind as Kind, Owner, Scene, TextMeasurer,
+};
 const PAD: f64 = 14.0;
 /// Underlines sit this far below each header baseline.
 const UNDERLINE: f64 = 2.0;
@@ -76,82 +78,101 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut y = 35.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 30.0, y)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 30.0, y))?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
     let geometry =
         layout_geometry_directed(&sizes, &specs, &policies, o.direction, pt(35.0, y), limits)?;
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (l, route) in o.links.iter().zip(&geometry.edges) {
+    for (i, (l, route)) in o.links.iter().zip(&geometry.edges).enumerate() {
         let points = &route.points;
         let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedAssociation);
-        scene.line(points.clone(), dashed)?;
-        let last = points.len() - 1;
-        match l.kind {
-            Kind::Directed | Kind::Dependency => {
-                head(&mut scene, points[last - 1], points[last], false)?
+        scene.with_owner(Owner::Edge(i), |scene| {
+            scene.line(points.clone(), dashed)?;
+            let last = points.len() - 1;
+            match l.kind {
+                Kind::Directed | Kind::Dependency => {
+                    head(scene, points[last - 1], points[last], false)?
+                }
+                Kind::Composition | Kind::Aggregation => {
+                    diamond(scene, points[0], points[1], l.kind == Kind::Composition)?
+                }
+                Kind::Association | Kind::DashedAssociation => {}
             }
-            Kind::Composition | Kind::Aggregation => diamond(
-                &mut scene,
-                points[0],
-                points[1],
-                l.kind == Kind::Composition,
-            )?,
-            Kind::Association | Kind::DashedAssociation => {}
-        }
-        for (text, rect) in [
-            (l.from_cardinality.as_deref(), route.from_label),
-            (l.to_cardinality.as_deref(), route.to_label),
-            (Some(l.label.as_str()), route.label),
+            Ok(())
+        })?;
+        for (text, rect, owner) in [
+            (
+                l.from_cardinality.as_deref(),
+                route.from_label,
+                Owner::EndpointLabel {
+                    edge: i,
+                    end: EdgeEnd::Source,
+                    node: Some(l.from),
+                },
+            ),
+            (
+                l.to_cardinality.as_deref(),
+                route.to_label,
+                Owner::EndpointLabel {
+                    edge: i,
+                    end: EdgeEnd::Target,
+                    node: Some(l.to),
+                },
+            ),
+            (Some(l.label.as_str()), route.label, Owner::EdgeLabel(i)),
         ] {
             if let (Some(text), Some(rect)) = (text, rect) {
-                text::draw(&mut scene, m, text, rect.x, rect.y)?;
+                scene.with_owner(owner, |scene| text::draw(scene, m, text, rect.x, rect.y))?;
             }
         }
     }
     for (id, node) in o.nodes.iter().enumerate() {
         let b = geometry.nodes[id];
-        scene.node(b, "object")?;
-        // Each measured header line is underlined; fields are not.
-        let mut y = b.y + 10.0;
-        if let Some(stereotype) = &node.stereotype {
-            y += text::draw_centered(&mut scene, m, &format!("«{stereotype}»"), b.x, b.width, y)?;
-        }
-        for line in node.label.split('\n') {
-            let metrics = text::measure(m, line)?;
-            text::draw(&mut scene, m, line, b.x + PAD, y)?;
-            let base = y + metrics.ascent + UNDERLINE;
-            if metrics.width > 0.0 {
-                scene.line(
-                    vec![pt(b.x + PAD, base), pt(b.x + PAD + metrics.width, base)],
-                    false,
-                )?;
+        scene.with_owner(Owner::Node(id), |scene| {
+            scene.node(b, "object")?;
+            // Each measured header line is underlined; fields are not.
+            let mut y = b.y + 10.0;
+            if let Some(stereotype) = &node.stereotype {
+                y += text::draw_centered(scene, m, &format!("«{stereotype}»"), b.x, b.width, y)?;
             }
-            y += metrics.ascent + metrics.descent + 4.0;
-        }
-        if !node.fields.is_empty() {
-            let mut y = b.y + headers[id];
-            scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
-            y += 6.0;
-            for f in &node.fields {
-                text::draw(&mut scene, m, &f.text, b.x + PAD, y)?;
-                y += text::dimensions(m, &f.text)?.1;
+            for line in node.label.split('\n') {
+                let metrics = text::measure(m, line)?;
+                text::draw(scene, m, line, b.x + PAD, y)?;
+                let base = y + metrics.ascent + UNDERLINE;
+                if metrics.width > 0.0 {
+                    scene.line(
+                        vec![pt(b.x + PAD, base), pt(b.x + PAD + metrics.width, base)],
+                        false,
+                    )?;
+                }
+                y += metrics.ascent + metrics.descent + 4.0;
             }
-        }
-        if let Some(table) = &tables[id] {
-            // Map rows: key at the left padding, value after the key column, one divider.
-            let top = b.y + headers[id];
-            scene.line(vec![pt(b.x, top), pt(b.x + b.width, top)], false)?;
-            let value_x = b.x + PAD + table.key_width + GAP;
-            let mut y = top + 6.0;
-            for (entry, row) in node.entries.iter().zip(&table.rows) {
-                text::draw(&mut scene, m, &entry.key, b.x + PAD, y)?;
-                text::draw(&mut scene, m, &entry.value, value_x, y)?;
-                y += row;
+            if !node.fields.is_empty() {
+                let mut y = b.y + headers[id];
+                scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
+                y += 6.0;
+                for f in &node.fields {
+                    text::draw(scene, m, &f.text, b.x + PAD, y)?;
+                    y += text::dimensions(m, &f.text)?.1;
+                }
             }
-            let divider = b.x + PAD + table.key_width + GAP / 2.0;
-            scene.line(vec![pt(divider, top), pt(divider, y)], false)?;
-        }
+            if let Some(table) = &tables[id] {
+                // Map rows: key at the left padding, value after the key column, one divider.
+                let top = b.y + headers[id];
+                scene.line(vec![pt(b.x, top), pt(b.x + b.width, top)], false)?;
+                let value_x = b.x + PAD + table.key_width + GAP;
+                let mut y = top + 6.0;
+                for (entry, row) in node.entries.iter().zip(&table.rows) {
+                    text::draw(scene, m, &entry.key, b.x + PAD, y)?;
+                    text::draw(scene, m, &entry.value, value_x, y)?;
+                    y += row;
+                }
+                let divider = b.x + PAD + table.key_width + GAP / 2.0;
+                scene.line(vec![pt(divider, top), pt(divider, y)], false)?;
+            }
+            Ok(())
+        })?;
     }
     graph_notes::draw(
         &mut scene,

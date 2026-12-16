@@ -1,7 +1,7 @@
 use super::{arrow, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, ParticipantKind, Primitive, Scene, Sequence,
+    Bounds, Diagnostic, Limits, Owner, ParticipantKind, Primitive, Scene, Sequence,
     SequenceEventKind as Event, TextMeasurer,
 };
 
@@ -184,7 +184,7 @@ pub(crate) fn layout(
     let mut scene = Scene::new(limits, m.presentation);
     let mut top = 28.0;
     if let Some(title) = title {
-        text::draw(&mut scene, m, title, 28.0, top)?;
+        scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 28.0, top))?;
         top += text::dimensions(m, title)?.1 + 20.0;
     }
     let header_height = heights.iter().copied().fold(40.0, f64::max);
@@ -240,56 +240,59 @@ pub(crate) fn layout(
             width: widths[i],
             height: header_height,
         };
-        if p.actor {
-            scene.push(Primitive::Ellipse {
-                bounds: Bounds {
-                    x: x[i] - 8.0,
-                    y: top + 2.0,
-                    width: 16.0,
-                    height: 16.0,
-                },
-                fill: m.presentation.background_color.clone(),
-            })?;
-            scene.line(vec![pt(x[i], top + 18.0), pt(x[i], top + 36.0)], false)?;
-            scene.line(
-                vec![pt(x[i] - 13.0, top + 24.0), pt(x[i] + 13.0, top + 24.0)],
-                false,
-            )?;
-            scene.line(
-                vec![
-                    pt(x[i] - 12.0, top + 50.0),
-                    pt(x[i], top + 36.0),
-                    pt(x[i] + 12.0, top + 50.0),
-                ],
-                false,
-            )?;
-            text::draw(&mut scene, m, &p.label, b.x + 12.0, top + 55.0)?;
-        } else {
-            scene.node(b, "participant")?;
-            let inset = match p.kind {
-                ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
-                _ => GLYPH_INSET,
-            };
-            if inset > 0.0 {
-                let glyph_y = b.y + b.height / 2.0 - 7.0;
-                draw_glyph(
-                    &mut scene,
-                    &m.presentation.background_color,
-                    p.kind,
-                    b.x + 8.0,
-                    glyph_y,
+        scene.with_owner(Owner::Node(i), |scene| {
+            if p.actor {
+                scene.push(Primitive::Ellipse {
+                    bounds: Bounds {
+                        x: x[i] - 8.0,
+                        y: top + 2.0,
+                        width: 16.0,
+                        height: 16.0,
+                    },
+                    fill: m.presentation.background_color.clone(),
+                })?;
+                scene.line(vec![pt(x[i], top + 18.0), pt(x[i], top + 36.0)], false)?;
+                scene.line(
+                    vec![pt(x[i] - 13.0, top + 24.0), pt(x[i] + 13.0, top + 24.0)],
+                    false,
                 )?;
+                scene.line(
+                    vec![
+                        pt(x[i] - 12.0, top + 50.0),
+                        pt(x[i], top + 36.0),
+                        pt(x[i] + 12.0, top + 50.0),
+                    ],
+                    false,
+                )?;
+                text::draw(scene, m, &p.label, b.x + 12.0, top + 55.0)?;
+            } else {
+                scene.node(b, "participant")?;
+                let inset = match p.kind {
+                    ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
+                    _ => GLYPH_INSET,
+                };
+                if inset > 0.0 {
+                    let glyph_y = b.y + b.height / 2.0 - 7.0;
+                    draw_glyph(
+                        scene,
+                        &m.presentation.background_color,
+                        p.kind,
+                        b.x + 8.0,
+                        glyph_y,
+                    )?;
+                }
+                text::draw(scene, m, &p.label, b.x + 12.0 + inset, b.y + 10.0)?;
             }
-            text::draw(&mut scene, m, &p.label, b.x + 12.0 + inset, b.y + 10.0)?;
-        }
-        let line_top = create_y[i].map_or(lifeline_top, |cy| cy + header_height);
-        let line_bottom = destroy_y[i].unwrap_or(bottom);
-        scene.line(vec![pt(x[i], line_top), pt(x[i], line_bottom)], true)?;
-        if let Some(dy) = destroy_y[i] {
-            let cx = x[i];
-            scene.line(vec![pt(cx - 6.0, dy - 6.0), pt(cx + 6.0, dy + 6.0)], false)?;
-            scene.line(vec![pt(cx + 6.0, dy - 6.0), pt(cx - 6.0, dy + 6.0)], false)?;
-        }
+            let line_top = create_y[i].map_or(lifeline_top, |cy| cy + header_height);
+            let line_bottom = destroy_y[i].unwrap_or(bottom);
+            scene.line(vec![pt(x[i], line_top), pt(x[i], line_bottom)], true)?;
+            if let Some(dy) = destroy_y[i] {
+                let cx = x[i];
+                scene.line(vec![pt(cx - 6.0, dy - 6.0), pt(cx + 6.0, dy + 6.0)], false)?;
+                scene.line(vec![pt(cx + 6.0, dy - 6.0), pt(cx - 6.0, dy + 6.0)], false)?;
+            }
+            Ok(())
+        })?;
     }
     // Paint all activation intervals before messages so boxes never cover arrowheads.
     let mut active: Vec<Vec<f64>> = vec![Vec::new(); n];
@@ -312,16 +315,18 @@ pub(crate) fn layout(
     }
     intervals.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.2.total_cmp(&b.2)));
     for (id, level, start, end) in intervals {
-        scene.rect(
-            Bounds {
-                x: x[id] - 5.0 + level as f64 * 5.0,
-                y: start,
-                width: 10.0,
-                height: end - start,
-            },
-            "#dbeafe",
-            "activation",
-        )?;
+        scene.with_owner(Owner::Node(id), |scene| {
+            scene.rect(
+                Bounds {
+                    x: x[id] - 5.0 + level as f64 * 5.0,
+                    y: start,
+                    width: 10.0,
+                    height: end - start,
+                },
+                "#dbeafe",
+                "activation",
+            )
+        })?;
     }
     let mut depths = vec![0usize; n];
     let left = 25.0;
@@ -335,7 +340,8 @@ pub(crate) fn layout(
             x[id] + (depths[id] - 1) as f64 * 5.0 + side * 5.0
         }
     };
-    for (e, y, h) in events {
+    for (idx, (e, y, h)) in events.into_iter().enumerate() {
+        let owner = Owner::Group(idx);
         match &e.kind {
             Event::Message {
                 from,
@@ -346,6 +352,7 @@ pub(crate) fn layout(
             } => {
                 let label = message_label(label, *number);
                 let yy = y + h - 8.0 - if from == to { 18.0 } else { 0.0 };
+                let edge = Owner::Edge(idx);
                 if from == to {
                     let width = text::dimensions(m, &label)?.0.max(30.0) + 22.0;
                     let xx = endpoint(*from, 1.0, &depths);
@@ -353,18 +360,26 @@ pub(crate) fn layout(
                     let b = pt(xx + width, yy);
                     let c = pt(b.x, yy + 15.0);
                     let d = pt(xx, yy + 15.0);
-                    scene.line(vec![a, b, c, d], *dashed)?;
-                    head(&mut scene, c, d, false)?;
-                    text::draw(&mut scene, m, &label, xx + 10.0, y)?;
+                    scene.with_owner(edge, |scene| {
+                        scene.line(vec![a, b, c, d], *dashed)?;
+                        head(scene, c, d, false)
+                    })?;
+                    scene.with_owner(Owner::EdgeLabel(idx), |scene| {
+                        text::draw(scene, m, &label, xx + 10.0, y)
+                    })?;
                 } else {
                     let side = if from < to { 1.0 } else { -1.0 };
-                    arrow(
-                        &mut scene,
-                        pt(endpoint(*from, side, &depths), yy),
-                        pt(endpoint(*to, -side, &depths), yy),
-                        *dashed,
-                    )?;
-                    text::draw(&mut scene, m, &label, x[*from].min(x[*to]) + 12.0, y)?;
+                    scene.with_owner(edge, |scene| {
+                        arrow(
+                            scene,
+                            pt(endpoint(*from, side, &depths), yy),
+                            pt(endpoint(*to, -side, &depths), yy),
+                            *dashed,
+                        )
+                    })?;
+                    scene.with_owner(Owner::EdgeLabel(idx), |scene| {
+                        text::draw(scene, m, &label, x[*from].min(x[*to]) + 12.0, y)
+                    })?;
                 }
             }
             Event::Activate(id) => depths[*id] += 1,
@@ -373,33 +388,34 @@ pub(crate) fn layout(
             Event::Note { over, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
                 let xx = x[*over] - (w + 24.0) / 2.0;
-                scene.rect(
-                    Bounds {
-                        x: xx,
-                        y,
-                        width: w + 24.0,
-                        height: hh + 16.0,
-                    },
-                    "#fef9c3",
-                    "note",
-                )?;
-                text::draw(&mut scene, m, label, xx + 12.0, y + 8.0)?;
+                scene.with_owner(Owner::Note(idx), |scene| {
+                    scene.rect(
+                        Bounds {
+                            x: xx,
+                            y,
+                            width: w + 24.0,
+                            height: hh + 16.0,
+                        },
+                        "#fef9c3",
+                        "note",
+                    )?;
+                    text::draw(scene, m, label, xx + 12.0, y + 8.0)
+                })?;
             }
             Event::FragmentStart { kind, label } => {
-                fragments.push((y, fragments.len()));
-                text::draw(
-                    &mut scene,
-                    m,
-                    &format!("{kind} [{label}]"),
-                    left + 10.0,
-                    y + 3.0,
-                )?;
+                fragments.push((y, fragments.len(), idx));
+                scene.with_owner(owner, |scene| {
+                    text::draw(scene, m, &format!("{kind} [{label}]"), left + 10.0, y + 3.0)
+                })?;
             }
             Event::Else(label) => {
-                scene.line(vec![pt(left, y), pt(right, y)], true)?;
-                if !label.is_empty() {
-                    text::draw(&mut scene, m, &format!("[{label}]"), left + 10.0, y + 4.0)?;
-                }
+                scene.with_owner(owner, |scene| {
+                    scene.line(vec![pt(left, y), pt(right, y)], true)?;
+                    if !label.is_empty() {
+                        text::draw(scene, m, &format!("[{label}]"), left + 10.0, y + 4.0)?;
+                    }
+                    Ok(())
+                })?;
             }
             Event::SideNote { over, right, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
@@ -408,64 +424,67 @@ pub(crate) fn layout(
                 } else {
                     x[*over] - 10.0 - (w + 24.0)
                 };
-                scene.rect(
-                    Bounds {
-                        x: xx,
-                        y,
-                        width: w + 24.0,
-                        height: hh + 16.0,
-                    },
-                    "#fef9c3",
-                    "note",
-                )?;
-                text::draw(&mut scene, m, label, xx + 12.0, y + 8.0)?;
+                scene.with_owner(Owner::Note(idx), |scene| {
+                    scene.rect(
+                        Bounds {
+                            x: xx,
+                            y,
+                            width: w + 24.0,
+                            height: hh + 16.0,
+                        },
+                        "#fef9c3",
+                        "note",
+                    )?;
+                    text::draw(scene, m, label, xx + 12.0, y + 8.0)
+                })?;
             }
             Event::SpanNote { first, last, label } => {
                 let (_, hh) = text::dimensions(m, label)?;
                 let lo = x[*first].min(x[*last]);
                 let hi = x[*first].max(x[*last]);
-                scene.rect(
-                    Bounds {
-                        x: lo - 12.0,
-                        y,
-                        width: hi - lo + 24.0,
-                        height: hh + 16.0,
-                    },
-                    "#fef9c3",
-                    "note",
-                )?;
-                text::draw(&mut scene, m, label, lo, y + 8.0)?;
+                scene.with_owner(Owner::Note(idx), |scene| {
+                    scene.rect(
+                        Bounds {
+                            x: lo - 12.0,
+                            y,
+                            width: hi - lo + 24.0,
+                            height: hh + 16.0,
+                        },
+                        "#fef9c3",
+                        "note",
+                    )?;
+                    text::draw(scene, m, label, lo, y + 8.0)
+                })?;
             }
             Event::Divider(label) => {
                 let mid = y + h / 2.0;
-                scene.line(vec![pt(left, mid), pt(right, mid)], false)?;
-                if !label.is_empty() {
-                    let (w, hh) = text::dimensions(m, label)?;
-                    let bx = (left + right) / 2.0 - (w + 24.0) / 2.0;
-                    scene.rect(
-                        Bounds {
-                            x: bx,
-                            y: mid - (hh + 8.0) / 2.0,
-                            width: w + 24.0,
-                            height: hh + 8.0,
-                        },
-                        &m.presentation.background_color,
-                        "divider",
-                    )?;
-                    text::draw(
-                        &mut scene,
-                        m,
-                        label,
-                        bx + 12.0,
-                        mid - (hh + 8.0) / 2.0 + 4.0,
-                    )?;
-                }
+                scene.with_owner(owner, |scene| {
+                    scene.line(vec![pt(left, mid), pt(right, mid)], false)?;
+                    if !label.is_empty() {
+                        let (w, hh) = text::dimensions(m, label)?;
+                        let bx = (left + right) / 2.0 - (w + 24.0) / 2.0;
+                        scene.rect(
+                            Bounds {
+                                x: bx,
+                                y: mid - (hh + 8.0) / 2.0,
+                                width: w + 24.0,
+                                height: hh + 8.0,
+                            },
+                            &m.presentation.background_color,
+                            "divider",
+                        )?;
+                        text::draw(scene, m, label, bx + 12.0, mid - (hh + 8.0) / 2.0 + 4.0)?;
+                    }
+                    Ok(())
+                })?;
             }
             Event::Delay(label) => {
                 if !label.is_empty() {
                     let (w, hh) = text::dimensions(m, label)?;
                     let cx = (x[0] + x[n - 1]) / 2.0;
-                    text::draw(&mut scene, m, label, cx - w / 2.0, y + (h - hh) / 2.0)?;
+                    scene.with_owner(owner, |scene| {
+                        text::draw(scene, m, label, cx - w / 2.0, y + (h - hh) / 2.0)
+                    })?;
                 }
             }
             Event::Ref { first, last, label } => {
@@ -474,33 +493,37 @@ pub(crate) fn layout(
                 let hi = x[*first].max(x[*last]);
                 let width = (hi - lo + 24.0).max(w + 36.0);
                 let bx = (lo + hi) / 2.0 - width / 2.0;
-                scene.rect(
-                    Bounds {
-                        x: bx,
-                        y,
-                        width,
-                        height: hh + 16.0,
-                    },
-                    "#ffffff",
-                    "ref",
-                )?;
                 let (tag_w, _) = text::dimensions(m, "ref")?;
-                text::draw(&mut scene, m, "ref", bx + 8.0, y + 8.0)?;
-                text::draw(&mut scene, m, label, bx + 16.0 + tag_w, y + 8.0)?;
+                scene.with_owner(owner, |scene| {
+                    scene.rect(
+                        Bounds {
+                            x: bx,
+                            y,
+                            width,
+                            height: hh + 16.0,
+                        },
+                        "#ffffff",
+                        "ref",
+                    )?;
+                    text::draw(scene, m, "ref", bx + 8.0, y + 8.0)?;
+                    text::draw(scene, m, label, bx + 16.0 + tag_w, y + 8.0)
+                })?;
             }
             Event::FragmentEnd => {
-                let (start, depth) = fragments.pop().expect("validated fragment");
+                let (start, depth, start_idx) = fragments.pop().expect("validated fragment");
                 let inset = (depth as f64 * 4.0).min((right - left) / 4.0);
-                scene.rect(
-                    Bounds {
-                        x: left + inset,
-                        y: start,
-                        width: right - left - inset * 2.0,
-                        height: y - start + h,
-                    },
-                    "none",
-                    "fragment",
-                )?;
+                scene.with_owner(Owner::Group(start_idx), |scene| {
+                    scene.rect(
+                        Bounds {
+                            x: left + inset,
+                            y: start,
+                            width: right - left - inset * 2.0,
+                            height: y - start + h,
+                        },
+                        "none",
+                        "fragment",
+                    )
+                })?;
             }
         }
     }

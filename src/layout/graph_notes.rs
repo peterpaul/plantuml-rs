@@ -4,7 +4,7 @@
 //! beside a node directly, which keeps the shared geometry free of side constraints.
 use super::graph_core::{AttachmentPolicy, EdgeGeometry, GraphEdgeSpec};
 use super::text;
-use crate::{Bounds, Diagnostic, GraphNote, GraphNoteSide, Scene, TextMeasurer};
+use crate::{Bounds, Diagnostic, GraphNote, GraphNoteSide, Owner, Scene, TextMeasurer};
 
 /// Padding between a note's text and its box edge.
 const PAD: f64 = 6.0;
@@ -49,10 +49,12 @@ pub(crate) fn draw(
     note_nodes: &[Bounds],
     note_routes: &[EdgeGeometry],
 ) -> Result<(), Diagnostic> {
-    for ((note, b), route) in notes.iter().zip(note_nodes).zip(note_routes) {
-        scene.line(route.points.clone(), true)?;
-        scene.rect(*b, "#fef9c3", "note")?;
-        text::draw(scene, m, &note.text, b.x + PAD, b.y + PAD)?;
+    for (k, ((note, b), route)) in notes.iter().zip(note_nodes).zip(note_routes).enumerate() {
+        scene.with_owner(Owner::Note(k), |scene| {
+            scene.line(route.points.clone(), true)?;
+            scene.rect(*b, "#fef9c3", "note")?;
+            text::draw(scene, m, &note.text, b.x + PAD, b.y + PAD)
+        })?;
     }
     Ok(())
 }
