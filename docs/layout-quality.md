@@ -785,3 +785,27 @@ Canvas width is unchanged everywhere; only height falls. The surface column (can
 Visual check (rsvg-convert, scratch): the hexagons read as decisions and hold their labels. Branch labels stay clear of the hexagon and of the note boxes in `activity-notes`. The `retry` loop in `activity-repeat` routes as before.
 
 Remaining: branch labels still sit below the decision, not at its side corners (the S4 goal). Canvas height falls 11%, not the 35% the S4 goal asks for; the rest of the height is action size and row gaps, which are a separate slice. The rhombus merge diamond is unchanged.
+
+## Sequence spacing and row pitch (S5a)
+
+Measured from PlantUML 1.2026.10 (`plantuml.jar`, SHA-256 `142e5069…c2739d4`, development reference only). Two participants with short labels sit 49.675 apart, so the box gap is 10 (`API` 36.565 wide, `Web` 42.786). A third participant `Store` (47.462 wide) sits 55.125 from `Web`. Consecutive one-line messages are 28.949 apart. Each extra label line adds 14.949. The last baseline of a label sits 4.755 above its arrow. A label wider than the gap forces the gap to label width + 24 (`again`, 31.808 at 13 pt, gives 55.808). Our message labels are 14 pt, not 13 pt, so the label-driven gap is measured against our own widths.
+
+Before (HEAD `3a843e3`): gap 120.000, row pitch 47.641, label baseline 27.0 above the arrow. After: gap 49.68, row pitch 28.94, baseline 4.75 above the arrow.
+
+Rule: adjacent lifelines sit half a box on each side plus a 10-unit box gap, plus the depth allowance for activations. Actor columns keep their 70-unit minimum. A message's label needs its lifeline span to be at least label width + 24, and every lifeline it crosses must clear that end, so no label runs through a lifeline. A one-line message row is label height + 9.3, and the arrow sits 8 above the row bottom. The label's last baseline sits 4.75 above the arrow. Self-messages and notes keep their old row heights.
+
+Failing-first (`tests/sequence.rs`, red at `3a843e3`): `adjacent_lifeline_gap_matches_plantuml_for_short_labels` saw 120.000 against 49.675. `consecutive_message_row_pitch_matches_plantuml` saw 47.641 against 28.949. `spanning_label_clears_the_lifeline_it_crosses` failed at HEAD. All three pass now.
+
+Snapshot (`tools/svg_snapshot.sh`, 61 SVGs, HEAD against after): three SVGs changed and 58 are byte-identical. The changed ones are `sequence`, `sequence-extended` and `sequence-notes`. No reference fixture changed.
+
+| Example | Canvas before | Canvas after | Surface | Bends | Crossings | Overlap | Label clarity | Own-route crossings | Length |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| sequence | 462.87 x 687.77 | 407.08 x 594.27 | 318347 to 241917 | 1 to 1 | 0 to 0 | 0 to 0 | 0 to 0 | 0 to 0 | 694.5 to 593.4 |
+| sequence-extended | 439.52 x 653.77 | 421.59 x 578.97 | 287341 to 244087 | 3 to 3 | 0 to 0 | 0 to 0 | 0 to 0 | 0 to 0 | 847.2 to 811.3 |
+| sequence-notes | 686.24 x 542.77 | 632.31 x 467.97 | 372469 to 295901 | 0 to 0 | 0 to 0 | 0 to 0 | 0 to 0 | 0 to 0 | 554.7 to 446.9 |
+
+Label adjacency (mean, max distance to own route): `sequence` 24.0 to 1.8, `sequence-notes` 24.0 to 1.8, `sequence-extended` mean 24.0 to 6.2 with its max unchanged at 24.0 (`15. Normalize`, a self-message). Spacing ratchets (violating pairs) stay at 0 and clarity and own-route baselines are unchanged, so no ratchet was lowered. The label report and quality report differ from HEAD only in the three sequence rows.
+
+Visual check (rsvg-convert, scratch): the three changed examples read as before. Labels sit on their arrows, lifelines do not cross labels in the changed examples, and the `alt [valid request]` label still sits on the `Web client` lifeline as it did before (known, outside this slice).
+
+Remaining: the 70-unit left gutter (first lifeline at 55 plus half a box) and the 24-unit canvas margin are not PlantUML's 10-unit margin; footbox is still missing; self-messages keep their old row height; message labels stay 14 pt where PlantUML uses 13 pt, so wide labels are about 8% wider than PlantUML's.

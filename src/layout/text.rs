@@ -192,6 +192,20 @@ pub(crate) fn dimensions(
     }
     Ok((width, height))
 }
+/// Distance from the top of `text` to the baseline of its last line, as [`draw`] places lines.
+pub(crate) fn last_baseline(
+    m: &TextLayout<'_, impl TextMeasurer>,
+    text: &str,
+) -> Result<f64, Diagnostic> {
+    let mut top = 0.0;
+    let mut baseline = 0.0;
+    for line in text.split('\n') {
+        let metrics = measure(m, line)?;
+        baseline = top + metrics.ascent;
+        top += metrics.ascent + metrics.descent + 4.0;
+    }
+    Ok(baseline)
+}
 /// Draws `text` horizontally centered in `[x, x + width]` with its top at `top`. Returns the
 /// height the text occupies, so callers can stack the next line below it.
 pub(crate) fn draw_centered(

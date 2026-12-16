@@ -693,4 +693,77 @@ mod participant_box {
             );
         }
     }
+
+    /// Measured from PlantUML 1.2026.10 (`plantuml.jar`, SHA-256 142e5069...). Participant
+    /// boxes are centred on their lifelines. With short labels, the lifeline distance of two
+    /// adjacent participants is the sum of their half box widths plus a 10-unit box gap:
+    /// API (36.565) and Web (42.786) sit 49.675 apart.
+    const JAR_GAP_API_WEB: f64 = 49.675;
+    /// Consecutive single-line messages are 28.949 apart (arrow to arrow).
+    const JAR_ROW_PITCH: f64 = 28.949;
+    const SPACING_TOLERANCE: f64 = 2.0;
+
+    fn lifeline_x(scene: &Scene, label: &str) -> f64 {
+        let boxes = common::rects_with_role(scene, &["participant"]);
+        let texts = common::text_bounds(scene, label);
+        assert_eq!(texts.len(), 1, "{label}: one label");
+        let t = texts[0];
+        boxes
+            .iter()
+            .find(|b| b.x <= t.x && t.x <= b.x + b.width)
+            .map(|b| b.x + b.width / 2.0)
+            .unwrap_or_else(|| panic!("{label}: no participant box holds its label"))
+    }
+
+    /// Y of every horizontal solid message arrow, top to bottom.
+    fn arrow_rows(scene: &Scene) -> Vec<f64> {
+        let mut rows: Vec<f64> = common::polylines_with(scene, false)
+            .iter()
+            .filter(|p| p.len() == 2 && (p[0].y - p[1].y).abs() < 1e-9 && p[0].x != p[1].x)
+            .map(|p| p[0].y)
+            .collect();
+        rows.sort_by(f64::total_cmp);
+        rows
+    }
+
+    #[test]
+    fn adjacent_lifeline_gap_matches_plantuml_for_short_labels() {
+        let p = laid_out("@startuml\nparticipant API\nparticipant Web\nAPI -> Web: hi\n@enduml");
+        let scene = &p.scenes()[0];
+        let gap = lifeline_x(scene, "Web") - lifeline_x(scene, "API");
+        assert!(
+            (gap - JAR_GAP_API_WEB).abs() <= SPACING_TOLERANCE,
+            "API-Web lifeline gap {gap:.3}, PlantUML {JAR_GAP_API_WEB}"
+        );
+    }
+
+    #[test]
+    fn consecutive_message_row_pitch_matches_plantuml() {
+        let p = laid_out(
+            "@startuml\nparticipant API\nparticipant Web\nAPI -> Web: hi\nWeb -> API: back\n@enduml",
+        );
+        let rows = arrow_rows(&p.scenes()[0]);
+        assert_eq!(rows.len(), 2, "two message arrows: {rows:?}");
+        let pitch = rows[1] - rows[0];
+        assert!(
+            (pitch - JAR_ROW_PITCH).abs() <= SPACING_TOLERANCE,
+            "row pitch {pitch:.3}, PlantUML {JAR_ROW_PITCH}"
+        );
+    }
+
+    /// A message across a middle participant must not run its label through that lifeline.
+    #[test]
+    fn spanning_label_clears_the_lifeline_it_crosses() {
+        let p = laid_out(
+            "@startuml\nparticipant A\nparticipant B\nparticipant C\nA -> C: a fairly long message label\n@enduml",
+        );
+        let scene = &p.scenes()[0];
+        let label = common::text_bounds(scene, "a fairly long message label")[0];
+        let middle = lifeline_x(scene, "B");
+        assert!(
+            middle >= label.x + label.width + 6.0,
+            "label ends at {:.3}, lifeline B at {middle:.3}",
+            label.x + label.width
+        );
+    }
 }

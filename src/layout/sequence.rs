@@ -12,6 +12,15 @@ const BOX_PAD_X: f64 = 14.0;
 /// Vertical padding of a participant box around its label block, which includes the 4-unit
 /// leading `text::dimensions` adds per line.
 const BOX_PAD_Y: f64 = 10.0;
+/// Free space between two adjacent participant boxes (PlantUML 1.2026.10 measures 10).
+const BOX_GAP: f64 = 10.0;
+/// Clear space between a message label's end and the next lifeline it must not touch.
+const LABEL_CLEARANCE: f64 = 24.0;
+/// Extra row height above a one-line message label, so that consecutive messages are 28.95
+/// apart (PlantUML 1.2026.10 measures 28.949 for one-line labels).
+const MESSAGE_ROW_GAP: f64 = 9.3;
+/// Baseline of a message label above its arrow (PlantUML 1.2026.10 measures 4.755).
+const LABEL_ARROW_GAP: f64 = 4.75;
 
 /// Header glyph for a non-plain participant kind, drawn inside a 14 by 14 square at `(x, y)`.
 /// Only existing primitives are used: ellipses and polylines.
@@ -119,8 +128,13 @@ pub(crate) fn layout(
             ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
             _ => GLYPH_INSET,
         };
-        // Spacing keeps the minimum column width; the drawn box fits its label (see below).
-        widths.push((w + 24.0 + inset).max(70.0));
+        // Spacing basis: a box is its label plus padding, so adjacent lifelines sit half a box
+        // apart plus `BOX_GAP`. Actor columns keep their 70-unit minimum.
+        widths.push(if p.actor {
+            (w + 24.0).max(70.0)
+        } else {
+            w + BOX_PAD_X + inset
+        });
         heights.push(h + if p.actor { 65.0 } else { 20.0 });
         label_sizes.push((w, h));
     }
@@ -153,7 +167,11 @@ pub(crate) fn layout(
                 let left = (*from).min(*to);
                 let right = (*from).max(*to);
                 if left != right {
-                    constraints[right].push((left, w + 36.0));
+                    // The label starts 12 right of the left lifeline. Every lifeline it spans,
+                    // the right one included, must clear its end by `LABEL_CLEARANCE`.
+                    for constraint in &mut constraints[left + 1..=right] {
+                        constraint.push((left, w + LABEL_CLEARANCE));
+                    }
                 } else if right + 1 < n {
                     constraints[right + 1].push((right, w + 65.0 + depth[*from] as f64 * 5.0));
                 }
@@ -183,7 +201,11 @@ pub(crate) fn layout(
         x[i] = if i == 0 {
             (widths[i] / 2.0 + 55.0).max(lead)
         } else {
-            x[i - 1] + widths[i - 1] / 2.0 + widths[i] / 2.0 + 50.0 + max_depth[i - 1] as f64 * 5.0
+            x[i - 1]
+                + widths[i - 1] / 2.0
+                + widths[i] / 2.0
+                + BOX_GAP
+                + max_depth[i - 1] as f64 * 5.0
         };
         for &(left, gap) in &constraints[i] {
             x[i] = x[i].max(x[left] + gap);
@@ -209,9 +231,12 @@ pub(crate) fn layout(
                 to,
                 ..
             } => {
-                text::dimensions(m, &message_label(label, *number))?.1
-                    + 28.0
-                    + if from == to { 18.0 } else { 0.0 }
+                let text_h = text::dimensions(m, &message_label(label, *number))?.1;
+                if from == to {
+                    text_h + 28.0 + 18.0
+                } else {
+                    text_h + MESSAGE_ROW_GAP
+                }
             }
             Event::Note { label, .. }
             | Event::SideNote { label, .. }
@@ -406,8 +431,10 @@ pub(crate) fn layout(
                             *dashed,
                         )
                     })?;
+                    // The last line's baseline sits `LABEL_ARROW_GAP` above the arrow.
+                    let label_top = yy - LABEL_ARROW_GAP - text::last_baseline(m, &label)?;
                     scene.with_owner(Owner::EdgeLabel(idx), |scene| {
-                        text::draw(scene, m, &label, x[*from].min(x[*to]) + 12.0, y)
+                        text::draw(scene, m, &label, x[*from].min(x[*to]) + 12.0, label_top)
                     })?;
                 }
             }
