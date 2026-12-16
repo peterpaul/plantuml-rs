@@ -64,3 +64,29 @@ fn skip_routes_with_ordered_endpoints_do_not_cross() {
         "skip routes must nest without crossing"
     );
 }
+
+// Rank-skipping routes B->D and A->C (over the chain A->B->C->D) are declared in an order that
+// the current skip-lane assignment resolves with one proper crossing between the two routes.
+// They should be routed without crossing.
+const SKIP_CROSS_CHAIN: &str = "@startuml
+class A
+class B
+class C
+class D
+A --> B
+B --> C
+C --> D
+B --> D
+A --> C
+@enduml
+";
+
+#[test]
+fn skip_routes_sharing_a_lane_do_not_cross() {
+    let found = routes("skip-cross-chain", SKIP_CROSS_CHAIN);
+    assert_eq!(
+        count_crossings(&found),
+        0,
+        "skip routes B->D and A->C must not cross in the shared lane"
+    );
+}
