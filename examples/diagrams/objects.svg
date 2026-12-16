@@ -7,14 +7,14 @@
 <text x="180.28" y="199.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
 <text x="136.96" y="274.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">many</text>
 <text x="136.96" y="230.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">places</text>
-<polyline fill="none" points="112.94,368.77 112.94,412.41 164.30,412.41 164.30,538.97 "/>
+<polyline fill="none" points="112.94,368.77 112.94,440.05 164.30,440.05 164.30,538.97 "/>
 <polygon fill="#334155" points="112.94,368.77 108.94,375.77 112.94,382.77 116.94,375.77 "/>
 <text x="118.94" y="397.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1</text>
 <text x="170.30" y="516.00" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">1..*</text>
-<text x="118.94" y="429.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">contains</text>
-<polyline fill="none" points="185.03,333.12 201.03,333.12 201.03,440.05 148.98,440.05 148.98,368.77 "/>
+<text x="118.94" y="456.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">contains</text>
+<polyline fill="none" points="185.03,333.12 201.03,333.12 201.03,412.41 148.98,412.41 148.98,368.77 "/>
 <polygon fill="#334155" points="148.98,368.77 153.48,377.77 144.48,377.77 "/>
-<text x="154.98" y="456.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">revises</text>
+<text x="154.98" y="429.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">revises</text>
 <polyline fill="none" points="131.63,538.97 131.63,467.69 42.00,467.69 42.00,241.84 121.64,241.84 121.64,170.56 " stroke-dasharray="6 4"/>
 <polygon fill="#334155" points="121.64,170.56 126.14,179.56 117.14,179.56 "/>
 <text x="48.00" y="484.36" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">ships to</text>
