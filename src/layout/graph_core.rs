@@ -1457,11 +1457,13 @@ fn place_gap_tracks(gap: &mut Gap, edges: &[GraphEdgeSpec]) {
 const TRACK_SEARCH_BUDGET: usize = 4_000_000;
 
 /// Reorders the tracks of each gap that holds a rank-skipping track to the order with the fewest
-/// collinear overlaps, then the fewest crossings, between the modelled routes. Every modelled
-/// track of the gap is permuted when there are at most `MAX_MIXED_TRACKS`; otherwise only its
-/// skip tracks are, when there are at most `MAX_TRACKS` of those. Gaps are visited in index
-/// order and the work is bounded by `TRACK_SEARCH_BUDGET`, so the result is deterministic. Track
-/// heights and gap heights are unchanged by a reorder.
+/// collinear overlaps, then the fewest parallel near-overlaps, then the fewest crossings, between
+/// the modelled routes. A gap without a rank-skipping track is searched only when its current
+/// order has a parallel near-overlap (spacing value above zero). Every modelled track of the gap
+/// is permuted when there are at most `MAX_MIXED_TRACKS`; otherwise only its skip tracks are, when
+/// there are at most `MAX_TRACKS` of those. Gaps are visited in index order and the work is
+/// bounded by `TRACK_SEARCH_BUDGET`, so the result is deterministic. Track heights and gap heights
+/// are unchanged by a reorder.
 fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option<TrackPath>]) {
     let routes: Vec<(usize, TrackPath)> = paths
         .iter()
@@ -1518,13 +1520,10 @@ fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option
                 .collect()
         };
         let (all, skips) = (modelled(false), modelled(true));
-        if skips.is_empty() {
-            continue;
-        }
         let slots = if all.len() <= MAX_MIXED_TRACKS {
             all
         } else {
-            skips
+            skips.clone()
         };
         if !(2..=MAX_TRACKS).contains(&slots.len()) {
             continue;
@@ -1566,6 +1565,23 @@ fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option
             fixed_segments.extend(segments(&line(&ys, &routes[r]), r));
         }
         fixed_segments.retain(|seg| meets(seg.bounds(), reach));
+        if skips.is_empty() {
+            // Without a rank-skipping route the gap is searched only when its current order
+            // holds a parallel near-overlap between varying segments and their neighbours.
+            let mut current = Vec::with_capacity(varying);
+            for &r in &moving {
+                let p = routes[r].1;
+                current.extend(
+                    segments(&line(&ys, &routes[r]), r)
+                        .enumerate()
+                        .filter(|(k, _)| p.varies(g, *k))
+                        .map(|(_, seg)| seg),
+                );
+            }
+            if varying_cost(&current, &fixed_segments, None).1 == 0 {
+                continue;
+            }
+        }
         let orders: usize = (1..=slots.len()).product();
         let work = orders.saturating_mul(varying * (varying + fixed_segments.len()));
         if work > budget {

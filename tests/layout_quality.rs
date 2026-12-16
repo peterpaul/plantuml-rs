@@ -765,7 +765,7 @@ const SPACING_BASELINE: &[(&str, usize, f64)] = &[
     ("component-packages", 0, 0.0),
     ("components", 0, 0.0),
     ("cyclic-classes", 0, 0.0),
-    ("endpoint-labels", 1, 64.00),
+    ("endpoint-labels", 0, 0.0),
     ("mindmap", 0, 0.0),
     ("objects", 0, 0.0),
     ("sequence", 0, 0.0),
@@ -773,7 +773,7 @@ const SPACING_BASELINE: &[(&str, usize, f64)] = &[
     ("sequence-notes", 0, 0.0),
     ("state", 0, 0.0),
     ("usecase-boundary", 0, 0.0),
-    ("usecases", 1, 12.95),
+    ("usecases", 0, 0.0),
 ];
 
 #[test]

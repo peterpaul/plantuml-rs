@@ -393,6 +393,35 @@ Not fixed by this slice, unchanged (byte-identical SVGs): `endpoint-labels` (1 p
 
 Acceptance: the rule "spacing pairs drop to zero in every example where nonzero" is narrowed to the examples whose violations are reachable by track order. Two examples remain nonzero, as listed above. No example gained a crossing, an overlap or a bend; clarity fell in `state` and did not rise anywhere; adjacency did not change; length did not change.
 
+### Fixed-x spacing
+
+Status: the four violating pairs left after the track-order slice are fixed. `SPACING_BASELINE` is ratcheted to 0 for `endpoint-labels` and `usecases`. Fixtures have no ratchet table; their values are recorded here. Crossing baseline `endpoint-labels` (`tests/crossings.rs`) lowered from 8 to 2 by this change.
+
+Diagnosis (HEAD `563cb65`). The segments are placed by the track assignment of their gap, not by the port offsets. Port x values are spread evenly over each side of a node (`graph_core.rs`, attachments) and are correct; the near-overlap comes from two vertical runs of different routes that overlap in y, one leaving a port and one entering another, whose horizontal tracks are in the wrong order.
+
+- `endpoint-labels`: the source port of `Parent -> ChildC` (x 221.33, from the bottom of `Parent`) and the target port of `Parent -> ChildB` (x 222.00, top of `ChildB`) run in y 293 to 305 in gap 1. Gap 1 has no rank-skipping route, so `refine_skip_tracks` never reordered its tracks.
+- `usecases`: the `include` route and the self loop `retry` of `Place order` share the Cardinal bottom midpoint (stub at y 579.83), and the loop's drop (x 216.29) runs 5.53 from the `include` descent into `Validate payment` (x 210.76) in y 604 to 631. Their tracks are in a gap with no rank-skipping route, so it was never searched.
+- `component-self-parallel` and `object-self-parallel`: the source port of the second `Worker -> Store` (`Node -> Peer`) at x 74.2 and the target port of the first at x 76.5 (`Peer` top) run in y 126 to 154 in gap 1. Gap 1 holds only adjacent and self-loop routes, so it was never searched. Swapping the two horizontal tracks removes the overlap; the port x values stay.
+
+Fix: `refine_skip_tracks` (`src/layout/graph_core.rs`) searches a gap with no rank-skipping route when its current order holds a parallel near-overlap (spacing value above zero among its varying segments). The search itself is unchanged: same permutations, same cost tuple `(overlaps, spacing, crossings, length)`, same budget, identity kept on ties. Gaps without a violation keep their order, so every other SVG is byte-identical. No port, column, label or metric code changed.
+
+Failing-first. Regression tests in `tests/crossing_routes.rs` (`endpoint_labels_routes_keep_parallel_spacing`, `usecases_routes_keep_parallel_spacing`, `component_self_parallel_routes_keep_parallel_spacing`, `object_self_parallel_routes_keep_parallel_spacing`). HEAD: all four red with the values above (gaps 0.67, 5.53, 4.21, 2.30; overlaps 12.00, 27.64, 27.64, 27.64). After: green.
+
+Before and after (temporary measurement harness, not committed, over all 61 examples and reference fixtures, HEAD vs this slice). Only these four rows changed; every other input has identical metrics and an identical SVG.
+
+| File | Spacing pairs / value | Crossings | Overlap | Bends | Length | Clarity violations | Adjacency mean / max |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `examples/diagrams/endpoint-labels` | 1 / 64.00 to 0 / 0.00 | 8 to 2 | 0 to 0 | 11 to 11 | 2349.92 to 2277.92 | 5 to 5 | 56.71 / 134.20 to same |
+| `examples/diagrams/usecases` | 1 / 12.95 to 0 / 0.00 | 0 to 0 | 0 to 0 | 27 to 27 | 1457.44 to 1402.16 | 1 to 0 | 1.49 / 4.00 to same |
+| `tests/reference/graph-families/component-self-parallel` | 1 / 49.45 to 0 / 0.00 | 4 to 0 | 0 to 0 | 9 to 9 | 675.06 to 675.06 | 3 to 0 | 1.50 / 4.00 to same |
+| `tests/reference/structural-expansion/object-self-parallel` | 1 / 102.27 to 0 / 0.00 | 4 to 0 | 0 to 0 | 9 to 9 | 675.51 to 675.51 | 3 to 0 | 1.00 / 4.00 to same |
+
+No crossing, overlap or bend increased anywhere. Length did not increase. Clarity and adjacency did not get worse anywhere. Changed SVGs (`tools/svg_snapshot.sh`, 61 inputs): the four files in the table only.
+
+Visual check (`rsvg-convert`, scratch only): `usecases` separates the `include` descent from the `retry` loop. `object-self-parallel` routes `reply` around the `second` route. `endpoint-labels` and `component-self-parallel` show no new crossings. Route and label overlaps that predate this slice remain: endpoint labels such as `many many many many` are still crossed by vertical runs, and the `include` label of `usecases` touches its own dashed route. Label placement is out of scope here and was not changed.
+
+Limits: a gap without a rank-skipping route is searched only when it has at most `MAX_MIXED_TRACKS` modelled tracks, as for skip gaps; a larger gap with a violation is still left as it is.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

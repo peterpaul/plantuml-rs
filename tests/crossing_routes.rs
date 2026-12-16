@@ -226,3 +226,50 @@ fn state_example_routes_keep_parallel_spacing() {
         report.violations
     );
 }
+
+// Parallel routes whose verticals sit in one gap without a rank-skipping route were never
+// reordered by the track-order search, so they kept a near-overlap (`docs/layout-quality.md`,
+// "Fixed-x spacing"). Each case below had at least one violating pair at HEAD.
+fn assert_parallel_spacing(name: &str, source: &str) {
+    let found = routes(name, source);
+    let report = common::spacing::parallel_spacing(&found);
+    assert_eq!(
+        report.pairs,
+        0,
+        "{name}: parallel routes closer than {} units: {:?}",
+        common::spacing::MIN_PARALLEL_GAP,
+        report.violations
+    );
+}
+
+#[test]
+fn endpoint_labels_routes_keep_parallel_spacing() {
+    assert_parallel_spacing(
+        "endpoint-labels",
+        include_str!("../examples/diagrams/endpoint-labels.puml"),
+    );
+}
+
+#[test]
+fn usecases_routes_keep_parallel_spacing() {
+    assert_parallel_spacing(
+        "usecases",
+        include_str!("../examples/diagrams/usecases.puml"),
+    );
+}
+
+#[test]
+fn component_self_parallel_routes_keep_parallel_spacing() {
+    assert_parallel_spacing(
+        "component-self-parallel",
+        include_str!("../tests/reference/graph-families/component-self-parallel.puml"),
+    );
+}
+
+#[test]
+fn object_self_parallel_routes_keep_parallel_spacing() {
+    assert_parallel_spacing(
+        "object-self-parallel",
+        include_str!("../tests/reference/structural-expansion/object-self-parallel.puml"),
+    );
+}

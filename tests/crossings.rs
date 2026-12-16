@@ -62,5 +62,5 @@ fn components_matches_heuristic_baseline() {
 
 #[test]
 fn endpoint_labels_matches_heuristic_baseline() {
-    assert_eq!(example_crossings("endpoint-labels"), 8);
+    assert_eq!(example_crossings("endpoint-labels"), 2);
 }
