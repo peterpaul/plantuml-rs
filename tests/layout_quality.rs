@@ -63,7 +63,7 @@ const CLARITY_BASELINE: &[(&str, usize)] = &[
     ("c4-container", 2),
     ("c4-context", 0),
     ("class-packages", 0),
-    ("class-routing", 3),
+    ("class-routing", 2),
     ("classes", 0),
     ("classes-extended", 0),
     ("component-packages", 0),

@@ -349,12 +349,14 @@ fn nearest_free_x(search: &Search<'_>) -> Option<Bounds> {
     let (w, h) = (current.width, current.height);
     let track = current.y - CLEAR;
     let (y0, y1) = (current.y, current.y + h);
-    // The labelled run: the horizontal own segment one `CLEAR` above the band that overlaps the
-    // label in x.
+    // The labelled run: the horizontal own segment one `CLEAR` above the band that the label hangs
+    // from, i.e. that contains the left vertical at `x - LABEL_INSET`. The label may stand beyond
+    // the run's right end (a short run), so overlap with the run is tested for the candidate.
+    let hang = current.x - LABEL_INSET;
     let run = edges[own].points.windows(2).find_map(|seg| {
         let (a, b) = (seg[0], seg[1]);
-        let overlaps = a.x.min(b.x) < current.x + w && current.x < a.x.max(b.x);
-        ((a.y - b.y).abs() < EPS && (a.y - track).abs() < EPS && overlaps)
+        let contains = a.x.min(b.x) - EPS <= hang && hang <= a.x.max(b.x) + EPS;
+        ((a.y - b.y).abs() < EPS && (a.y - track).abs() < EPS && contains)
             .then(|| (a.x.min(b.x), a.x.max(b.x)))
     })?;
     let (lo, hi) = (min_x.max(run.0 - w), (max_x - w).min(run.1));
