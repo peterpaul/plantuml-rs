@@ -17,7 +17,7 @@
 <text x="841.36" y="567.75" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Uses</text>
 <polyline fill="none" points="706.30,520.32 706.30,639.29 754.61,639.29 754.61,686.93 "/>
 <polyline fill="none" points="750.11,677.93 754.61,686.93 759.11,677.93 "/>
-<text x="712.30" y="655.97" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Gets account information from</text>
+<text x="550.04" y="655.97" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Gets account information from</text>
 <polyline fill="none" points="245.23,686.93 245.23,574.72 96.90,574.72 96.90,204.60 "/>
 <polyline fill="none" points="101.40,213.60 96.90,204.60 92.40,213.60 "/>
 <text x="102.90" y="591.39" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mails to</text>

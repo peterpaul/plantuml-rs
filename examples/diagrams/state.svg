@@ -15,7 +15,7 @@
 <text x="165.27" y="307.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
 <polyline fill="none" points="102.85,431.12 102.85,510.41 134.04,510.41 134.04,589.69 "/>
 <polygon fill="#334155" points="134.04,589.69 129.54,580.69 138.54,580.69 "/>
-<text x="108.85" y="527.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">error</text>
+<text x="104.48" y="527.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">error</text>
 <polyline fill="none" points="111.37,589.69 111.37,538.05 42.00,538.05 42.00,250.92 121.61,250.92 121.61,226.92 "/>
 <polygon fill="#334155" points="121.61,226.92 126.11,235.92 117.11,235.92 "/>
 <text x="48.00" y="554.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reset</text>

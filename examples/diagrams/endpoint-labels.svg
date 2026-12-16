@@ -18,7 +18,7 @@
 <polygon fill="#334155" points="205.00,119.28 209.50,128.28 200.50,128.28 "/>
 <text x="258.00" y="218.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">self</text>
 <text x="211.00" y="242.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">loop</text>
-<text x="211.00" y="297.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">itself</text>
+<text x="239.67" y="297.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">itself</text>
 <polyline fill="none" points="376.33,486.97 376.33,320.77 237.67,320.77 237.67,119.28 "/>
 <polygon fill="#334155" points="237.67,119.28 242.17,128.28 233.17,128.28 "/>
 <text x="382.33" y="393.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">back</text>

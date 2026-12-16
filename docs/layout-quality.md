@@ -499,7 +499,7 @@ Counts: 16 clean, 8 with a route-crossing label (`c4-container`, `c4-context`, `
 
 ## Label clearance
 
-Status: slices S1 to S4 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md) landed, with one correction to S3 (see Results). S5 (beside the own vertical) and S7 (example regeneration) are not done. Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`. The diagnosis below was measured at `855847e`.
+Status: slices S1 to S5 and S7 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md) landed (S6 docs are the Results and Remaining below). Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`. The diagnosis below was measured at `855847e`.
 
 ### Diagnosis
 
@@ -568,13 +568,27 @@ L7 (label clearance, slices S1 to S4 and the S3 correction). Measured with `test
 - Correction to S3 (`f4a6eb1`): the first S3 run looked for the labelled run by overlap with the label's current x. A label that stands beyond the right end of a short run (`first`, class-routing) found no run and was not moved. The run is now the one the label hangs from (it contains `x - 6`). Clarity of class-routing 3 to 2 (`first`), mean 6.0 to 5.8, nothing else changed.
 - Not met from the plan: `Corresponds` (c4-container) and the first `many many many many` (endpoint-labels, edge 0) cannot reach clarity 0 under these rules. The plan's clear position for `Corresponds` (x 0.1) would cross its own vertical at x 86.6, and its only touch position is not free (see Remaining). The endpoint mirror of the 149-unit label starts left of the canvas (x 17 against a minimum of 42), which the surface rule forbids. The plan expected 3 labels left after S5; the measured count after S4 is 10.
 
+### S5 and S7 results
+
+S5 (beside the own vertical, `12ac8d0`): an edge label that is still not clear and did not touch its own route moves to the side of a vertical of its own route, 6 units off it, overlapping it in y. The first candidate is the band y; otherwise the nearest free y along the vertical. Only edge labels take part: an endpoint label's adjacency is measured to its node, so the cap of 6 cannot hold for a label far from its node (`loop` at 110.6 stays). The y slide was the plan's first rule; the y-fixed narrowing was not needed.
+
+- Labels cleared (clarity 1 to 0, adjacency at most 6): `dispatch` (class-routing, 4.0 to 6.0), `requests` (cyclic-classes, 5.3 to 6.0), `Reads/writes [SQL]` (c4-container, 4.0 to 6.0). Reference fixtures with the same mechanism: `Publishes` (c4/c4-component, 4.0 to 2.0) and `Emits` (c4/c4-system, 6.0 to 6.0).
+- Labels at adjacency 0 are unchanged. Route polylines, ports and tracks are byte-identical: outside `<text>` lines, every changed SVG equals HEAD before S5.
+- Surface and length: unchanged for all 61 inputs (`quality` values equal). Canvas unchanged.
+- Ratchets lowered to measured values: `CLARITY_BASELINE` class-routing 2 to 1, cyclic-classes 1 to 0, c4-container 2 to 1. `OWN_CROSS_BASELINE` unchanged. `dispatch_true_owner_adjacency` now asserts the cleared state.
+
+S7 (example regeneration): nine committed examples differed from the output of the same HEAD code. Apart from `cyclic-classes`, whose canvas narrows 236.59 to 233.69, the differences are text lines only. They were regenerated from the release CLI with the input file argument and copied over `examples/diagrams`. The changed label texts, by file: `c4-component` `Signs in [JSON/HTTPS]`; `c4-container` `Uses [HTTPS]`, `Reads/writes [SQL]`; `c4-context` `Gets account information from`; `class-routing` `dispatch`, `many`, `first`; `cyclic-classes` `many`, `requests`, `produces`, `notifies`, `refund`; `endpoint-labels` `itself`; `objects` `contains`; `state` `error`; `usecases` `include`. Each moved along its own route. Unchanged examples are byte-identical to the regenerated output. The changed examples were rasterized with rsvg-convert and inspected.
+
 ### Remaining
+
+After S5 (clarity labels, measured with the owner rules; the list above is the S4 state and is superseded here for `dispatch`, `requests`, `Reads/writes [SQL]`):
+
+- `Corresponds` (c4-container, adjacency 0, own cross 1) and `second` (class-routing, adjacency 0, own cross 1): touching at adjacency 0, not moved.
+- `many many many many` (endpoint-labels, edge 0 and 1), `zero or more items` (endpoint-labels) and `loop` (endpoint-labels, adjacency 110.6): endpoint labels are not moved by S5 (the cap of 6 is measured to the node, which is not met).
+- `submit [valid] / begin` (state, adjacency 4.0), and the reference fixtures `state-implicit` `submit`, `state-labels` `event second`, `state-self-parallel` `complete` (adjacency 0) and `restart` (adjacency 0): not moved.
 
 Clarity labels (touched by a route of another edge), by mechanism:
 
-- `dispatch` (class-routing, adjacency 4.0, clarity 1): its clear position is beside its own vertical (S5, not done).
-- `requests` (cyclic-classes, adjacency 5.3, clarity 1): the same, S5 not done.
-- `Reads/writes [SQL]` (c4-container, adjacency 4.0, clarity 1): S5 not done.
 - `submit [valid] / begin` (state, adjacency 4.0, clarity 1): crossed by the `retry` route; no clear position found in its band.
 - `second` (class-routing, adjacency 0, clarity 1, own cross 1): touching at adjacency 0. It is not moved: no touch position in its band was free (not traced further).
 - `Corresponds` (c4-container, adjacency 0, clarity 1, own cross 1): its only touch position in the band (its own vertical at x 86.6, label at x 86.6) is not free. The plan's position x 0.1 would cross that vertical (the 87-unit label would span it).
