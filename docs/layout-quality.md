@@ -9,7 +9,7 @@ Status: decided. Applies to the orthogonal graph families (class, state, compone
 
 ## Priority order
 
-1. **Hard correctness (constraints, not scored).** No node overlap, no merged or collinear-overlapping routes between different edges, label clearance, terminals on the correct borders. Enforced by tests. Never traded for any metric below.
+1. **Hard correctness and the overlap tier.** No node overlap, no merged or collinear-overlapping routes between different edges, label clearance, terminals on the correct borders. Enforced by tests. Never traded for any metric below. The overlap tier also holds the **spacing** metric: parallel routes closer than `MIN_PARALLEL_GAP` are near-overlaps. Spacing is measured and ratcheted (`SPACING_BASELINE`) like overlap, but it is a scored metric, not a hard constraint, so it is listed here only because it belongs to the same near-overlap class. A spacing fix must never add an overlap or a crossing.
 2. **Edge crossings and label clarity.** Crossings: proper interior crossings between different routes, measured and ratcheted now. Clarity: a label touched by a route of another edge (see [label metrics](#metric-definitions)); crossings come first, so a clarity fix never adds a crossing.
 3. **Label adjacency.** Distance from a label to the entity it belongs to: its own edge route for edge labels, its node for endpoint labels. Measured from the scene owners; report only for now.
 4. **Bends.** 90-degree corners on routes. Used first as a tie-breaker where crossings are equal.
@@ -31,6 +31,7 @@ Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1
 | --- | --- | --- |
 | Crossings | Proper interior crossings between segments of different routes. | Ratchet: `CROSSING_BASELINE`, `ZERO_BASELINE` |
 | Overlap | Positive-length collinear overlap between different routes, except segments meeting at a terminal shared by both routes. | Ratchet: `OVERLAP_BASELINE` |
+| Spacing | Parallel segments of different routes at perpendicular gap `d` with `0 < d < MIN_PARALLEL_GAP` and positive projection overlap `L`; value `L * (MIN_PARALLEL_GAP - d)`. See [Spacing](#spacing). | Ratchet: `SPACING_BASELINE` (pairs and value) |
 | Bends | Per route, zero-length segments are dropped; a 90-degree corner counts 1, an exact reversal counts 2, any other direction change counts 1. | Ratchet: `BEND_BASELINE` |
 | Surface | Width times height of `Scene::bounds()`, the SVG canvas including the origin and the 24-unit margin. | Report and slice acceptance only |
 | Aspect | Height over width of the first scene's canvas. | Report only; never ratcheted, never used by layout |
@@ -309,6 +310,69 @@ Per-label true-owner values (adjacency, clarity), measured with the owner rules:
 - Parked fixture `LABEL_THROUGH_ROUTE` (state diagram in `crossing_routes.rs`, not an example; measured by a scratch test that is not committed): `progress` 4.0, 0; `error` 0.0, 1 (touches its own route and another route, the case the parked test targets); `finish` 4.0, 0.
 
 Remaining: endpoint labels and group-border routes are measured but not routed (track cost models edge labels only, see S4); two-point routes with a non-tip head are not routes for clarity; adjacency for an endpoint label on a group-border end uses the terminal only.
+
+## Spacing
+
+Status: measured at the spacing slice (no `src/` change, no SVG change). Ratcheted by `SPACING_BASELINE` in `tests/layout_quality.rs`. Re-measure with `cargo test --test layout_quality spacing_report -- --nocapture`. Implementation: `tests/common/spacing.rs`.
+
+### Definition
+
+- Two segments are compared only when they come from **different** edge routes (routes from `edge_routes`, as for crossings), and both are axis-aligned in the same direction (both horizontal or both vertical). Diagonal and zero-length segments are skipped.
+- Perpendicular gap `d` is the distance between the two lines. Projection overlap `L` is the positive length of the intersection of the two extents along the shared direction.
+- Violation: `0 < d < MIN_PARALLEL_GAP` and `L > 0`. Value of one violation: `L * (MIN_PARALLEL_GAP - d)`. Value of a diagram: sum over violations.
+- `d = 0` is exact overlap and stays in the overlap metric only. Crossing segments are not parallel and never count.
+- Shared-port pairs: a violating pair whose two routes have a terminal point in common (both routes leave the same port). They are counted in every violation total and reported separately in the `shared` column, so the share can be judged.
+- Minimum gap: the smallest `d` over all measured parallel pairs with `L > 0`, violating or not (`-` when there are none).
+
+### MIN_PARALLEL_GAP
+
+`MIN_PARALLEL_GAP = 6.0` scene units, which is half of the layout track pitch. The pitch is `TRACK = 12.0` (`src/layout/graph_core.rs`, vertical spacing between unlabeled tracks). Two parallel tracks at the pitch keep a full pitch of separation. The SVG stroke width is 1.3 (`src/adapters/svg.rs`), so a gap of 6 leaves about 4.7 units of clear space between two strokes, which is enough to read two lines as two. A gap below half a pitch means that the layout put two tracks in one another's way. The value is a documented fraction of the track pitch, not a tuned number: no layout code reads it. Changing it changes the baseline, so it must be re-measured if it moves.
+
+### Baseline
+
+Measured at this slice, all 24 examples. `pairs` = violating pairs, `value` as defined above, `shared` = violating pairs with a shared port.
+
+| Example | Pairs | Value | Min gap | Shared |
+| --- | ---: | ---: | ---: | ---: |
+| activity | 0 | 0.00 | 53.79 | 0 |
+| activity-fork | 0 | 0.00 | 75.28 | 0 |
+| activity-notes | 0 | 0.00 | 88.19 | 0 |
+| activity-repeat | 0 | 0.00 | 102.74 | 0 |
+| activity-swimlanes | 0 | 0.00 | 225.84 | 0 |
+| c4-component | 0 | 0.00 | 23.64 | 0 |
+| c4-container | 0 | 0.00 | 15.10 | 0 |
+| c4-context | 0 | 0.00 | 40.94 | 0 |
+| class-packages | 0 | 0.00 | 32.67 | 0 |
+| class-routing | 0 | 0.00 | 12.00 | 0 |
+| classes | 0 | 0.00 | 50.44 | 0 |
+| classes-extended | 0 | 0.00 | - | 0 |
+| component-packages | 0 | 0.00 | 31.08 | 0 |
+| components | 0 | 0.00 | 22.50 | 0 |
+| cyclic-classes | 0 | 0.00 | 14.00 | 0 |
+| endpoint-labels | 1 | 64.00 | 0.67 | 0 |
+| mindmap | 0 | 0.00 | 61.88 | 0 |
+| objects | 0 | 0.00 | 9.32 | 0 |
+| sequence | 0 | 0.00 | 71.64 | 0 |
+| sequence-extended | 0 | 0.00 | 47.64 | 0 |
+| sequence-notes | 0 | 0.00 | 142.92 | 0 |
+| state | 2 | 201.41 | 2.67 | 0 |
+| usecase-boundary | 0 | 0.00 | 12.00 | 0 |
+| usecases | 1 | 12.95 | 5.53 | 1 |
+
+Reference fixtures: 37 measured. Violations in 3 of them:
+
+| Fixture | Pairs | Value | Min gap | Shared |
+| --- | ---: | ---: | ---: | ---: |
+| tests/reference/graph-families/component-self-parallel.puml | 1 | 49.45 | 4.21 | 0 |
+| tests/reference/graph-families/state-pseudostates.puml | 1 | 234.75 | 0.08 | 0 |
+| tests/reference/structural-expansion/object-self-parallel.puml | 1 | 102.27 | 2.30 | 0 |
+
+The other 34 fixtures have no violation. Fixtures have no ratchet table; they are reported only.
+
+Worst pairs (by value) at this slice: `state-pseudostates` (fixture, value 234.75, gap 0.08) at x about 114.6 between routes 2 and 4; `state` (value 184.27, gap 2.67) at x about 134.0 and 136.7 between routes 4 and 6; `object-self-parallel` (fixture, value 102.27, gap 2.30) at x 74.2 and 76.5; `endpoint-labels` (value 64.00, gap 0.67) at x 221.3 and 222.0; `component-self-parallel` (fixture, value 49.45, gap 4.21) at x 73.8 and 78.1. Coordinates are scene units from the first scene; the routes are the edge routes of that scene.
+
+Reading: the violations are near-overlaps between parallel stretches. Two of the three violating fixtures are named `*-self-parallel`, so their pairs come from parallel self loops. Shared-port violations are rare (1 of 7 violating pairs, in `usecases`). The ratchet only lowers these numbers; a layout fix must not raise any value and must not add an overlap or a crossing.
+
 
 ## Future ideas
 

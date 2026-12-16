@@ -5,6 +5,7 @@ use plantuml_rs::*;
 pub mod crossings;
 pub mod labels;
 pub mod quality;
+pub mod spacing;
 const E: f64 = 0.01;
 pub fn rects_with_role(scene: &Scene, wanted: &[&str]) -> Vec<Bounds> {
     scene

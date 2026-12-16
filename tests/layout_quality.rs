@@ -632,3 +632,173 @@ fn example_scene_labels(name: &str) -> common::labels::LabelReport {
     }
     all
 }
+
+/// Parallel-spacing definition (`common::spacing`): distinct routes running parallel at a gap
+/// below `MIN_PARALLEL_GAP` with positive projection overlap are a violation.
+#[test]
+fn parallel_segments_closer_than_the_minimum_gap_violate() {
+    let a = vec![p(0.0, 0.0), p(0.0, 10.0)];
+    let b = vec![p(1.0, 2.0), p(1.0, 8.0)];
+    let report = common::spacing::parallel_spacing(&[a, b]);
+    assert_eq!(report.pairs, 1, "one violating pair");
+    assert!((report.min_gap.unwrap() - 1.0).abs() < 1e-9);
+    // Projection overlap 6, gap 1: 6 * (MIN_PARALLEL_GAP - 1).
+    let expected = 6.0 * (common::spacing::MIN_PARALLEL_GAP - 1.0);
+    assert!(
+        (report.value - expected).abs() < 1e-9,
+        "value {}",
+        report.value
+    );
+}
+
+#[test]
+fn parallel_segments_at_the_minimum_gap_or_wider_do_not_violate() {
+    let a = vec![p(0.0, 0.0), p(0.0, 10.0)];
+    let far = vec![p(10.0, 0.0), p(10.0, 10.0)];
+    let report = common::spacing::parallel_spacing(&[a.clone(), far]);
+    assert_eq!(report.pairs, 0);
+    assert_eq!(report.value, 0.0);
+    let at_minimum = vec![
+        p(common::spacing::MIN_PARALLEL_GAP, 0.0),
+        p(common::spacing::MIN_PARALLEL_GAP, 10.0),
+    ];
+    assert_eq!(common::spacing::parallel_spacing(&[a, at_minimum]).pairs, 0);
+}
+
+#[test]
+fn crossing_perpendicular_segments_are_not_spacing_violations() {
+    let h = vec![p(0.0, 0.0), p(10.0, 0.0)];
+    let v = vec![p(5.0, -5.0), p(5.0, 5.0)];
+    assert_eq!(common::spacing::parallel_spacing(&[h, v]).pairs, 0);
+}
+
+#[test]
+fn collinear_touching_at_an_endpoint_is_not_a_spacing_violation() {
+    let a = vec![p(0.0, 0.0), p(0.0, 10.0)];
+    let b = vec![p(0.0, 10.0), p(0.0, 20.0)];
+    let report = common::spacing::parallel_spacing(&[a, b]);
+    assert_eq!(report.pairs, 0, "gap 0 belongs to the overlap metric");
+    assert_eq!(report.value, 0.0);
+}
+
+#[test]
+fn violating_pair_from_a_shared_port_is_flagged_separately() {
+    // Both routes leave the port (0, 0); route B turns back to a track 3 units below route A.
+    let a = vec![p(0.0, 0.0), p(10.0, 0.0)];
+    let b = vec![p(0.0, 0.0), p(0.0, 3.0), p(10.0, 3.0)];
+    let report = common::spacing::parallel_spacing(&[a, b]);
+    assert_eq!(report.pairs, 1);
+    assert_eq!(
+        report.shared_port_pairs, 1,
+        "shared terminal marks the pair"
+    );
+}
+
+/// Prints the spacing metric per example and reference fixture (`--nocapture`), and the five
+/// worst violating pairs across examples and fixtures by value.
+#[test]
+fn spacing_report() {
+    use common::spacing::{SpacingPair, example_spacing, scene_spacing};
+    println!(
+        "{:<48} {:>8} {:>10} {:>9} {:>8}",
+        "input", "pairs", "value", "min gap", "shared"
+    );
+    let mut worst: Vec<(String, SpacingPair)> = Vec::new();
+    let row = |name: &str, r: &common::spacing::SpacingReport| {
+        let min = r.min_gap.map_or("-".to_string(), |g| format!("{g:.2}"));
+        println!(
+            "{:<48} {:>8} {:>10.2} {:>9} {:>8}",
+            name, r.pairs, r.value, min, r.shared_port_pairs
+        );
+    };
+    for name in example_names() {
+        let r = example_spacing(&name);
+        assert!(r.value.is_finite(), "{name}");
+        row(&name, &r);
+        worst.extend(r.violations.into_iter().map(|v| (name.clone(), v)));
+    }
+    for path in reference_fixtures() {
+        let full = Path::new(env!("CARGO_MANIFEST_DIR")).join(&path);
+        match common::crossings::try_metric(&full, scene_spacing) {
+            Some(r) => {
+                row(&path, &r);
+                worst.extend(r.violations.into_iter().map(|v| (path.clone(), v)));
+            }
+            None => println!("{path:<48} error"),
+        }
+    }
+    worst.sort_by(|a, b| b.1.value.total_cmp(&a.1.value).then(a.0.cmp(&b.0)));
+    println!("worst pairs (value, file, scene, routes, segments):");
+    for (name, v) in worst.iter().take(5) {
+        println!(
+            "  {:>8.2} {name} scene {} routes {}/{} a {:?}->{:?} b {:?}->{:?} gap {:.2} overlap {:.2} shared {}",
+            v.value,
+            v.scene,
+            v.route_a,
+            v.route_b,
+            (v.a.0.x, v.a.0.y),
+            (v.a.1.x, v.a.1.y),
+            (v.b.0.x, v.b.0.y),
+            (v.b.1.x, v.b.1.y),
+            v.gap,
+            v.overlap,
+            v.shared_port
+        );
+    }
+}
+
+/// Spacing ratchet per example: violating pairs and summed value (see `docs/layout-quality.md`,
+/// "Spacing"). Values may fall below their recorded numbers; any increase fails.
+const SPACING_BASELINE: &[(&str, usize, f64)] = &[
+    ("activity", 0, 0.0),
+    ("activity-fork", 0, 0.0),
+    ("activity-notes", 0, 0.0),
+    ("activity-repeat", 0, 0.0),
+    ("activity-swimlanes", 0, 0.0),
+    ("c4-component", 0, 0.0),
+    ("c4-container", 0, 0.0),
+    ("c4-context", 0, 0.0),
+    ("class-packages", 0, 0.0),
+    ("class-routing", 0, 0.0),
+    ("classes", 0, 0.0),
+    ("classes-extended", 0, 0.0),
+    ("component-packages", 0, 0.0),
+    ("components", 0, 0.0),
+    ("cyclic-classes", 0, 0.0),
+    ("endpoint-labels", 1, 64.00),
+    ("mindmap", 0, 0.0),
+    ("objects", 0, 0.0),
+    ("sequence", 0, 0.0),
+    ("sequence-extended", 0, 0.0),
+    ("sequence-notes", 0, 0.0),
+    ("state", 2, 201.41),
+    ("usecase-boundary", 0, 0.0),
+    ("usecases", 1, 12.95),
+];
+
+#[test]
+fn examples_do_not_gain_spacing_violations() {
+    use common::spacing::example_spacing;
+    for &(name, pairs, value) in SPACING_BASELINE {
+        let measured = example_spacing(name);
+        assert!(
+            measured.pairs <= pairs,
+            "{name}: {} spacing violations exceed baseline {pairs}",
+            measured.pairs
+        );
+        assert!(
+            measured.value <= value + 0.01,
+            "{name}: spacing value {:.2} exceeds baseline {value:.2}",
+            measured.value
+        );
+    }
+}
+
+#[test]
+fn every_example_has_a_spacing_baseline() {
+    let recorded: Vec<String> = SPACING_BASELINE
+        .iter()
+        .map(|(n, _, _)| n.to_string())
+        .collect();
+    assert_eq!(recorded, example_names());
+}
