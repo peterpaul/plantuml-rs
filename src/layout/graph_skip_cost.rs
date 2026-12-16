@@ -33,6 +33,9 @@ pub(super) struct TrackPath {
     pub(super) end: Point2,
     /// Exterior lane x when the route leaves its local column.
     pub(super) lane: Option<f64>,
+    /// Point where a self loop leaves its node's side, before the loop's column; `None` for
+    /// other routes. `start` is the loop's column at the exit height.
+    pub(super) exit: Option<Point2>,
 }
 
 impl TrackPath {
@@ -40,13 +43,19 @@ impl TrackPath {
     pub(super) fn varies(&self, g: usize, k: usize) -> bool {
         let first = self.first == g;
         let second = self.lane.is_some() && self.second == Some(g);
-        let on_track = |i: usize| (first && (i == 1 || i == 2)) || (second && (i == 3 || i == 4));
+        // Point indices of the first track's ends: the polyline of a self loop has a leading
+        // exit point before its column.
+        let (a, b) = if self.exit.is_some() { (2, 3) } else { (1, 2) };
+        let on_track = |i: usize| (first && (i == a || i == b)) || (second && (i == 3 || i == 4));
         on_track(k) || on_track(k + 1)
     }
 
     /// Orthogonal polyline for the given y of the first and second track.
     pub(super) fn polyline(&self, t1: f64, t2: f64) -> Vec<Point2> {
         let ((px, y0), (qx, y1)) = (self.start, self.end);
+        if let Some((ex, ey)) = self.exit {
+            return vec![(ex, ey), (px, y0), (px, t1), (qx, t1), (qx, y1)];
+        }
         match self.lane {
             Some(lx) => vec![(px, y0), (px, t1), (lx, t1), (lx, t2), (qx, t2), (qx, y1)],
             None => vec![(px, y0), (px, t1), (qx, t1), (qx, y1)],
@@ -219,6 +228,7 @@ mod tests {
             start,
             end,
             lane: Some(lx),
+            exit: None,
         }
     }
 
@@ -245,6 +255,7 @@ mod tests {
             start: (115.0, 0.0),
             end: (115.0, 40.0),
             lane: Some(56.0),
+            exit: None,
         };
         let b = TrackPath {
             first: 2,
@@ -252,6 +263,7 @@ mod tests {
             start: (115.0, 18.0),
             end: (115.0, 60.0),
             lane: Some(42.0),
+            exit: None,
         };
         let lines = |y_a: f64, y_b: f64| vec![a.polyline(10.0, y_a), b.polyline(y_b, 50.0)];
         let merged = cost_involving(&lines(22.0, 24.0), &[true, true]);

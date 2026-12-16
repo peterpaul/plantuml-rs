@@ -7,7 +7,7 @@
 //! arrowheads, labels, frames, lifelines and separators are therefore never edges. The crossing count is the number of pairs of straight segments
 //! belonging to two different edge routes that cross properly: the interiors meet at a single
 //! point and neither segment's endpoint lies on the other segment. Shared endpoints, collinear
-//! overlaps and T-touches are not counted. Self-crossings of one route are not counted.
+//! overlaps and T-touches are not counted. Self-crossings of one route are not counted. Self loops are routes like any other: a loop leaves its node's right side, turns down its column and returns through the bottom gap, and its polyline has five points, so it is counted against every other route it crosses.
 //! The enumeration is iterative over indices, so the result is deterministic.
 #![allow(dead_code)]
 use plantuml_rs::*;

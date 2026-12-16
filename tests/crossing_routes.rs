@@ -100,3 +100,29 @@ fn skip_routes_sharing_a_lane_do_not_cross() {
         "skip routes must not share a collinear stretch, overlap length {overlap}"
     );
 }
+
+// A rank-skipping route A->C and a self loop on B share the gap below B. The self loop leaves
+// B's right side and returns through that gap, so the track order must keep the skip route's
+// tracks from crossing or merging with the loop's track and column.
+const SKIP_AND_SELF_LOOP: &str = "@startuml
+class A
+class B
+class C
+A --> C : skip
+B --> B : self
+A --> B
+B --> C
+@enduml
+";
+
+#[test]
+fn skip_routes_do_not_cross_self_loops() {
+    let found = routes("skip-self-loop", SKIP_AND_SELF_LOOP);
+    assert_eq!(
+        count_crossings(&found),
+        0,
+        "skip route crosses a self loop or another route"
+    );
+    let overlap = overlap_length(&found);
+    assert!(overlap == 0.0, "routes overlap by {overlap}");
+}

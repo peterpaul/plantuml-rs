@@ -8,14 +8,11 @@ use common::crossings::{example_crossings, example_overlap};
 
 /// Examples with edge crossings at the time of measurement (scene geometry, not SVG text).
 const CROSSING_BASELINE: &[(&str, usize)] = &[
-    ("class-routing", 2),
     ("c4-container", 5),
     ("endpoint-labels", 8),
     ("c4-component", 3),
     ("components", 1),
     ("usecase-boundary", 4),
-    ("cyclic-classes", 2),
-    ("objects", 2),
 ];
 
 /// Examples measured with no edge crossings.
@@ -27,10 +24,13 @@ const ZERO_BASELINE: &[&str] = &[
     "activity-swimlanes",
     "c4-context",
     "class-packages",
+    "class-routing",
     "classes",
     "classes-extended",
+    "cyclic-classes",
     "component-packages",
     "mindmap",
+    "objects",
     "sequence",
     "sequence-extended",
     "sequence-notes",

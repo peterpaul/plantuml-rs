@@ -891,7 +891,8 @@ pub(super) fn layout_core(
         _ => bounds[id].y + bounds[id].height,
     };
     // Gaps with skip routes outside group borders take the order of their plain tracks (skip,
-    // adjacent and same-row routes without corridors) with the fewest overlaps, then crossings.
+    // adjacent, same-row and self-loop routes without corridors) with the fewest overlaps, then
+    // crossings.
     let track_paths: Vec<Option<TrackPath>> = edges
         .iter()
         .enumerate()
@@ -899,7 +900,7 @@ pub(super) fn layout_core(
             let (first, second) = edge_gaps[index];
             let plain = matches!(
                 shapes[index],
-                Shape::Skip | Shape::Adjacent | Shape::SameRow
+                Shape::Skip | Shape::Adjacent | Shape::SameRow | Shape::SelfLoop
             );
             if !plain || borders.get(index).is_some_and(Option::is_some) {
                 return None;
@@ -909,12 +910,26 @@ pub(super) fn layout_core(
             }
             let (from_side, to_side) = sides[index];
             let (px, qx) = ports[index];
+            if shapes[index] == Shape::SelfLoop {
+                // Same points as the emitted loop: exit on the right side, column, track, drop.
+                let (exit_y, column) = loop_geometry(index);
+                let right = bounds[e.from].x + bounds[e.from].width;
+                return Some(TrackPath {
+                    first,
+                    second,
+                    start: (column, exit_y),
+                    end: (qx, side_y(e.to, to_side)),
+                    lane: None,
+                    exit: Some((right, exit_y)),
+                });
+            }
             Some(TrackPath {
                 first,
                 second,
                 start: (px, side_y(e.from, from_side)),
                 end: (qx, side_y(e.to, to_side)),
                 lane: lanes[index].map(lane_x),
+                exit: None,
             })
         })
         .collect();
@@ -1433,10 +1448,11 @@ fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option
     let boxes: Vec<(f64, f64, f64, f64)> = routes
         .iter()
         .map(|(_, p)| {
-            let xs = [p.start.0, p.end.0, p.lane.unwrap_or(p.start.0)];
+            let exit = p.exit.unwrap_or(p.start);
+            let xs = [p.start.0, p.end.0, p.lane.unwrap_or(p.start.0), exit.0];
             let (a, b) = span(p.first);
             let (c, d) = p.second.map_or((a, b), span);
-            let ys = [p.start.1, p.end.1, a, b, c, d];
+            let ys = [p.start.1, p.end.1, a, b, c, d, exit.1];
             (
                 xs.iter().copied().fold(f64::INFINITY, f64::min),
                 ys.iter().copied().fold(f64::INFINITY, f64::min),

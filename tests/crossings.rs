@@ -52,7 +52,7 @@ fn touching_and_shared_terminal_segments_are_not_overlaps() {
 
 #[test]
 fn class_routing_matches_heuristic_baseline() {
-    assert_eq!(example_crossings("class-routing"), 2);
+    assert_eq!(example_crossings("class-routing"), 0);
 }
 
 #[test]
