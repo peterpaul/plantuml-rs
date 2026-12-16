@@ -77,6 +77,7 @@ pub(crate) mod component;
 pub(crate) mod graph;
 pub(crate) mod graph_core;
 pub(crate) mod graph_groups;
+pub(crate) mod graph_label_clear;
 pub(crate) mod graph_lanes;
 pub(crate) mod graph_notes;
 pub(crate) mod graph_rank;

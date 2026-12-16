@@ -3,6 +3,7 @@
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
 use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
+use super::graph_label_clear::{edge_label_rect, endpoint_label_rect};
 use super::graph_lanes::{LaneInterval, assign_lanes, interleaved};
 use super::graph_skip_cost::{
     MAX_MIXED_TRACKS, MAX_TRACKS, TrackPath, best_order, segments, varying_cost,
@@ -1059,12 +1060,7 @@ pub(super) fn layout_core(
                 Shape::SelfLoop => qx,
                 _ => px.min(lanes[index].map_or(qx, lane_x)),
             };
-            Bounds {
-                x: left + 6.0,
-                y: t1 + CLEAR,
-                width,
-                height,
-            }
+            edge_label_rect(left, t1 + CLEAR, (width, height))
         });
         let end_label = |size: Option<(f64, f64)>, side: Side, node: usize, x: f64, slot: usize| {
             size.map(|(width, height)| {
@@ -1073,16 +1069,15 @@ pub(super) fn layout_core(
                     Side::Top => gaps[row_of[node]].y + gaps[row_of[node]].height - offset - height,
                     Side::Bottom | Side::Right => gaps[row_of[node] + 1].y + offset,
                 };
-                let x = if side == Side::Right {
-                    bounds[node].x + bounds[node].width + CLEAR
+                if side == Side::Right {
+                    Bounds {
+                        x: bounds[node].x + bounds[node].width + CLEAR,
+                        y,
+                        width,
+                        height,
+                    }
                 } else {
-                    x + 6.0
-                };
-                Bounds {
-                    x,
-                    y,
-                    width,
-                    height,
+                    endpoint_label_rect(x, y, (width, height))
                 }
             })
         };
@@ -1236,26 +1231,20 @@ fn border_geometry(input: BorderInputs<'_>) -> EdgeGeometry {
         points.splice(last.., tail);
     }
     simplify(&mut points);
-    let label = e.label_size.map(|(width, height)| {
-        let (x, y) = match (label_track, border.route) {
-            (Some((t, left)), _) => (left + 6.0, t + CLEAR),
+    let label = e
+        .label_size
+        .map(|(width, height)| match (label_track, border.route) {
+            (Some((t, left)), _) => edge_label_rect(left, t + CLEAR, (width, height)),
             (None, BorderRoute::Inner { center, .. }) => {
                 let k = match border.ends {
                     [End::Inner(k), _] | [_, End::Inner(k)] => k,
                     _ => unreachable!("inner routes have one inner end"),
                 };
                 let offset = center.expect("inner label reserved");
-                (px + 6.0, bottom(k) - offset - height)
+                edge_label_rect(px, bottom(k) - offset - height, (width, height))
             }
             (None, BorderRoute::Tracks { .. }) => unreachable!("track routes have a track"),
-        };
-        Bounds {
-            x,
-            y,
-            width,
-            height,
-        }
-    });
+        });
     let end_label = |size: Option<(f64, f64)>, end: End, side: Side, x: f64, slot: usize| {
         size.map(|(width, height)| {
             let offset = offsets[slot];
@@ -1268,12 +1257,7 @@ fn border_geometry(input: BorderInputs<'_>) -> EdgeGeometry {
                 End::Bottom(k) => bottom(k) + offset,
                 End::Inner(k) => bottom(k) - offset - height,
             };
-            Bounds {
-                x: x + 6.0,
-                y,
-                width,
-                height,
-            }
+            endpoint_label_rect(x, y, (width, height))
         })
     };
     EdgeGeometry {
