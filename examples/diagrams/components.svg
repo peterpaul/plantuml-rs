@@ -2,24 +2,24 @@
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
 <text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order processing components</text>
-<polyline fill="none" points="198.48,119.28 198.48,143.28 101.37,143.28 101.37,262.20 "/>
+<polyline fill="none" points="198.48,119.28 198.48,182.92 101.37,182.92 101.37,262.20 "/>
 <polygon fill="#334155" points="101.37,262.20 96.87,253.20 105.87,253.20 "/>
-<text x="107.37" y="159.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit</text>
+<text x="107.37" y="199.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit</text>
 <polyline fill="none" points="133.74,301.84 133.74,325.84 210.13,325.84 210.13,444.77 " stroke-dasharray="6 4"/>
 <polygon fill="#334155" points="210.13,444.77 205.63,435.77 214.63,435.77 "/>
 <text x="139.74" y="342.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">persist</text>
-<polyline fill="none" points="221.79,119.28 221.79,170.92 133.74,170.92 133.74,262.20 "/>
+<polyline fill="none" points="221.79,119.28 221.79,210.56 133.74,210.56 133.74,262.20 "/>
 <polygon fill="#334155" points="133.74,262.20 129.24,253.20 138.24,253.20 "/>
-<text x="139.74" y="187.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
+<text x="139.74" y="227.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
 <polyline fill="none" points="166.11,282.02 182.11,282.02 182.11,353.48 101.37,353.48 101.37,301.84 "/>
 <polygon fill="#334155" points="101.37,301.84 105.87,310.84 96.87,310.84 "/>
 <text x="107.37" y="370.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">poll</text>
 <polyline fill="none" points="295.69,301.84 295.69,381.12 232.63,381.12 232.63,444.77 " stroke-dasharray="6 4"/>
 <polygon fill="#334155" points="232.63,444.77 228.13,435.77 237.13,435.77 "/>
 <text x="238.63" y="397.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reads</text>
-<polyline fill="none" points="245.11,119.28 245.11,198.56 295.69,198.56 295.69,262.20 "/>
-<polyline fill="none" points="175.16,119.28 175.16,210.56 42.00,210.56 42.00,408.77 187.63,408.77 187.63,444.77 " stroke-dasharray="6 4"/>
-<text x="48.00" y="227.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">health</text>
+<polyline fill="none" points="245.11,119.28 245.11,143.28 295.69,143.28 295.69,262.20 "/>
+<polyline fill="none" points="175.16,119.28 175.16,155.28 42.00,155.28 42.00,408.77 187.63,408.77 187.63,444.77 " stroke-dasharray="6 4"/>
+<text x="48.00" y="171.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">health</text>
 <rect x="151.84" y="79.64" width="116.59" height="39.64" fill="#eff6ff" data-role="component"/>
 <text x="165.84" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Public API</text>
 <rect x="246.43" y="89.64" width="12.00" height="16.00" fill="#eff6ff" data-role="component-icon"/>

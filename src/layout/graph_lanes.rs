@@ -8,6 +8,15 @@ pub(crate) struct LaneInterval {
     pub end_gap: usize,
     pub edge: usize,
 }
+/// Whether the closed gap intervals of two routes interleave: each one starts strictly before
+/// the other ends and neither contains the other. Two exterior-lane routes on one side whose
+/// intervals interleave cross at least once, because the later route leaves a row that the
+/// earlier route encloses between its lane and its end; on opposite sides they need not cross.
+pub(crate) fn interleaved(a: &LaneInterval, b: &LaneInterval) -> bool {
+    let span = |i: &LaneInterval| (i.start_gap.min(i.end_gap), i.start_gap.max(i.end_gap));
+    let ((s1, e1), (s2, e2)) = (span(a), span(b));
+    (s1 < s2 && s2 <= e1 && e1 < e2) || (s2 < s1 && s1 <= e2 && e2 < e1)
+}
 /// `(edge index, lane index)` in input order. Intervals are taken in stable
 /// `(start, end, edge)` order and receive the lowest free zero-based lane.
 pub(crate) fn assign_lanes(intervals: &[LaneInterval]) -> Vec<(usize, usize)> {
@@ -88,6 +97,20 @@ mod tests {
                 lane
             })
             .collect()
+    }
+    #[test]
+    fn interleaving_requires_partial_overlap() {
+        let pair = |a: (usize, usize), b: (usize, usize)| {
+            let v = intervals(&[a, b]);
+            interleaved(&v[0], &v[1])
+        };
+        assert!(pair((1, 2), (2, 3)));
+        assert!(pair((3, 2), (1, 2)));
+        assert!(pair((1, 4), (3, 6)));
+        assert!(!pair((1, 4), (2, 3)), "nested");
+        assert!(!pair((1, 3), (1, 4)), "shared start");
+        assert!(!pair((1, 4), (2, 4)), "shared end");
+        assert!(!pair((1, 2), (3, 4)), "disjoint");
     }
     #[test]
     fn disjoint_detours_reuse_one_lane() {

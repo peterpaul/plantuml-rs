@@ -1,22 +1,32 @@
-//! Crossing cost of rank-skipping routes and the track order within a gap that minimises it.
+//! Crossing cost of track routes and the track order within a gap that minimises it.
 //!
-//! The cost counts proper crossings between the orthogonal polylines of skip routes, with the
-//! same strict geometry as the crossing metric. Track order is searched by enumerating the
-//! permutations of at most `MAX_TRACKS` skip tracks in one gap; the identity order wins ties.
+//! The modelled routes are rank-skipping routes and the single-track routes (adjacent rank or
+//! same row) that share their gaps. The cost of two orthogonal polylines is the pair `(overlaps, crossings)`, compared
+//! lexicographically: segments of different routes that run on top of each other for a positive
+//! length are worse than any number of proper crossings, because two merged edges read as one.
+//! Crossings use the same strict geometry as the crossing metric. Track order is searched by
+//! enumerating the permutations of at most `MAX_TRACKS` tracks in one gap; the identity order
+//! wins ties.
 
-/// Largest number of skip tracks in one gap whose order is searched exhaustively.
+/// Largest number of tracks in one gap whose order is searched exhaustively.
 pub(super) const MAX_TRACKS: usize = 6;
+
+/// Largest number of skip and single-track tracks in one gap whose joint order is searched; a
+/// larger gap searches only its skip tracks. Kept below `MAX_TRACKS` because single-track routes
+/// make such gaps common (120 instead of 720 orders each).
+pub(super) const MAX_MIXED_TRACKS: usize = 5;
 
 /// A point of an orthogonal route polyline.
 pub(super) type Point2 = (f64, f64);
 
-/// Track-independent geometry of one rank-skipping route.
+/// Track-independent geometry of one route that runs through gap tracks.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct SkipPath {
+pub(super) struct TrackPath {
     /// Gap of the labelled first track.
     pub(super) first: usize,
-    /// Gap of the unlabelled second track.
-    pub(super) second: usize,
+    /// Gap of the unlabelled second track of a rank-skipping route; `None` for a single-track
+    /// route.
+    pub(super) second: Option<usize>,
     /// Source port and the y of the source side.
     pub(super) start: Point2,
     /// Target port and the y of the target side.
@@ -25,7 +35,15 @@ pub(super) struct SkipPath {
     pub(super) lane: Option<f64>,
 }
 
-impl SkipPath {
+impl TrackPath {
+    /// Whether segment `k` of the polyline has an end on this route's track in gap `g`.
+    pub(super) fn varies(&self, g: usize, k: usize) -> bool {
+        let first = self.first == g;
+        let second = self.lane.is_some() && self.second == Some(g);
+        let on_track = |i: usize| (first && (i == 1 || i == 2)) || (second && (i == 3 || i == 4));
+        on_track(k) || on_track(k + 1)
+    }
+
     /// Orthogonal polyline for the given y of the first and second track.
     pub(super) fn polyline(&self, t1: f64, t2: f64) -> Vec<Point2> {
         let ((px, y0), (qx, y1)) = (self.start, self.end);
@@ -53,30 +71,92 @@ fn segments_cross(a: (Point2, Point2), b: (Point2, Point2)) -> bool {
     x0 < x && x < x1 && y0 < y && y < y1
 }
 
-/// Proper crossings between the segments of two polylines.
-fn polyline_crossings(a: &[Point2], b: &[Point2]) -> usize {
-    let mut total = 0;
-    for sa in a.windows(2) {
-        for sb in b.windows(2) {
-            total += usize::from(segments_cross((sa[0], sa[1]), (sb[0], sb[1])));
-        }
-    }
-    total
+/// Whether two axis-aligned segments are collinear and share a stretch of positive length.
+fn segments_overlap(a: (Point2, Point2), b: (Point2, Point2)) -> bool {
+    let span = |p: f64, q: f64| (p.min(q), p.max(q));
+    let shared = |(a0, a1): (f64, f64), (b0, b1): (f64, f64)| a0.max(b0) < a1.min(b1);
+    let horizontal = |s: (Point2, Point2)| s.0.1 == s.1.1;
+    let vertical = |s: (Point2, Point2)| s.0.0 == s.1.0;
+    (horizontal(a)
+        && horizontal(b)
+        && a.0.1 == b.0.1
+        && shared(span(a.0.0, a.1.0), span(b.0.0, b.1.0)))
+        || (vertical(a)
+            && vertical(b)
+            && a.0.0 == b.0.0
+            && shared(span(a.0.1, a.1.1), span(b.0.1, b.1.1)))
 }
 
-/// Crossings between polylines `i` and `j` for every pair where at least one is `touched`.
-/// Pairs are counted once; the scan is bounded by `lines.len()` per touched polyline.
-pub(super) fn crossings_involving(lines: &[Vec<Point2>], touched: &[bool]) -> usize {
-    let mut total = 0;
-    for i in (0..lines.len()).filter(|&i| touched[i]) {
-        for j in 0..lines.len() {
-            if j == i || (touched[j] && j < i) {
-                continue;
-            }
-            total += polyline_crossings(&lines[i], &lines[j]);
+/// Cost of a set of routes: overlapping segment pairs first, then proper crossings.
+pub(super) type Cost = (usize, usize);
+
+/// One segment of a modelled route, with the terminal points of its route.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Segment {
+    pub(super) a: Point2,
+    pub(super) b: Point2,
+    pub(super) route: usize,
+    pub(super) ends: (Point2, Point2),
+}
+
+impl Segment {
+    /// Bounding box `(min x, min y, max x, max y)`.
+    pub(super) fn bounds(&self) -> (f64, f64, f64, f64) {
+        (
+            self.a.0.min(self.b.0),
+            self.a.1.min(self.b.1),
+            self.a.0.max(self.b.0),
+            self.a.1.max(self.b.1),
+        )
+    }
+}
+
+/// The segments of route `route`'s polyline, in order.
+pub(super) fn segments(line: &[Point2], route: usize) -> impl Iterator<Item = Segment> + '_ {
+    let ends = (line[0], line[line.len() - 1]);
+    line.windows(2).map(move |w| Segment {
+        a: w[0],
+        b: w[1],
+        route,
+        ends,
+    })
+}
+
+/// Overlap and crossing of two segments of different routes. Segments that both end in a
+/// terminal point shared by their two routes (routes converging on one port) are not overlaps.
+fn segment_cost(s: &Segment, t: &Segment) -> Cost {
+    if s.route == t.route {
+        return (0, 0);
+    }
+    let terminal = |seg: &Segment, p: Point2| p == seg.ends.0 || p == seg.ends.1;
+    let shared_terminal = [s.a, s.b]
+        .into_iter()
+        .any(|p| (p == t.a || p == t.b) && terminal(s, p) && terminal(t, p));
+    let (sa, sb) = ((s.a, s.b), (t.a, t.b));
+    (
+        usize::from(!shared_terminal && segments_overlap(sa, sb)),
+        usize::from(segments_cross(sa, sb)),
+    )
+}
+
+/// Cost of every pair of segments of different routes with at least one `varying` segment:
+/// varying segments against each other (each pair once) and against the `fixed` ones. Pairs of
+/// fixed segments are left out, so the cost of two orders differs exactly as the full cost does.
+/// The scan stops once the partial cost reaches `bound`, since the order can no longer win; the
+/// returned value is then at least `bound`.
+pub(super) fn varying_cost(varying: &[Segment], fixed: &[Segment], bound: Option<Cost>) -> Cost {
+    let (mut overlaps, mut crossings) = (0, 0);
+    for (i, s) in varying.iter().enumerate() {
+        for t in varying[i + 1..].iter().chain(fixed) {
+            let (o, c) = segment_cost(s, t);
+            overlaps += o;
+            crossings += c;
+        }
+        if bound.is_some_and(|b| (overlaps, crossings) >= b) {
+            break;
         }
     }
-    total
+    (overlaps, crossings)
 }
 
 /// Advances `p` to the next permutation in lexicographic order; false after the last one.
@@ -94,18 +174,22 @@ fn next_permutation(p: &mut [usize]) -> bool {
 
 /// Chooses the slot permutation with the lowest cost.
 ///
-/// `cost` receives a permutation of `0..slots` where position `k` takes slot `perm[k]`. The
+/// `cost` receives a permutation of `0..slots` where position `k` takes slot `perm[k]`, and the
+/// best cost so far: a cost that cannot beat it may return any value not below it. The
 /// identity is evaluated first and kept on ties; the rest follow in lexicographic order. The
 /// identity is returned without search when `slots` is below two or above `MAX_TRACKS`.
-pub(super) fn best_order(slots: usize, mut cost: impl FnMut(&[usize]) -> usize) -> Vec<usize> {
+pub(super) fn best_order<C: Ord + Copy>(
+    slots: usize,
+    mut cost: impl FnMut(&[usize], Option<C>) -> C,
+) -> Vec<usize> {
     let mut perm: Vec<usize> = (0..slots).collect();
     if !(2..=MAX_TRACKS).contains(&slots) {
         return perm;
     }
     let mut best = perm.clone();
-    let mut best_cost = cost(&perm);
+    let mut best_cost = cost(&perm, None);
     while next_permutation(&mut perm) {
-        let c = cost(&perm);
+        let c = cost(&perm, Some(best_cost));
         if c < best_cost {
             best_cost = c;
             best = perm.clone();
@@ -118,38 +202,83 @@ pub(super) fn best_order(slots: usize, mut cost: impl FnMut(&[usize]) -> usize) 
 mod tests {
     use super::*;
 
-    fn lane_path(first: usize, second: usize, px: f64, qx: f64, lx: f64) -> SkipPath {
-        SkipPath {
-            first,
-            second,
-            start: (px, 0.0),
-            end: (qx, 100.0),
+    /// Cost of whole polylines, every segment varying.
+    fn cost_involving(lines: &[Vec<Point2>], _: &[bool]) -> Cost {
+        let all: Vec<Segment> = lines
+            .iter()
+            .enumerate()
+            .flat_map(|(r, l)| segments(l, r))
+            .collect();
+        varying_cost(&all, &[], None)
+    }
+
+    fn lane_path(gaps: (usize, usize), start: Point2, end: Point2, lx: f64) -> TrackPath {
+        TrackPath {
+            first: gaps.0,
+            second: Some(gaps.1),
+            start,
+            end,
             lane: Some(lx),
         }
     }
 
     #[test]
     fn nested_lane_routes_do_not_cross() {
-        // Shared gap 2: A's second track is y_a, B's first track is y_b. B's leg at y_b spans
-        // x 42..115 and crosses A's lane column (x 56, y 10..y_a) only when y_b lies above y_a.
-        let a = lane_path(1, 2, 115.0, 115.0, 56.0);
-        let b = lane_path(2, 3, 115.0, 115.0, 42.0);
-        let lines = |y_a: f64, y_b: f64| vec![a.polyline(10.0, y_a), b.polyline(y_b, 30.0)];
-        assert_eq!(crossings_involving(&lines(22.0, 20.0), &[true, true]), 1);
-        assert_eq!(crossings_involving(&lines(20.0, 22.0), &[true, true]), 0);
+        // Both routes leave row 0 through gap 1. The inner route A (lane x 56) ends in row 2 and
+        // its source port lies right of the outer route B (lane x 42), which ends in row 3. With
+        // B's first track above A's, B's leg stays above A's lane column and A's leg passes below
+        // B's source column; the other order crosses both.
+        let a = lane_path((1, 2), (115.0, 0.0), (100.0, 40.0), 56.0);
+        let b = lane_path((1, 3), (90.0, 0.0), (90.0, 80.0), 42.0);
+        let lines = |y_a: f64, y_b: f64| vec![a.polyline(y_a, 30.0), b.polyline(y_b, 60.0)];
+        assert_eq!(cost_involving(&lines(12.0, 10.0), &[true, true]), (0, 0));
+        assert_eq!(cost_involving(&lines(10.0, 12.0), &[true, true]), (0, 2));
+    }
+
+    #[test]
+    fn collinear_legs_cost_more_than_a_crossing() {
+        // A's final drop and B's first column share x 115 between y 22 and 24 when A's second
+        // track lies above B's first track; the other order crosses once instead.
+        let a = TrackPath {
+            first: 1,
+            second: Some(2),
+            start: (115.0, 0.0),
+            end: (115.0, 40.0),
+            lane: Some(56.0),
+        };
+        let b = TrackPath {
+            first: 2,
+            second: Some(3),
+            start: (115.0, 18.0),
+            end: (115.0, 60.0),
+            lane: Some(42.0),
+        };
+        let lines = |y_a: f64, y_b: f64| vec![a.polyline(10.0, y_a), b.polyline(y_b, 50.0)];
+        let merged = cost_involving(&lines(22.0, 24.0), &[true, true]);
+        let crossed = cost_involving(&lines(24.0, 22.0), &[true, true]);
+        assert_eq!(merged, (1, 0));
+        assert_eq!(crossed, (0, 1));
+        assert!(crossed < merged);
+    }
+
+    #[test]
+    fn routes_converging_on_one_port_do_not_overlap() {
+        let a = vec![(0.0, 0.0), (0.0, 10.0), (20.0, 10.0), (20.0, 30.0)];
+        let b = vec![(40.0, 0.0), (40.0, 12.0), (20.0, 12.0), (20.0, 30.0)];
+        assert_eq!(cost_involving(&[a, b], &[true, true]), (0, 0));
     }
 
     #[test]
     fn best_order_prefers_identity_on_ties_and_finds_a_strict_improvement() {
-        assert_eq!(best_order(3, |_| 7), vec![0, 1, 2]);
-        let order = best_order(2, |p| usize::from(p == [0, 1]));
+        assert_eq!(best_order(3, |_, _| 7), vec![0, 1, 2]);
+        let order = best_order(2, |p, _| usize::from(p == [0, 1]));
         assert_eq!(order, vec![1, 0]);
     }
 
     #[test]
     fn best_order_skips_search_outside_the_bound() {
         let mut calls = 0;
-        let order = best_order(MAX_TRACKS + 1, |_| {
+        let order = best_order(MAX_TRACKS + 1, |_, _| {
             calls += 1;
             0
         });

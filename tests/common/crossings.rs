@@ -84,6 +84,60 @@ pub fn count_crossings(routes: &[Vec<Point>]) -> usize {
     total
 }
 
+/// Length of the collinear overlap of segments `a1-a2` and `b1-b2`, or zero when they are not
+/// collinear or meet in at most one point.
+pub fn collinear_overlap(a1: Point, a2: Point, b1: Point, b2: Point) -> f64 {
+    if orient(a1, a2, b1).abs() > EPS || orient(a1, a2, b2).abs() > EPS {
+        return 0.0;
+    }
+    let (dx, dy) = (a2.x - a1.x, a2.y - a1.y);
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < EPS {
+        return 0.0;
+    }
+    // Project onto the direction of `a`; the overlap is the intersection of both parameter ranges.
+    let t = |p: Point| ((p.x - a1.x) * dx + (p.y - a1.y) * dy) / len;
+    let (b0, b1) = (t(b1).min(t(b2)), t(b1).max(t(b2)));
+    (len.min(b1) - b0.max(0.0)).max(0.0)
+}
+
+/// Whether point `p` is a terminal (first or last point) of `route`.
+fn is_terminal(route: &[Point], p: Point) -> bool {
+    route.first().is_some_and(|&f| same_point(f, p))
+        || route.last().is_some_and(|&l| same_point(l, p))
+}
+
+/// Total positive-length collinear overlap between segments of different routes.
+///
+/// Two edges drawn on top of each other read as one line, which the crossing count cannot see.
+/// Overlaps of two segments that both end in one shared terminal point of both routes (two
+/// routes converging on the same node port) are not counted.
+pub fn overlap_length(routes: &[Vec<Point>]) -> f64 {
+    let mut total = 0.0;
+    for i in 0..routes.len() {
+        for j in i + 1..routes.len() {
+            for a in routes[i].windows(2) {
+                for b in routes[j].windows(2) {
+                    let shared_terminal = [a[0], a[1]].into_iter().any(|p| {
+                        (same_point(p, b[0]) || same_point(p, b[1]))
+                            && is_terminal(&routes[i], p)
+                            && is_terminal(&routes[j], p)
+                    });
+                    if !shared_terminal {
+                        total += collinear_overlap(a[0], a[1], b[0], b[1]);
+                    }
+                }
+            }
+        }
+    }
+    total
+}
+
+/// Collinear overlap length of a diagram's scenes, summed over its scenes.
+pub fn scene_overlap(scenes: &[Scene]) -> f64 {
+    scenes.iter().map(|s| overlap_length(&edge_routes(s))).sum()
+}
+
 /// Crossing count of a diagram's examples: sum over its scenes.
 pub fn scene_crossings(scenes: &[Scene]) -> usize {
     scenes
@@ -95,6 +149,15 @@ pub fn scene_crossings(scenes: &[Scene]) -> usize {
 /// Measured crossing count of `examples/diagrams/<name>.puml`, rendered through the native
 /// pipeline (layout included) without rendering to SVG text.
 pub fn example_crossings(name: &str) -> usize {
+    example_metric(name, scene_crossings)
+}
+
+/// Measured collinear overlap length of `examples/diagrams/<name>.puml`.
+pub fn example_overlap(name: &str) -> f64 {
+    example_metric(name, scene_overlap)
+}
+
+fn example_metric<T>(name: &str, metric: impl Fn(&[Scene]) -> T) -> T {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("examples/diagrams")
         .join(format!("{name}.puml"));
@@ -109,5 +172,5 @@ pub fn example_crossings(name: &str) -> usize {
         .unwrap()
         .layout(&BundledFont)
         .unwrap();
-    scene_crossings(pipeline.scenes())
+    metric(pipeline.scenes())
 }

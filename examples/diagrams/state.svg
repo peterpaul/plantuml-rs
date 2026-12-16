@@ -4,19 +4,19 @@
 <text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Job lifecycle</text>
 <polyline fill="none" points="153.70,97.64 153.70,157.64 "/>
 <polygon fill="#334155" points="153.70,157.64 149.20,148.64 158.20,148.64 "/>
-<polyline fill="none" points="153.70,226.92 153.70,250.92 114.14,250.92 114.14,342.20 "/>
+<polyline fill="none" points="153.70,226.92 153.70,290.56 114.14,290.56 114.14,342.20 "/>
 <polygon fill="#334155" points="114.14,342.20 109.64,333.20 118.64,333.20 "/>
-<text x="120.14" y="267.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit [valid] / begin</text>
+<text x="120.14" y="307.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit [valid] / begin</text>
 <polyline fill="none" points="204.41,386.66 220.41,386.66 220.41,455.12 170.55,455.12 170.55,431.12 "/>
 <polygon fill="#334155" points="170.55,431.12 175.05,440.12 166.05,440.12 "/>
 <text x="176.55" y="471.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">progress</text>
-<polyline fill="none" points="159.27,342.20 159.27,278.56 185.79,278.56 185.79,226.92 "/>
+<polyline fill="none" points="159.27,342.20 159.27,250.92 185.79,250.92 185.79,226.92 "/>
 <polygon fill="#334155" points="185.79,226.92 190.29,235.92 181.29,235.92 "/>
-<text x="165.27" y="295.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
+<text x="165.27" y="267.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
 <polyline fill="none" points="102.85,431.12 102.85,482.77 134.04,482.77 134.04,589.69 "/>
 <polygon fill="#334155" points="134.04,589.69 129.54,580.69 138.54,580.69 "/>
 <text x="108.85" y="499.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">error</text>
-<polyline fill="none" points="111.37,589.69 111.37,510.41 42.00,510.41 42.00,306.20 121.61,306.20 121.61,226.92 "/>
+<polyline fill="none" points="111.37,589.69 111.37,510.41 42.00,510.41 42.00,278.56 121.61,278.56 121.61,226.92 "/>
 <polygon fill="#334155" points="121.61,226.92 126.11,235.92 117.11,235.92 "/>
 <text x="48.00" y="527.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reset</text>
 <polyline fill="none" points="136.70,431.12 136.70,538.05 207.70,538.05 207.70,589.69 "/>

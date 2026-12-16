@@ -30,18 +30,18 @@
 <polyline fill="none" points="785.48,1041.43 785.48,1181.71 "/>
 <polyline fill="none" points="780.98,1172.71 785.48,1181.71 789.98,1172.71 "/>
 <text x="791.48" y="1127.10" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Delivers</text>
-<polyline fill="none" points="507.07,646.19 507.07,844.63 301.94,844.63 301.94,962.50 "/>
+<polyline fill="none" points="507.07,646.19 507.07,897.57 301.94,897.57 301.94,962.50 "/>
 <polyline fill="none" points="297.44,953.50 301.94,962.50 306.44,953.50 "/>
-<text x="307.94" y="861.31" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Reads accounts</text>
-<text x="324.93" y="879.05" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[XML/HTTPS]</text>
+<text x="307.94" y="914.24" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Reads accounts</text>
+<text x="324.93" y="931.98" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[XML/HTTPS]</text>
 <polyline fill="none" points="78.21,184.96 78.21,339.77 86.65,339.77 86.65,962.50 "/>
 <polyline fill="none" points="82.15,953.50 86.65,962.50 91.15,953.50 "/>
 <polyline fill="none" points="82.71,193.96 78.21,184.96 73.71,193.96 "/>
 <text x="84.21" y="356.44" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Corresponds</text>
-<polyline fill="none" points="476.87,646.19 476.87,897.57 138.30,897.57 138.30,962.50 "/>
+<polyline fill="none" points="476.87,646.19 476.87,856.63 138.30,856.63 138.30,962.50 "/>
 <polyline fill="none" points="133.80,953.50 138.30,962.50 142.80,953.50 "/>
-<text x="144.30" y="914.24" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mail</text>
-<text x="167.64" y="931.98" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[SMTP]</text>
+<text x="144.30" y="873.31" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Sends e-mail</text>
+<text x="167.64" y="891.05" font-family="Liberation Sans" font-size="11.90" font-style="italic" fill="#0f172a" stroke="none" xml:space="preserve">[SMTP]</text>
 <polyline fill="none" points="146.73,184.96 146.73,670.19 785.48,670.19 785.48,717.83 "/>
 <polyline fill="none" points="780.98,708.83 785.48,717.83 789.98,708.83 "/>
 <text x="152.73" y="686.86" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Raises complaints</text>

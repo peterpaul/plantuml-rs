@@ -3,8 +3,10 @@
 //! Inputs are measured rectangular node envelopes and directed endpoint indexes. Family
 //! adapters own glyphs, line styles, decorations and text emission.
 use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
-use super::graph_lanes::{LaneInterval, assign_lanes};
-use super::graph_skip_cost::{MAX_TRACKS, Point2, SkipPath, best_order, crossings_involving};
+use super::graph_lanes::{LaneInterval, assign_lanes, interleaved};
+use super::graph_skip_cost::{
+    MAX_MIXED_TRACKS, MAX_TRACKS, TrackPath, best_order, segments, varying_cost,
+};
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, GraphDirection, Limits, Point};
 pub(crate) struct GraphEdgeSpec {
@@ -611,11 +613,25 @@ pub(super) fn layout_core(
         if blocked {
             let left = position[e.from] + position[e.to] <= 1.0;
             let (first, second) = edge_gaps[index];
-            sides_intervals[usize::from(!left)].push(LaneInterval {
+            let interval = LaneInterval {
                 start_gap: first,
                 end_gap: second.expect("skip routes reserve two gaps"),
                 edge: index,
-            });
+            };
+            // Interleaving routes on one side cross at least once; take the other side when
+            // only the preferred side holds such a route. Earlier routes keep their side.
+            let preferred = usize::from(!left);
+            let conflicts = |side: usize| {
+                sides_intervals[side]
+                    .iter()
+                    .any(|other| interleaved(other, &interval))
+            };
+            let side = if conflicts(preferred) && !conflicts(1 - preferred) {
+                1 - preferred
+            } else {
+                preferred
+            };
+            sides_intervals[side].push(interval);
         }
     }
     // Group-end routes cross rows through a local column only where it reaches the end
@@ -874,19 +890,26 @@ pub(super) fn layout_core(
         Side::Top => bounds[id].y,
         _ => bounds[id].y + bounds[id].height,
     };
-    // Skip routes outside group borders take the crossing-minimal order of their gap tracks.
-    let skip_paths: Vec<Option<SkipPath>> = edges
+    // Gaps with skip routes outside group borders take the order of their plain tracks (skip,
+    // adjacent and same-row routes without corridors) with the fewest overlaps, then crossings.
+    let track_paths: Vec<Option<TrackPath>> = edges
         .iter()
         .enumerate()
         .map(|(index, e)| {
             let (first, second) = edge_gaps[index];
-            let second = second?;
-            if shapes[index] != Shape::Skip || borders.get(index).is_some_and(Option::is_some) {
+            let plain = matches!(
+                shapes[index],
+                Shape::Skip | Shape::Adjacent | Shape::SameRow
+            );
+            if !plain || borders.get(index).is_some_and(Option::is_some) {
+                return None;
+            }
+            if corridor_y[index].is_some() {
                 return None;
             }
             let (from_side, to_side) = sides[index];
             let (px, qx) = ports[index];
-            Some(SkipPath {
+            Some(TrackPath {
                 first,
                 second,
                 start: (px, side_y(e.from, from_side)),
@@ -895,7 +918,7 @@ pub(super) fn layout_core(
             })
         })
         .collect();
-    refine_skip_tracks(&mut gaps, edges, &skip_paths);
+    refine_skip_tracks(&mut gaps, edges, &track_paths);
     let track_y =
         |g: usize, edge: usize, labelled: bool| track_y_at(&gaps, &corridor_y, g, edge, labelled);
     let mut result = Vec::with_capacity(edges.len());
@@ -1371,23 +1394,125 @@ fn place_gap_tracks(gap: &mut Gap, edges: &[GraphEdgeSpec]) {
     }
 }
 
-/// Reorders the skip tracks of each gap, when there are at most `MAX_TRACKS`, to the order with
-/// the fewest crossings between skip routes. Gaps are visited in index order, so the result is
-/// deterministic. Track heights and gap heights are unchanged by a reorder.
-fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option<SkipPath>]) {
-    let routes: Vec<(usize, SkipPath)> = paths
+/// Upper bound on segment-pair evaluations of one track-order search over all gaps. A gap whose
+/// search would exceed the remaining budget keeps its order, so large graphs stay bounded.
+const TRACK_SEARCH_BUDGET: usize = 4_000_000;
+
+/// Reorders the tracks of each gap that holds a rank-skipping track to the order with the fewest
+/// collinear overlaps, then the fewest crossings, between the modelled routes. Every modelled
+/// track of the gap is permuted when there are at most `MAX_MIXED_TRACKS`; otherwise only its
+/// skip tracks are, when there are at most `MAX_TRACKS` of those. Gaps are visited in index
+/// order and the work is bounded by `TRACK_SEARCH_BUDGET`, so the result is deterministic. Track
+/// heights and gap heights are unchanged by a reorder.
+fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option<TrackPath>]) {
+    let routes: Vec<(usize, TrackPath)> = paths
         .iter()
         .enumerate()
         .filter_map(|(edge, path)| path.map(|p| (edge, p)))
         .collect();
+    let mut route_of = vec![None; paths.len()];
+    for (r, (edge, _)) in routes.iter().enumerate() {
+        route_of[*edge] = Some(r);
+    }
+    // Track y per edge: `[labelled, unlabelled]`, refreshed for a gap after each placement.
+    let mut ys = vec![[0.0f64; 2]; paths.len()];
+    let refresh = |ys: &mut [[f64; 2]], gap: &Gap| {
+        for t in &gap.tracks {
+            ys[t.edge][usize::from(!t.labelled)] = gap.y + t.offset;
+        }
+    };
+    for gap in gaps.iter() {
+        refresh(&mut ys, gap);
+    }
+    let line = |ys: &[[f64; 2]], (edge, p): &(usize, TrackPath)| {
+        let [y1, y2] = ys[*edge];
+        p.polyline(y1, if p.second.is_some() { y2 } else { y1 })
+    };
+    // Boxes that contain the route for every order of every gap's tracks.
+    let span = |g: usize| (gaps[g].y, gaps[g].y + gaps[g].height);
+    let boxes: Vec<(f64, f64, f64, f64)> = routes
+        .iter()
+        .map(|(_, p)| {
+            let xs = [p.start.0, p.end.0, p.lane.unwrap_or(p.start.0)];
+            let (a, b) = span(p.first);
+            let (c, d) = p.second.map_or((a, b), span);
+            let ys = [p.start.1, p.end.1, a, b, c, d];
+            (
+                xs.iter().copied().fold(f64::INFINITY, f64::min),
+                ys.iter().copied().fold(f64::INFINITY, f64::min),
+                xs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                ys.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+            )
+        })
+        .collect();
+    let meets = |a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)| {
+        a.0 <= b.2 && b.0 <= a.2 && a.1 <= b.3 && b.1 <= a.3
+    };
+    let mut budget = TRACK_SEARCH_BUDGET;
     for g in 0..gaps.len() {
         let original = gaps[g].tracks.clone();
-        let slots: Vec<usize> = (0..original.len())
-            .filter(|&t| paths[original[t].edge].is_some())
-            .collect();
+        let modelled = |skip_only: bool| -> Vec<usize> {
+            (0..original.len())
+                .filter(|&t| {
+                    paths[original[t].edge].is_some_and(|p| !skip_only || p.second.is_some())
+                })
+                .collect()
+        };
+        let (all, skips) = (modelled(false), modelled(true));
+        if skips.is_empty() {
+            continue;
+        }
+        let slots = if all.len() <= MAX_MIXED_TRACKS {
+            all
+        } else {
+            skips
+        };
         if !(2..=MAX_TRACKS).contains(&slots.len()) {
             continue;
         }
+        // Routes with a track in this gap move only vertically inside it; a fixed route matters
+        // only when its box meets a moving route's box.
+        let mut moving: Vec<usize> = original.iter().filter_map(|t| route_of[t.edge]).collect();
+        moving.sort_unstable();
+        moving.dedup();
+        let fixed: Vec<usize> = (0..routes.len())
+            .filter(|r| moving.binary_search(r).is_err())
+            .filter(|&r| moving.iter().any(|&m| meets(boxes[m], boxes[r])))
+            .collect();
+        // Only segments with an end on a track of this gap change with the order. The other
+        // segments are fixed; those outside the box the varying segments can reach never meet
+        // them.
+        let (gap_top, gap_bottom) = (gaps[g].y, gaps[g].y + gaps[g].height);
+        let mut varying = 0usize;
+        let mut reach = (f64::INFINITY, gap_top, f64::NEG_INFINITY, gap_bottom);
+        let mut fixed_segments = Vec::new();
+        for &r in &moving {
+            let p = routes[r].1;
+            for (k, seg) in segments(&line(&ys, &routes[r]), r).enumerate() {
+                if p.varies(g, k) {
+                    let b = seg.bounds();
+                    reach = (
+                        reach.0.min(b.0),
+                        reach.1.min(b.1),
+                        reach.2.max(b.2),
+                        reach.3.max(b.3),
+                    );
+                    varying += 1;
+                } else {
+                    fixed_segments.push(seg);
+                }
+            }
+        }
+        for &r in &fixed {
+            fixed_segments.extend(segments(&line(&ys, &routes[r]), r));
+        }
+        fixed_segments.retain(|seg| meets(seg.bounds(), reach));
+        let orders: usize = (1..=slots.len()).product();
+        let work = orders.saturating_mul(varying * (varying + fixed_segments.len()));
+        if work > budget {
+            continue;
+        }
+        budget -= work;
         let arrange = |perm: &[usize]| {
             let mut tracks = original.clone();
             for (k, &slot) in slots.iter().enumerate() {
@@ -1395,36 +1520,28 @@ fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option
             }
             tracks
         };
-        let cost = |gaps: &mut [Gap], perm: &[usize]| {
+        let mut current = Vec::with_capacity(varying);
+        let mut cost = |gaps: &mut [Gap], ys: &mut [[f64; 2]], perm: &[usize], bound| {
             gaps[g].tracks = arrange(perm);
             place_gap_tracks(&mut gaps[g], edges);
-            let lines: Vec<Vec<Point2>> = routes
-                .iter()
-                .map(|(edge, p)| {
-                    let y1 = track_y_plain(gaps, p.first, *edge, true);
-                    let y2 = track_y_plain(gaps, p.second, *edge, false);
-                    p.polyline(y1, y2)
-                })
-                .collect();
-            let touched: Vec<bool> = routes
-                .iter()
-                .map(|(_, p)| p.first == g || p.second == g)
-                .collect();
-            crossings_involving(&lines, &touched)
+            refresh(ys, &gaps[g]);
+            current.clear();
+            for &r in &moving {
+                let p = routes[r].1;
+                current.extend(
+                    segments(&line(ys, &routes[r]), r)
+                        .enumerate()
+                        .filter(|(k, _)| p.varies(g, *k))
+                        .map(|(_, seg)| seg),
+                );
+            }
+            varying_cost(&current, &fixed_segments, bound)
         };
-        let order = best_order(slots.len(), |perm| cost(gaps, perm));
+        let order = best_order(slots.len(), |perm, bound| cost(gaps, &mut ys, perm, bound));
         gaps[g].tracks = arrange(&order);
         place_gap_tracks(&mut gaps[g], edges);
+        refresh(&mut ys, &gaps[g]);
     }
-}
-
-/// Track position without corridor overrides; skip routes never use corridors.
-fn track_y_plain(gaps: &[Gap], g: usize, edge: usize, labelled: bool) -> f64 {
-    let gap = &gaps[g];
-    gap.tracks
-        .iter()
-        .find(|t| t.edge == edge && t.labelled == labelled)
-        .map_or(gap.y, |t| gap.y + t.offset)
 }
 
 /// Orders the rank-skipping tracks of one gap by their endpoints, leaving other tracks in place.

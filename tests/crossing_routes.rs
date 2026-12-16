@@ -1,6 +1,6 @@
 //! Regression guards for route crossings in `examples/diagrams`-style inline fixtures.
 mod common;
-use common::crossings::{count_crossings, edge_routes};
+use common::crossings::{count_crossings, edge_routes, overlap_length};
 use plantuml_rs::*;
 
 fn routes(name: &str, source: &str) -> Vec<Vec<Point>> {
@@ -33,6 +33,8 @@ fn parallel_edges_between_one_pair_do_not_cross() {
     let found = routes("parallel-pair", PARALLEL_PAIR);
     assert_eq!(found.len(), 2, "expected exactly two parallel edge routes");
     assert_eq!(count_crossings(&found), 0, "parallel edges must not cross");
+    let overlap = overlap_length(&found);
+    assert!(overlap == 0.0, "parallel edges overlap by {overlap}");
 }
 
 // Rank-skipping routes A->C and B->D share a gap with A left of B and C left of D, and the
@@ -63,11 +65,13 @@ fn skip_routes_with_ordered_endpoints_do_not_cross() {
         0,
         "skip routes must nest without crossing"
     );
+    let overlap = overlap_length(&found);
+    assert!(overlap == 0.0, "skip routes overlap by {overlap}");
 }
 
-// Rank-skipping routes B->D and A->C (over the chain A->B->C->D) are declared in an order that
-// the current skip-lane assignment resolves with one proper crossing between the two routes.
-// They should be routed without crossing.
+// Rank-skipping routes B->D and A->C (over the chain A->B->C->D) interleave: on one side they
+// must cross or run on top of each other, since B lies between A->C's lane and C. They should be
+// routed without crossing and without a shared collinear stretch.
 const SKIP_CROSS_CHAIN: &str = "@startuml
 class A
 class B
@@ -88,5 +92,11 @@ fn skip_routes_sharing_a_lane_do_not_cross() {
         count_crossings(&found),
         0,
         "skip routes B->D and A->C must not cross in the shared lane"
+    );
+    // Crossings are not traded for edges drawn on top of each other.
+    let overlap = overlap_length(&found);
+    assert!(
+        overlap == 0.0,
+        "skip routes must not share a collinear stretch, overlap length {overlap}"
     );
 }

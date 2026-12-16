@@ -631,6 +631,24 @@ fn left_lanes(scene: &Scene, nodes: &[Bounds]) -> Vec<i64> {
     xs.dedup();
     xs
 }
+/// Distinct x positions of vertical route segments left or right of every node.
+fn exterior_lanes(scene: &Scene, nodes: &[Bounds]) -> Vec<i64> {
+    let left = nodes.iter().map(|b| b.x).fold(f64::INFINITY, f64::min);
+    let right = nodes
+        .iter()
+        .map(|b| b.x + b.width)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut xs: Vec<i64> = common::polylines(scene)
+        .iter()
+        .flat_map(|r| r.windows(2).map(|s| (s[0], s[1])).collect::<Vec<_>>())
+        .filter(|(a, b)| (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() > 0.01)
+        .filter(|(a, _)| a.x < left || a.x > right)
+        .map(|(a, _)| (a.x * 100.0) as i64)
+        .collect();
+    xs.sort();
+    xs.dedup();
+    xs
+}
 fn chain_with(skips: &[(usize, usize)]) -> String {
     let mut body: String = (0..10).map(|i| format!("class N{i}\n")).collect();
     for i in 0..9 {
@@ -669,7 +687,8 @@ fn touching_or_overlapping_intervals_keep_distinct_lanes() {
         for (route, (from, to)) in common::polylines(scene).iter().zip(&ends) {
             common::assert_route(&nodes, route, *from, *to);
         }
-        assert_eq!(left_lanes(scene, &nodes).len(), lanes, "{skips:?}");
+        // Interleaving detours may take opposite sides; every detour keeps its own lane.
+        assert_eq!(exterior_lanes(scene, &nodes).len(), lanes, "{skips:?}");
         common::assert_labels_disjoint_and_clear(scene, &nodes, None);
     }
 }

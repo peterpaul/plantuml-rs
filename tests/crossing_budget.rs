@@ -4,20 +4,18 @@
 //! A measured count may fall below its recorded value; any increase fails the test. Lower the
 //! recorded value when an example improves. Examples recorded at zero must stay at zero.
 mod common;
-use common::crossings::example_crossings;
+use common::crossings::{example_crossings, example_overlap};
 
 /// Examples with edge crossings at the time of measurement (scene geometry, not SVG text).
 const CROSSING_BASELINE: &[(&str, usize)] = &[
-    ("class-routing", 9),
-    ("c4-container", 7),
+    ("class-routing", 2),
+    ("c4-container", 5),
     ("endpoint-labels", 8),
-    ("c4-component", 5),
-    ("components", 5),
+    ("c4-component", 3),
+    ("components", 1),
     ("usecase-boundary", 4),
-    ("c4-context", 2),
     ("cyclic-classes", 2),
     ("objects", 2),
-    ("state", 2),
 ];
 
 /// Examples measured with no edge crossings.
@@ -27,6 +25,7 @@ const ZERO_BASELINE: &[&str] = &[
     "activity-notes",
     "activity-repeat",
     "activity-swimlanes",
+    "c4-context",
     "class-packages",
     "classes",
     "classes-extended",
@@ -35,6 +34,7 @@ const ZERO_BASELINE: &[&str] = &[
     "sequence",
     "sequence-extended",
     "sequence-notes",
+    "state",
     "usecases",
 ];
 
@@ -53,6 +53,29 @@ fn examples_with_crossings_do_not_regress() {
 fn zero_crossing_examples_stay_at_zero() {
     for &name in ZERO_BASELINE {
         assert_eq!(example_crossings(name), 0, "{name} gained crossings");
+    }
+}
+
+/// Examples whose routes share collinear stretches, with the measured total overlap length.
+/// The activity fork bars gather flows onto shared stubs; that family is not graph-routed.
+const OVERLAP_BASELINE: &[(&str, f64)] = &[("activity-fork", 16.35)];
+
+#[test]
+fn examples_do_not_draw_edges_on_top_of_each_other() {
+    for name in CROSSING_BASELINE
+        .iter()
+        .map(|(n, _)| *n)
+        .chain(ZERO_BASELINE.iter().copied())
+    {
+        let allowed = OVERLAP_BASELINE
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map_or(0.0, |(_, v)| *v);
+        let measured = example_overlap(name);
+        assert!(
+            measured <= allowed + 0.01,
+            "{name}: collinear overlap {measured} exceeds {allowed}"
+        );
     }
 }
 
