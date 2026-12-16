@@ -59,9 +59,10 @@ fn zero_crossing_examples_stay_at_zero() {
 /// Examples whose routes share collinear stretches, with the measured total overlap length.
 /// The activity fork bars gather flows onto shared stubs; that family is not graph-routed.
 ///
-/// `c4-container` (63.64) was not measured before the open-chevron routes were counted (see
-/// `docs/layout-quality.md`, "Label adjacency baseline (corrected)"). It is recorded, not fixed.
-const OVERLAP_BASELINE: &[(&str, f64)] = &[("activity-fork", 16.35), ("c4-container", 63.64)];
+/// `c4-container` (53.64, was 63.64 before the graph gap change) was not measured before the
+/// open-chevron routes were counted (see `docs/layout-quality.md`, "Label adjacency baseline
+/// (corrected)"). It is recorded, not fixed.
+const OVERLAP_BASELINE: &[(&str, f64)] = &[("activity-fork", 16.35), ("c4-container", 53.64)];
 
 #[test]
 fn examples_do_not_draw_edges_on_top_of_each_other() {

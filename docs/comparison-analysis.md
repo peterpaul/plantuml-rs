@@ -71,6 +71,7 @@ Our canvases have a median of 2.16x PlantUML's area: 1.46x the width and 1.49x t
 
 ### (c) Diagram size and whitespace
 
+- **Rank gap (status).** Two-class and chain probes now match the jar's 36 between boxes (S3, [layout quality](layout-quality.md#graph-rank-gap-and-corridor-s3)). classes-extended is still 114.9, because its endpoint-label stacks set the gap, not the corridor. The text below is the measurement at `6014d26`.
 - **Rank gap.** classes-extended: ours is 114.9 between boxes (`Order` to `Item`, `Item` to `Product`). PlantUML's is 54.0, which is 2.1x tighter. Our gap contains the 24-unit terminal corridor on each side, plus label rows (`MIN_ROW_GAP` 50, `CORRIDOR` 24 in `src/layout/graph_core.rs`).
 - **Activity steps.** From the bottom of `Read request` to the top of `Save order`, through one decision: ours 209.9, PlantUML 54.0.
 - **Sequence.** Message rows: ours 119.3 from `POST /orders` to `Save order`, PlantUML 59.9. Lifeline pitch: ours 144.2 and 125.0, PlantUML 129.5 and 92.6. Label baseline above its arrow: ours 27.0, PlantUML 4.8.
@@ -161,6 +162,7 @@ Rules for every slice: keep the typestate pipeline (`preprocess -> parse -> vali
 - Failing-first: `tests/layout.rs`. In a three-class chain with no labels, the box-to-box gap must be at most 60 (it is 114.9 now). Canvas x of the first node must be at most 12.
 - Accept: classes-extended gap at most 60. The median area ratio over graph examples drops by at least 30%. No ratchet rises. Arrowheads and diamonds stay outside labels.
 - Stop: if the corridor reduction creates a clarity or overlap increase that no single constant fixes, keep the margin change only.
+- Status: rank gap done, see [layout quality](layout-quality.md#graph-rank-gap-and-corridor-s3). Two-class probe gap 60 to 36 (jar 36); labelled 75.6 to 55.6 (jar 54); surface falls 0.6% to 13.3% in 14 examples, median canvas area ratio 1.83 to 1.71. Not met: sibling gap stays 40 (jar 17.7), since 18 moves the `error` label in `state` off its own route and breaks a retained regression. `classes-extended` is unchanged (its gap is set by endpoint-label stacks). The 6-unit margin and the 10-unit canvas margin are not changed.
 
 **S4: Activity decisions.**
 - Goal: hexagon decisions sized to the text, with branch labels at the side corners. Action height about 34 at the active font size.

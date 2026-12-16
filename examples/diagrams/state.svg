@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="271.76" height="649.33" viewBox="0 0 271.76 649.33" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="271.76" height="581.33" viewBox="0 0 271.76 581.33" role="img">
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.3" stroke-linejoin="round">
 <text x="30.00" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Job lifecycle</text>
-<polyline fill="none" points="153.70,97.64 153.70,157.64 "/>
-<polygon fill="#334155" points="153.70,157.64 149.20,148.64 158.20,148.64 "/>
-<polyline fill="none" points="153.70,226.92 153.70,262.92 114.14,262.92 114.14,342.20 "/>
-<polygon fill="#334155" points="114.14,342.20 109.64,333.20 118.64,333.20 "/>
-<text x="120.14" y="279.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit [valid] / begin</text>
-<polyline fill="none" points="204.41,386.66 220.41,386.66 220.41,455.12 170.55,455.12 170.55,431.12 "/>
-<polygon fill="#334155" points="170.55,431.12 175.05,440.12 166.05,440.12 "/>
-<text x="176.55" y="471.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">progress</text>
-<polyline fill="none" points="159.27,342.20 159.27,290.56 185.79,290.56 185.79,226.92 "/>
-<polygon fill="#334155" points="185.79,226.92 190.29,235.92 181.29,235.92 "/>
-<text x="165.27" y="307.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
-<polyline fill="none" points="102.85,431.12 102.85,510.41 134.04,510.41 134.04,589.69 "/>
-<polygon fill="#334155" points="134.04,589.69 129.54,580.69 138.54,580.69 "/>
-<text x="104.48" y="527.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">error</text>
-<polyline fill="none" points="111.37,589.69 111.37,538.05 42.00,538.05 42.00,250.92 121.61,250.92 121.61,226.92 "/>
-<polygon fill="#334155" points="121.61,226.92 126.11,235.92 117.11,235.92 "/>
-<text x="48.00" y="554.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reset</text>
-<polyline fill="none" points="136.70,431.12 136.70,482.77 207.70,482.77 207.70,589.69 "/>
-<polygon fill="#334155" points="207.70,589.69 203.20,580.69 212.20,580.69 "/>
-<text x="142.70" y="499.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">finish</text>
-<rect x="89.52" y="157.64" width="128.36" height="69.28" rx="10.00" fill="#eff6ff" data-role="state"/>
-<text x="103.52" y="178.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Waiting for work</text>
-<polyline fill="none" points="89.52,193.28 217.88,193.28 "/>
-<text x="103.52" y="212.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Ready for input</text>
-<rect x="69.00" y="342.20" width="135.41" height="88.92" rx="10.00" fill="#eff6ff" data-role="state"/>
-<text x="83.00" y="362.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Running</text>
-<polyline fill="none" points="69.00,377.84 204.41,377.84 "/>
-<text x="83.00" y="397.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Executes one job</text>
-<text x="83.00" y="417.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Reports progress</text>
+<polyline fill="none" points="153.70,97.64 153.70,133.64 "/>
+<polygon fill="#334155" points="153.70,133.64 149.20,124.64 158.20,124.64 "/>
+<polyline fill="none" points="153.70,202.92 153.70,224.92 114.14,224.92 114.14,294.20 "/>
+<polygon fill="#334155" points="114.14,294.20 109.64,285.20 118.64,285.20 "/>
+<text x="120.14" y="241.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit [valid] / begin</text>
+<polyline fill="none" points="204.41,338.66 220.41,338.66 220.41,397.12 170.55,397.12 170.55,383.12 "/>
+<polygon fill="#334155" points="170.55,383.12 175.05,392.12 166.05,392.12 "/>
+<text x="176.55" y="413.80" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">progress</text>
+<polyline fill="none" points="159.27,294.20 159.27,252.56 185.79,252.56 185.79,202.92 "/>
+<polygon fill="#334155" points="185.79,202.92 190.29,211.92 181.29,211.92 "/>
+<text x="165.27" y="269.24" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">retry</text>
+<polyline fill="none" points="102.85,383.12 102.85,452.41 134.04,452.41 134.04,521.69 "/>
+<polygon fill="#334155" points="134.04,521.69 129.54,512.69 138.54,512.69 "/>
+<text x="104.48" y="469.08" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">error</text>
+<polyline fill="none" points="111.37,521.69 111.37,480.05 42.00,480.05 42.00,216.92 121.61,216.92 121.61,202.92 "/>
+<polygon fill="#334155" points="121.61,202.92 126.11,211.92 117.11,211.92 "/>
+<text x="48.00" y="496.72" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">reset</text>
+<polyline fill="none" points="136.70,383.12 136.70,424.77 207.70,424.77 207.70,521.69 "/>
+<polygon fill="#334155" points="207.70,521.69 203.20,512.69 212.20,512.69 "/>
+<text x="142.70" y="441.44" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">finish</text>
+<rect x="89.52" y="133.64" width="128.36" height="69.28" rx="10.00" fill="#eff6ff" data-role="state"/>
+<text x="103.52" y="154.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Waiting for work</text>
+<polyline fill="none" points="89.52,169.28 217.88,169.28 "/>
+<text x="103.52" y="188.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Ready for input</text>
+<rect x="69.00" y="294.20" width="135.41" height="88.92" rx="10.00" fill="#eff6ff" data-role="state"/>
+<text x="83.00" y="314.88" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Running</text>
+<polyline fill="none" points="69.00,329.84 204.41,329.84 "/>
+<text x="83.00" y="349.52" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Executes one job</text>
+<text x="83.00" y="369.16" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Reports progress</text>
 <ellipse cx="153.70" cy="88.64" rx="9.00" ry="9.00" fill="#334155"/>
-<rect x="88.70" y="589.69" width="68.00" height="35.64" rx="10.00" fill="#eff6ff" data-role="state"/>
-<text x="102.70" y="610.36" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Failed</text>
-<ellipse cx="207.70" cy="600.69" rx="11.00" ry="11.00" fill="white"/>
-<ellipse cx="207.70" cy="600.69" rx="6.00" ry="6.00" fill="#334155"/>
+<rect x="88.70" y="521.69" width="68.00" height="35.64" rx="10.00" fill="#eff6ff" data-role="state"/>
+<text x="102.70" y="542.36" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Failed</text>
+<ellipse cx="207.70" cy="532.69" rx="11.00" ry="11.00" fill="white"/>
+<ellipse cx="207.70" cy="532.69" rx="6.00" ry="6.00" fill="#334155"/>
 </g>
 </svg>

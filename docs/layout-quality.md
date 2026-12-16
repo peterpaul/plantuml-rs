@@ -809,3 +809,63 @@ Label adjacency (mean, max distance to own route): `sequence` 24.0 to 1.8, `sequ
 Visual check (rsvg-convert, scratch): the three changed examples read as before. Labels sit on their arrows, lifelines do not cross labels in the changed examples, and the `alt [valid request]` label still sits on the `Web client` lifeline as it did before (known, outside this slice).
 
 Remaining: the 70-unit left gutter (first lifeline at 55 plus half a box) and the 24-unit canvas margin are not PlantUML's 10-unit margin; footbox is still missing; self-messages keep their old row height; message labels stay 14 pt where PlantUML uses 13 pt, so wide labels are about 8% wider than PlantUML's.
+
+## Graph rank gap and corridor (S3)
+
+Status: rank gap done. Sibling gap not done: the narrower gap changed a retained label result, so it is kept at 40 (see below). Plan entry: [comparison analysis](comparison-analysis.md#4-top-10-by-user-impact-per-effort), decision 4, and S3 in section 5. Measured with the PlantUML 1.2026.10 jar as a development reference (input file argument, scratch output; jar SHA-256 `142e5069…c2739d4`), and with the release CLI at `5c8d859` (before) and this change (after).
+
+Jar probe values are box to box, in SVG units. Ours is the same measure on the CLI output.
+
+| Probe | Jar | Ours before | Ours after |
+| --- | ---: | ---: | ---: |
+| `Parent <\|-- Child`, rank gap | 36 | 60 | 36 |
+| `Parent <\|-- Child : extends`, rank gap | 54 | 75.6 | 55.6 |
+| three-class chain `A <\|-- B <\|-- C`, each rank | 36 | 60 | 36 |
+| one parent, two children, rank gap | 36 | 72 | 44 |
+| two children, horizontal gap (siblings) | 17.7 | 40 | 40 (unchanged) |
+| one parent, two labelled children, rank gap | 54 | 103.3 | 83.3 |
+
+Change: `CORRIDOR` 24 to 14, `TRACK` 12 to 8, `MIN_ROW_GAP` 50 to 36, all in `src/layout/graph_core.rs`. A gap is now corridor, tracks and corridor, so one unlabelled relation gives 14 + 8 + 14 = 36. The corridor is exactly one 14-unit diamond, so the first track starts where a diamond ends. `TRACK` stays above the 6-unit parallel-gap rule. The stub into a side midpoint shrinks to the corridor (`STUB` 14, unchanged in value). Family-independent: the constants are shared by class, object, component, state, use-case and C4 graph layouts.
+
+Test: `two_class_rank_gap_matches_plantuml` in `tests/classes.rs` asserts 36 within 3. It was red at `5c8d859` (rank gap 60) and is green now.
+
+Ratchets lowered to measured values: `usecases` bends 27 to 25 (`BEND_BASELINE`), `c4-container` overlap 63.64 to 53.64 (`OVERLAP_BASELINE`). No ratchet rose.
+
+### Sibling gap: kept at 40
+
+`COLUMN_GAP` 40 to 18 matches the jar's 17.7 and passes every ratchet, and the canvas shrinks further. It is not kept. In `state`, the `error` label sits in the gap between sibling states, and at 18 it leaves its own route (adjacency 0 to 4). That breaks the retained regression `label_touching_its_route_stays_touching` in `tests/crossing_routes.rs`, which pins touching labels from the label-clearance work. Per the slice rule, the larger gap is kept and the reason recorded. The sibling probe test was not committed, because it stays red at 40.
+
+### Acceptance
+
+- Crossings, overlap, bends, spacing (`SPACING_BASELINE`, all 0), own-route crossings and clarity: none rises in any of the 24 examples or 37 reference fixtures (`quality_report`, compared row by row).
+- Label adjacency (report only): mean and max are identical to `5c8d859` for all 24 examples.
+- Surface: no example or fixture grows. Examples and fixtures that changed are listed below; the rest are byte-identical.
+- No route overlaps a node: the existing node-overlap and route tests pass.
+- Length falls in every changed example.
+
+Changed examples (`tools/svg_snapshot.sh` at both revisions; the 14 SVGs were regenerated with the release CLI from their `.puml` inputs and copied into `examples/diagrams/`):
+
+| Example | Canvas before | Canvas after | Surface before | Surface after | Bends | Crossings | Overlap | Length before | Length after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| c4-component | 1251 x 945 | 1251 x 871 | 1181827 | 1089268 | 65 | 3 | 0.00 | 4893.5 | 4681.5 |
+| c4-container | 1164 x 1384 | 1164 x 1256 | 1611706 | 1462675 | 49 | 6 | 63.64 to 53.64 | 6143.7 | 5721.7 |
+| c4-context | 1287 x 834 | 1287 x 770 | 1072358 | 990017 | 14 | 0 | 0.00 | 3719.0 | 3517.0 |
+| class-packages | 523 x 528 | 523 x 464 | 275971 | 242528 | 6 | 0 | 0.00 | 841.8 | 773.8 |
+| class-routing | 259 x 1000 | 259 x 924 | 258931 | 239247 | 29 | 0 | 0.00 | 3046.6 | 2726.6 |
+| classes | 210 x 496 | 210 x 452 | 104404 | 95150 | 0 | 0 | 0.00 | 135.6 | 91.6 |
+| component-packages | 478 x 640 | 478 x 556 | 306273 | 266100 | 6 | 0 | 0.00 | 702.1 | 614.1 |
+| components | 375 x 508 | 375 x 460 | 190789 | 172776 | 17 | 1 | 0.00 | 1858.6 | 1670.6 |
+| cyclic-classes | 234 x 663 | 234 x 615 | 154930 | 143713 | 19 | 0 | 0.00 | 1863.0 | 1711.0 |
+| endpoint-labels | 436 x 551 | 436 x 539 | 240014 | 234783 | 11 | 2 | 0.00 | 2277.9 | 2229.9 |
+| objects | 251 x 654 | 251 x 650 | 164077 | 163073 | 11 | 0 | 0.00 | 1120.4 | 1112.4 |
+| state | 272 x 649 | 272 x 581 | 176459 | 157979 | 15 | 0 | 0.00 | 1446.0 | 1270.0 |
+| usecase-boundary | 656 x 492 | 656 x 430 | 322675 | 282017 | 10 | 4 | 0.00 | 1452.7 | 1336.7 |
+| usecases | 377 x 752 | 377 x 652 | 283088 | 245437 | 27 to 25 | 0 | 0.00 | 1402.2 | 1202.2 |
+
+Bends change only in `usecases` (27 to 25). Crossings change in no example, and overlap only in `c4-container`. Spacing violations are 0 before and after. Reference fixtures: 37 SVGs changed, all smaller; `c4-boundary-endpoints` overlap falls 24 to 14 and `component-aliases` bends fall 8 to 6.
+
+Median canvas area against the PlantUML canvas sizes in [comparison analysis](comparison-analysis.md#1-method), over 15 graph examples: 1.83 to 1.71 (mean 2.00 to 1.84). `classes-extended` is unchanged at 1.80, because its 114.9 rank gap is set by endpoint-label stacks (`DECORATION_DEPTH` plus stacked label heights), not by the corridor. That is open.
+
+Visual check (rsvg-convert, scratch, before and after for all 14 changed examples): the diagrams are tighter with the same routes, and no new route crosses a node or a label in the views checked. Full-size inspection covered `state`, `classes`, `c4-container`, `endpoint-labels` and `usecases`; the other nine were checked at contact-sheet scale. The `submit [valid] / begin` label in `state` is still crossed by the `retry` route, as before. The `error` label still touches its own route, as pinned.
+
+Remaining: sibling gap (18 against 40, see above); a labelled sibling pair (83 against 54); the endpoint-label stack that sets `classes-extended`'s rank gap; a two-child parent gap (44 against 36).

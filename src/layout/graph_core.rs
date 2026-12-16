@@ -65,23 +65,24 @@ pub(super) fn check_inputs(
     }
     Ok(())
 }
-/// Vertical spacing between unlabeled tracks in one gap.
-const TRACK: f64 = 12.0;
+/// Vertical spacing between unlabeled tracks in one gap; stays above the 6-unit parallel-gap rule.
+const TRACK: f64 = 8.0;
 /// Horizontal spacing between exterior lanes.
 const LANE: f64 = 14.0;
 /// Horizontal gap between neighboring nodes in one row.
 pub(super) const COLUMN_GAP: f64 = 40.0;
-/// Terminal corridor: holds 14-unit diamonds and 9-unit arrowheads before the first track.
-pub(super) const CORRIDOR: f64 = 24.0;
+/// Terminal corridor: exactly one 14-unit diamond deep, so the first track starts where a
+/// diamond ends. Also the top and bottom margin of every gap, so rank gaps are 2 x 14 + track.
+pub(super) const CORRIDOR: f64 = 14.0;
 /// Endpoint labels start beyond this distance from a row so they never cover
 /// 14-unit diamonds or 9-unit arrowheads in the terminal corridor.
 pub(super) const DECORATION_DEPTH: f64 = 16.0;
-/// Minimum height of a gap between two rows.
-const MIN_ROW_GAP: f64 = 50.0;
+/// Minimum height of a gap between two rows: one corridor, one track and one corridor.
+const MIN_ROW_GAP: f64 = 36.0;
 /// Clearance between labels and the nodes or tracks they follow.
 pub(super) const CLEAR: f64 = 4.0;
 /// Length of the final stub into a Cardinal side midpoint; holds a 9-unit arrowhead and
-/// stays inside the 24-unit terminal corridor.
+/// stays inside the 14-unit terminal corridor.
 const STUB: f64 = 14.0;
 /// Nodes narrower than this attach all routes at their side midpoints.
 const MIN_PORTED_WIDTH: f64 = 36.0;

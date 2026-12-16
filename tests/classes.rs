@@ -1012,6 +1012,22 @@ fn written_parent_ranks_above_child() {
     );
 }
 
+/// PlantUML 1.2026.10 puts the boxes 36 apart for one unlabelled relation (Parent bottom at y=60,
+/// Child top at y=96).
+#[test]
+fn two_class_rank_gap_matches_plantuml() {
+    let p = laid_out("class Parent\nclass Child\nParent <|-- Child");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let parent = class_named(scene, &nodes, "Parent");
+    let child = class_named(scene, &nodes, "Child");
+    let gap = child.y - (parent.y + parent.height);
+    assert!(
+        (gap - 36.0).abs() <= 3.0,
+        "rank gap {gap} must be within 3 of PlantUML's 36"
+    );
+}
+
 #[test]
 fn trailing_inheritance_ranks_written_left_first() {
     // PlantUML 1.2026.10 draws Child at y=12 and Parent at y=96 for this input: the

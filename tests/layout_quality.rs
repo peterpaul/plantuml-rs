@@ -136,7 +136,7 @@ const BEND_BASELINE: &[(&str, usize)] = &[
     ("sequence-notes", 0),
     ("state", 15),
     ("usecase-boundary", 10),
-    ("usecases", 27),
+    ("usecases", 25),
 ];
 
 #[test]
