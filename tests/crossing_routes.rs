@@ -181,3 +181,32 @@ fn overlapping_nodes_get_a_straight_route() {
     assert!(overlap == 0.0, "routes overlap by {overlap}");
     common::assert_labels_disjoint_and_clear(scene, &nodes, None);
 }
+
+// The self loop on Order returns up into the gap below Order. With no crossings either way, the
+// track order must give the loop the track nearer its node, so its two vertical legs are short.
+const SELF_LOOP_SHORT_SLOT: &str = "@startuml
+class Order
+class Payment
+class Invoice
+Order --> Payment
+Payment --> Invoice
+Invoice --> Order
+Order --> Order : revise
+@enduml
+";
+
+/// Total route length at `7a3d3f5`, where the track order ignores length.
+const SELF_LOOP_HEAD_LENGTH: f64 = 716.7421875;
+
+#[test]
+fn self_loop_track_takes_the_short_slot() {
+    let found = routes("self-loop-short-slot", SELF_LOOP_SHORT_SLOT);
+    assert_eq!(count_crossings(&found), 0, "routes cross");
+    let overlap = overlap_length(&found);
+    assert!(overlap == 0.0, "routes overlap by {overlap}");
+    let length = common::quality::total_length(&found);
+    assert!(
+        length < SELF_LOOP_HEAD_LENGTH - 1.0,
+        "total route length {length} is not at least one unit below the HEAD value {SELF_LOOP_HEAD_LENGTH}"
+    );
+}

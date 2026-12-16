@@ -1,10 +1,13 @@
 //! Crossing cost of track routes and the track order within a gap that minimises it.
 //!
 //! The modelled routes are rank-skipping routes and the single-track routes (adjacent rank or
-//! same row) that share their gaps. The cost of two orthogonal polylines is the pair `(overlaps, crossings)`, compared
-//! lexicographically: segments of different routes that run on top of each other for a positive
-//! length are worse than any number of proper crossings, because two merged edges read as one.
-//! Crossings use the same strict geometry as the crossing metric. Track order is searched by
+//! same row) that share their gaps. The cost of a set of orthogonal polylines is the triple
+//! `(overlaps, crossings, length)`, compared lexicographically: segments of different routes that
+//! run on top of each other for a positive length are worse than any number of proper crossings,
+//! because two merged edges read as one. Crossings use the same strict geometry as the crossing
+//! metric. Length only breaks ties between orders with equal overlaps and crossings: it is the
+//! sum of the varying segments' lengths, quantised to `LENGTH_QUANTUM` units. Track order cannot
+//! change bends or surface, so length is the last tie-breaker. Track order is searched by
 //! enumerating the permutations of at most `MAX_TRACKS` tracks in one gap; the identity order
 //! wins ties.
 
@@ -96,8 +99,12 @@ fn segments_overlap(a: (Point2, Point2), b: (Point2, Point2)) -> bool {
             && shared(span(a.0.1, a.1.1), span(b.0.1, b.1.1)))
 }
 
-/// Cost of a set of routes: overlapping segment pairs first, then proper crossings.
-pub(super) type Cost = (usize, usize);
+/// Length quantum of the cost: one unit of route length is `LENGTH_QUANTUM` cost units.
+const LENGTH_QUANTUM: f64 = 64.0;
+
+/// Cost of a set of routes: overlapping segment pairs first, then proper crossings, then the
+/// quantised length of the varying segments (the shortest of otherwise equal orders wins).
+pub(super) type Cost = (usize, usize, u64);
 
 /// One segment of a modelled route, with the terminal points of its route.
 #[derive(Clone, Copy, Debug)]
@@ -133,7 +140,7 @@ pub(super) fn segments(line: &[Point2], route: usize) -> impl Iterator<Item = Se
 
 /// Overlap and crossing of two segments of different routes. Segments that both end in a
 /// terminal point shared by their two routes (routes converging on one port) are not overlaps.
-fn segment_cost(s: &Segment, t: &Segment) -> Cost {
+fn segment_cost(s: &Segment, t: &Segment) -> (usize, usize) {
     if s.route == t.route {
         return (0, 0);
     }
@@ -148,24 +155,33 @@ fn segment_cost(s: &Segment, t: &Segment) -> Cost {
     )
 }
 
+/// Quantised length of one segment.
+fn segment_length(s: &Segment) -> u64 {
+    let (dx, dy) = (s.b.0 - s.a.0, s.b.1 - s.a.1);
+    ((dx * dx + dy * dy).sqrt() * LENGTH_QUANTUM).round() as u64
+}
+
 /// Cost of every pair of segments of different routes with at least one `varying` segment:
 /// varying segments against each other (each pair once) and against the `fixed` ones. Pairs of
 /// fixed segments are left out, so the cost of two orders differs exactly as the full cost does.
-/// The scan stops once the partial cost reaches `bound`, since the order can no longer win; the
-/// returned value is then at least `bound`.
+/// The length of the varying segments is added once, before the pair scan, so it is complete
+/// even when the scan stops. The scan stops once the partial cost reaches `bound`: every
+/// component only grows, so the order can no longer win and the returned value is at least
+/// `bound`.
 pub(super) fn varying_cost(varying: &[Segment], fixed: &[Segment], bound: Option<Cost>) -> Cost {
     let (mut overlaps, mut crossings) = (0, 0);
+    let length: u64 = varying.iter().map(segment_length).sum();
     for (i, s) in varying.iter().enumerate() {
+        if bound.is_some_and(|b| (overlaps, crossings, length) >= b) {
+            break;
+        }
         for t in varying[i + 1..].iter().chain(fixed) {
             let (o, c) = segment_cost(s, t);
             overlaps += o;
             crossings += c;
         }
-        if bound.is_some_and(|b| (overlaps, crossings) >= b) {
-            break;
-        }
     }
-    (overlaps, crossings)
+    (overlaps, crossings, length)
 }
 
 /// Advances `p` to the next permutation in lexicographic order; false after the last one.
@@ -221,6 +237,11 @@ mod tests {
         varying_cost(&all, &[], None)
     }
 
+    /// The overlap and crossing components of a cost.
+    fn pair(c: Cost) -> (usize, usize) {
+        (c.0, c.1)
+    }
+
     fn lane_path(gaps: (usize, usize), start: Point2, end: Point2, lx: f64) -> TrackPath {
         TrackPath {
             first: gaps.0,
@@ -241,8 +262,14 @@ mod tests {
         let a = lane_path((1, 2), (115.0, 0.0), (100.0, 40.0), 56.0);
         let b = lane_path((1, 3), (90.0, 0.0), (90.0, 80.0), 42.0);
         let lines = |y_a: f64, y_b: f64| vec![a.polyline(y_a, 30.0), b.polyline(y_b, 60.0)];
-        assert_eq!(cost_involving(&lines(12.0, 10.0), &[true, true]), (0, 0));
-        assert_eq!(cost_involving(&lines(10.0, 12.0), &[true, true]), (0, 2));
+        assert_eq!(
+            pair(cost_involving(&lines(12.0, 10.0), &[true, true])),
+            (0, 0)
+        );
+        assert_eq!(
+            pair(cost_involving(&lines(10.0, 12.0), &[true, true])),
+            (0, 2)
+        );
     }
 
     #[test]
@@ -268,16 +295,55 @@ mod tests {
         let lines = |y_a: f64, y_b: f64| vec![a.polyline(10.0, y_a), b.polyline(y_b, 50.0)];
         let merged = cost_involving(&lines(22.0, 24.0), &[true, true]);
         let crossed = cost_involving(&lines(24.0, 22.0), &[true, true]);
-        assert_eq!(merged, (1, 0));
-        assert_eq!(crossed, (0, 1));
-        assert!(crossed < merged);
+        assert_eq!(pair(merged), (1, 0));
+        assert_eq!(pair(crossed), (0, 1));
+        assert!(pair(crossed) < pair(merged));
     }
 
     #[test]
     fn routes_converging_on_one_port_do_not_overlap() {
         let a = vec![(0.0, 0.0), (0.0, 10.0), (20.0, 10.0), (20.0, 30.0)];
         let b = vec![(40.0, 0.0), (40.0, 12.0), (20.0, 12.0), (20.0, 30.0)];
-        assert_eq!(cost_involving(&[a, b], &[true, true]), (0, 0));
+        assert_eq!(pair(cost_involving(&[a, b], &[true, true])), (0, 0));
+    }
+
+    #[test]
+    fn equal_crossings_prefer_shorter_routes() {
+        // Route L is a U whose length grows by two units per unit of track depth, so it wants the
+        // track nearer its node. Route S runs through the gap with a constant length for any track
+        // between its ends. Neither order crosses, so only the length tells them apart.
+        let lines = |t_l: f64, t_s: f64| {
+            vec![
+                vec![(40.0, 0.0), (40.0, t_l), (60.0, t_l), (60.0, 0.0)],
+                vec![(100.0, 0.0), (100.0, t_s), (120.0, t_s), (120.0, 30.0)],
+            ]
+        };
+        // Identity puts the U on the deeper track (20) and the through route on the nearer one.
+        let cost = |perm: &[usize]| {
+            let tracks = [20.0, 10.0];
+            let all = lines(tracks[perm[0]], tracks[perm[1]]);
+            cost_involving(&all, &[true, true])
+        };
+        let identity = cost(&[0, 1]);
+        let swapped = cost(&[1, 0]);
+        assert_eq!(pair(identity), (0, 0));
+        assert_eq!(pair(swapped), (0, 0));
+        assert!(swapped.2 < identity.2, "{identity:?} vs {swapped:?}");
+        assert_eq!(best_order(2, |p, _| cost(p)), vec![1, 0]);
+    }
+
+    #[test]
+    fn length_never_outranks_crossings() {
+        // The crossing-free order is the longer one: route B detours around route A's open
+        // bottom (length 55) while the short order crosses A's right leg once (length 20).
+        let a = vec![(0.0, 0.0), (0.0, 10.0), (20.0, 10.0), (20.0, 0.0)];
+        let detour = vec![(10.0, 5.0), (10.0, -20.0), (40.0, -20.0)];
+        let crossing = vec![(10.0, 5.0), (30.0, 5.0)];
+        let free = cost_involving(&[a.clone(), detour], &[true, true]);
+        let crossed = cost_involving(&[a, crossing], &[true, true]);
+        assert_eq!(pair(free), (0, 0));
+        assert_eq!(pair(crossed), (0, 1));
+        assert!(free < crossed, "{free:?} vs {crossed:?}");
     }
 
     #[test]
