@@ -11,6 +11,7 @@
 //! The enumeration is iterative over indices, so the result is deterministic.
 #![allow(dead_code)]
 use plantuml_rs::*;
+use std::path::{Path, PathBuf};
 
 const EPS: f64 = 1e-6;
 
@@ -149,28 +150,40 @@ pub fn scene_crossings(scenes: &[Scene]) -> usize {
 /// Measured crossing count of `examples/diagrams/<name>.puml`, rendered through the native
 /// pipeline (layout included) without rendering to SVG text.
 pub fn example_crossings(name: &str) -> usize {
-    example_metric(name, scene_crossings)
+    example_metric(&example_path(name), scene_crossings)
 }
 
 /// Measured collinear overlap length of `examples/diagrams/<name>.puml`.
 pub fn example_overlap(name: &str) -> f64 {
-    example_metric(name, scene_overlap)
+    example_metric(&example_path(name), scene_overlap)
 }
 
-fn example_metric<T>(name: &str, metric: impl Fn(&[Scene]) -> T) -> T {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+/// Repository path of `examples/diagrams/<name>.puml`.
+pub fn example_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("examples/diagrams")
-        .join(format!("{name}.puml"));
-    let source = std::fs::read_to_string(&path).unwrap();
+        .join(format!("{name}.puml"))
+}
+
+/// Renders the `.puml` file at `path` through the pipeline up to layout and applies `metric` to
+/// its scenes. Returns `None` when the file cannot be read or any stage reports an error.
+pub fn try_metric<T>(path: &Path, metric: impl Fn(&[Scene]) -> T) -> Option<T> {
+    let name = path.file_stem()?.to_str()?.to_string();
+    let source = std::fs::read_to_string(path).ok()?;
     let pipeline = Pipeline::new(vec![SourceDocument::new(name, source)], Options::default())
-        .unwrap()
+        .ok()?
         .preprocess(&plantuml_rs::adapters::memory::DenyIncludes)
-        .unwrap()
+        .ok()?
         .parse()
-        .unwrap()
+        .ok()?
         .validate()
-        .unwrap()
+        .ok()?
         .layout(&BundledFont)
-        .unwrap();
-    metric(pipeline.scenes())
+        .ok()?;
+    Some(metric(pipeline.scenes()))
+}
+
+/// Panicking form of [`try_metric`] for inputs that must render.
+pub fn example_metric<T>(path: &Path, metric: impl Fn(&[Scene]) -> T) -> T {
+    try_metric(path, metric).unwrap_or_else(|| panic!("{} failed to render", path.display()))
 }
