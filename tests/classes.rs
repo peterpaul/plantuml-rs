@@ -980,3 +980,52 @@ fn package_with_left_to_right_direction_is_unsupported() {
     let err = parse("left to right direction\npackage A {\nclass X\n}").unwrap_err();
     assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
 }
+
+/// The class rectangle whose box contains the centre of the named label.
+fn class_named(scene: &Scene, nodes: &[Bounds], name: &str) -> Bounds {
+    let label = common::text_bounds(scene, name)[0];
+    let (cx, cy) = (label.x + label.width / 2.0, label.y + label.height / 2.0);
+    *nodes
+        .iter()
+        .find(|b| b.x <= cx && cx <= b.x + b.width && b.y <= cy && cy <= b.y + b.height)
+        .unwrap_or_else(|| panic!("no class box holds label {name}"))
+}
+
+#[test]
+fn written_parent_ranks_above_child() {
+    // PlantUML 1.2026.10 draws Parent at y=12 and Child at y=96 for this input.
+    let p = laid_out("class Parent\nclass Child\nParent <|-- Child");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let parent = class_named(scene, &nodes, "Parent");
+    let child = class_named(scene, &nodes, "Child");
+    assert!(
+        parent.y + parent.height <= child.y,
+        "Parent {parent:?} must rank above Child {child:?}"
+    );
+    let tips = common::arrow_tips(scene);
+    assert_eq!(tips.len(), 1, "one inheritance triangle: {tips:?}");
+    assert!(
+        common::on_boundary(&parent, tips[0]),
+        "triangle tip {:?} must sit on Parent's border {parent:?}",
+        tips[0]
+    );
+}
+
+#[test]
+fn trailing_inheritance_ranks_written_left_first() {
+    // PlantUML 1.2026.10 draws Child at y=12 and Parent at y=96 for this input: the
+    // left-hand name ranks first even when the arrow is written after it.
+    let p = laid_out("class Parent\nclass Child\nChild --|> Parent");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let parent = class_named(scene, &nodes, "Parent");
+    let child = class_named(scene, &nodes, "Child");
+    assert!(
+        child.y + child.height <= parent.y,
+        "Child {child:?} must rank above Parent {parent:?}"
+    );
+    let tips = common::arrow_tips(scene);
+    assert_eq!(tips.len(), 1, "one inheritance triangle: {tips:?}");
+    assert!(common::on_boundary(&parent, tips[0]));
+}

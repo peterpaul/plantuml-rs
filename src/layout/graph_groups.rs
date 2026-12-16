@@ -32,6 +32,8 @@ pub(crate) struct GroupEdgeSpec {
     pub label_size: Option<(f64, f64)>,
     pub from_label_size: Option<(f64, f64)>,
     pub to_label_size: Option<(f64, f64)>,
+    /// See [`GraphEdgeSpec::to_ranks_first`].
+    pub to_ranks_first: bool,
 }
 impl From<&GraphEdgeSpec> for GroupEdgeSpec {
     fn from(e: &GraphEdgeSpec) -> Self {
@@ -41,6 +43,7 @@ impl From<&GraphEdgeSpec> for GroupEdgeSpec {
             label_size: e.label_size,
             from_label_size: e.from_label_size,
             to_label_size: e.to_label_size,
+            to_ranks_first: e.to_ranks_first,
         }
     }
 }
@@ -350,6 +353,7 @@ impl<'a> GroupPlan<'a> {
                         label_size: None,
                         from_label_size: None,
                         to_label_size: None,
+                        to_ranks_first: e.to_ranks_first,
                     }),
                     _ => None,
                 })
@@ -388,6 +392,7 @@ impl<'a> GroupPlan<'a> {
                 label_size: e.label_size,
                 from_label_size: e.from_label_size,
                 to_label_size: e.to_label_size,
+                to_ranks_first: e.to_ranks_first,
             })
             .collect()
     }
@@ -794,6 +799,7 @@ mod tests {
             label_size: label(40.0 + i as f64),
             from_label_size: (i % 2 == 0).then_some((20.0 * s, 14.0 * s)),
             to_label_size: (i % 3 == 0).then_some((24.0 * s, 14.0 * s)),
+            to_ranks_first: false,
         })
         .collect();
         Case {
@@ -884,6 +890,7 @@ mod tests {
                 label_size: (i % 4 != 1).then(|| label(30.0 + 3.0 * i as f64)).flatten(),
                 from_label_size: (i % 2 == 0).then_some((18.0 * s, 12.0 * s)),
                 to_label_size: (i % 3 == 0).then_some((22.0 * s, 12.0 * s)),
+                to_ranks_first: false,
             })
             .collect();
         Case {
@@ -1316,6 +1323,7 @@ mod tests {
                         label_size: Some((20.0, 10.0)),
                         from_label_size: None,
                         to_label_size: None,
+                        to_ranks_first: false,
                     },
                     GroupEdgeSpec {
                         from: Group(depth / 2),
@@ -1323,6 +1331,7 @@ mod tests {
                         label_size: None,
                         from_label_size: None,
                         to_label_size: None,
+                        to_ranks_first: false,
                     },
                 ];
                 let policies = [AttachmentPolicy::Spread; 3];
@@ -1407,6 +1416,7 @@ mod tests {
                 label_size: None,
                 from_label_size: None,
                 to_label_size: None,
+                to_ranks_first: false,
             }];
             layout_grouped(
                 &case.sizes,

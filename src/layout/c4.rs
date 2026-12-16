@@ -366,6 +366,7 @@ pub(crate) fn layout(
             label_size: (!label.lines.is_empty()).then(|| label.size()),
             from_label_size: None,
             to_label_size: None,
+            to_ranks_first: false,
         });
         labels.push(label);
     }

@@ -248,6 +248,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                 to,
                 kind,
                 label: label.into(),
+                reversed_arrow: reverse,
             });
             Ok(())
         })();

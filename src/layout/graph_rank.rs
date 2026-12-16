@@ -29,9 +29,13 @@ fn finishing_order(n: usize, adj: &[Vec<usize>]) -> Vec<usize> {
 }
 /// Rows of node indexes. Each node appears exactly once; self edges do not affect ranks.
 pub(crate) fn rank_rows(n: usize, edges: &[GraphEdgeSpec]) -> Vec<Vec<usize>> {
+    // Ranking-first end of each edge: `from`, or `to` for a reversed class arrow. Only the
+    // visit order below uses it, so a hinted edge is placed earlier when the graph allows it.
+    let first = |e: &GraphEdgeSpec| if e.to_ranks_first { e.to } else { e.from };
+    let second = |e: &GraphEdgeSpec| if e.to_ranks_first { e.from } else { e.to };
     let mut adj = vec![Vec::new(); n];
     for e in edges.iter().filter(|e| e.from != e.to) {
-        adj[e.from].push(e.to);
+        adj[first(e)].push(second(e));
     }
     let order = finishing_order(n, &adj);
     let mut position = vec![0usize; n];
@@ -245,6 +249,7 @@ mod tests {
             label_size: None,
             from_label_size: None,
             to_label_size: None,
+            to_ranks_first: false,
         }
     }
     fn ranks(n: usize, edges: &[GraphEdgeSpec]) -> Vec<usize> {

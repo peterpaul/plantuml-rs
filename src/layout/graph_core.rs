@@ -16,6 +16,9 @@ pub(crate) struct GraphEdgeSpec {
     pub label_size: Option<(f64, f64)>,
     pub from_label_size: Option<(f64, f64)>,
     pub to_label_size: Option<(f64, f64)>,
+    /// Ranks `to` before `from` (a reversed class arrow ranks its written left-hand name first).
+    /// Ranking only: routes, arrowheads and labels keep `from -> to`.
+    pub to_ranks_first: bool,
 }
 #[derive(Debug, PartialEq)]
 pub(crate) struct EdgeGeometry {
@@ -195,6 +198,7 @@ pub(crate) fn layout_geometry_directed(
             label_size: e.label_size.map(swap),
             from_label_size: e.from_label_size.map(swap),
             to_label_size: e.to_label_size.map(swap),
+            to_ranks_first: e.to_ranks_first,
         })
         .collect();
     let flat = layout_geometry_with_attachments(
@@ -1330,6 +1334,7 @@ pub(crate) mod test_support {
                     label_size: label(&mut rng),
                     from_label_size: label(&mut rng),
                     to_label_size: label(&mut rng),
+                    to_ranks_first: false,
                 }
             })
             .collect();
@@ -1669,6 +1674,7 @@ mod tests {
             label_size: Some((30.0, 12.0)),
             from_label_size: None,
             to_label_size: None,
+            to_ranks_first: false,
         }
     }
     #[test]

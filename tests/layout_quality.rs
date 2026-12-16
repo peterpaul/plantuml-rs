@@ -123,7 +123,7 @@ const BEND_BASELINE: &[(&str, usize)] = &[
     ("c4-context", 14),
     ("class-packages", 6),
     ("class-routing", 29),
-    ("classes", 4),
+    ("classes", 0),
     ("classes-extended", 0),
     ("component-packages", 6),
     ("components", 17),

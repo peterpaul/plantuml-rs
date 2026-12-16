@@ -688,3 +688,31 @@ Label clearance closed at 82af75d. Accepted known gaps, recorded in the sections
 - Endpoint labels `many many many many` (edges 0 and 1), `zero or more items`, `loop` in `endpoint-labels`: labels wider than the sibling port gap. Widening needs a pre-pass that sizes nodes from port counts and label widths (S9 negative result).
 - `submit [valid] / begin` (state), `second` (class-routing), `Corresponds` (c4-container): no free position in band.
 - Touch-position labels at adjacency 0 sit flush on their own vertical, no inset.
+
+## Operand-order ranking (S1)
+
+Status: classes only. Reversed class arrows (`<--`, `<|--`, `<|..`, `--*`, `--o`) now rank the written left-hand name first, as PlantUML does. The arrow keeps its semantic direction; only the ranking order changes.
+
+Implementation: a layout-side rank hint. `ClassRelation` gains `reversed_arrow: bool` (public field: exhaustive struct literals must set it; the frontend is the only constructor). `GraphEdgeSpec` and `GroupEdgeSpec` gain `to_ranks_first` (crate-private, `false` for every family except class). `graph_rank::rank_rows` visits hinted edges from their ranking-first end, so the DFS order and cycle breaking honour it. Parser direction was not swapped: arrowheads, cardinalities and routes still use `from -> to`.
+
+Jar reference (PlantUML 1.2026.10, `plantuml.jar` SHA-256 `142e5069…c2739d4`, development only, input file argument, scratch output). Vertical order, top first:
+
+- `class Parent` / `class Child` / `Parent <|-- Child`: Parent (y 12), Child (y 96). Triangle tip on Parent's bottom border.
+- `class Parent` / `class Child` / `Child --|> Parent`: Child (y 12), Parent (y 96). Triangle tip on Parent's top border. The left-hand name is first here too, so the brief's example that said Parent should be above Child in this form was wrong; the rule and the jar agree.
+- `examples/diagrams/classes.puml` (`Repository <|.. SqlRepository`, `SqlRepository --> Order`): jar order Repository, SqlRepository, Order. Before: SqlRepository, Repository, Order (wrong). After: Repository, SqlRepository, Order.
+
+Failing-first (`tests/classes.rs`, HEAD `f6cbd22`): `written_parent_ranks_above_child` red: Parent y 134.64, Child y 35.00 (Child on top). `trailing_inheritance_ranks_written_left_first` green at HEAD and kept as a guard (Child 35.00, Parent 134.64). Both green after the change; the written probe now gives Parent 35.00, Child 134.64.
+
+`tools/svg_snapshot.sh` (61 SVGs, deterministic across two runs at HEAD): one changed, `examples/diagrams/classes/classes-0.svg`. No reference fixture changed. The other 60 files are byte-identical.
+
+`quality_report`, HEAD to after (columns: crossings, overlap, bends, surface, aspect, length):
+
+| Example | Before | After |
+| --- | --- | --- |
+| classes | 0, 0.00, 4, 135854, 1.115, 289.9 | 0, 0.00, 0, 104404, 2.360, 135.6 |
+
+All other example and reference rows are unchanged. Aspect is report only. Canvas: 349 x 389 before, 210 x 496 after (PlantUML 163 x 364). The bend ratchet `BEND_BASELINE` for classes moves from 4 to 0; no other ratchet changes.
+
+Visual check (rsvg-convert, scratch): the interface now sits on top with the realization triangle on its border; the `persists` label is clear of the route and the vertical route is straight.
+
+Remaining: component, object, state and use-case reversed forms still rank by semantic direction. Those families need the same hint on their own edge specs, each with its own failing-first test and snapshot check, and are not part of this slice.

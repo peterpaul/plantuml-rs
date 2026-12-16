@@ -195,6 +195,11 @@ pub struct ClassRelation {
     pub to: usize,
     pub kind: RelationKind,
     pub label: String,
+    /// The arrow was written in a reversed form (`<--`, `<|--`, `<|..`, `--*`, `--o`), so `to`
+    /// is the written left-hand name. Semantic direction stays `from -> to`; layout ranks the
+    /// written left-hand name first. Added for PlantUML-compatible rank order: exhaustive
+    /// struct literals must set it.
+    pub reversed_arrow: bool,
 }
 
 #[derive(Debug)]

@@ -133,6 +133,7 @@ pub(crate) fn layout(
             },
             from_label_size: None,
             to_label_size: None,
+            to_ranks_first: false,
         });
     }
     let mut policies = vec![AttachmentPolicy::Spread; sizes.len()];

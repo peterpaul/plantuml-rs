@@ -35,6 +35,7 @@ pub(crate) fn extend(
             label_size: None,
             from_label_size: None,
             to_label_size: None,
+            to_ranks_first: false,
         });
     }
     Ok(())

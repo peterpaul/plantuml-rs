@@ -144,6 +144,7 @@ Rules for every slice: keep the typestate pipeline (`preprocess -> parse -> vali
 - Failing-first: `tests/classes.rs` `written_parent_ranks_above_child`. `Parent <|-- Child` must give Parent's rect y < Child's rect y, with the triangle on Parent's border. `Child --|> Parent` must keep Child on top. This test is red at `6014d26`.
 - Accept: both probes match the PlantUML probe order. classes and components are regenerated and match PlantUML's vertical order. No ratchet is raised.
 - Stop: if a family's ratchet rises and one narrowing does not fix it, ship the classes part only and record the rest.
+- Status: classes done (reversed class arrows rank the written left-hand name first; `examples/diagrams/classes` is the only changed example). Component, object, state and use-case reversed forms still rank by semantic direction (open). The brief's second probe was corrected: the jar puts Child above Parent for `Child --|> Parent`, which the general rule also requires. See [layout quality](layout-quality.md#operand-order-ranking-s1).
 
 **S2: Title.**
 - Goal: the title is bold, centered over the canvas, and measured with the bold face.
