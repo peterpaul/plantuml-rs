@@ -125,6 +125,52 @@ Baseline is `4cfada6`. Metrics that changed are shown as `base to final`; unchan
 | usecase-boundary | 4 | 0.00 | 10 | 322675 | 0.750 | 1452.7 | no |
 | usecases | 0 | 0.00 | 27 | 283088 | 1.997 | 1457.4 | no |
 
+## Label adjacency baseline
+
+Status: measured, not ratcheted. Measured at `a8b0730` (no `src/` change in this slice) with `cargo test --test layout_quality label_adjacency_report -- --nocapture` (helper `tests/common/labels.rs`, sanity test `label_adjacency_sanity`). Adjacency is in scene units; a label within 24 units of its owner is not "distant".
+
+Ownership assumptions (the scene records no owner for text):
+
+- Title: a text emitted before the first non-text primitive of a scene. Skipped and counted as `titles`.
+- Container or node label: a text whose bounds lie inside any `Rect`, `RoundedRect` or `Ellipse` (node text, package headers, note text). Skipped and counted as `contain`.
+- Route label owner: the route (`polyline_routes`, same rule as the crossing metric) whose polyline is nearest to the label rectangle centre. Ties go to the lowest route index and are counted as `ties`.
+- Endpoint label: the label rectangle lies within 24 units of a terminal (first or last point) of its owner route. Its owner is the nearest node-like rectangle (any non-`package` rectangle) to that terminal. Otherwise the label is an edge label.
+- Edge label adjacency: distance from the label rectangle to the owner polyline. Endpoint label adjacency: distance from the label rectangle to the owner node. Touching gives 0.
+- Clarity: number of other routes at distance 0 from the label rectangle (closed sets). A label with clarity above 0 is a clarity violation.
+
+Known limitation: text that is neither inside a container nor a route label is measured as a route label. Examples are usecase actor names, sequence participant headers, and C4 external labels placed under their box. The scene does not mark them, so they inflate `max`, `>24` and the worst list (for example `Customer`, `Warehouse`, `Web client`, `Big Bank plc`). Read the worst-label column with that in mind.
+
+| Example | Labels | Endpoint | Mean | Max | >24 | Clarity violations | Titles | Ties | Contained | Worst 3 (text adjacency clarity) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| activity | 6 | 1 | 20.4 | 43.6 | 3 | 0 | 1 | 1 | 4 | yes 43.6 0; Valid request? 25.8 0; More requests? 25.8 0 |
+| activity-fork | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 1 | 0 | 5 | none |
+| activity-notes | 3 | 0 | 14.6 | 25.8 | 1 | 0 | 1 | 0 | 8 | Stock available? 25.8 0; yes 9.0 0; no 9.0 0 |
+| activity-repeat | 5 | 0 | 15.5 | 25.8 | 2 | 0 | 1 | 0 | 3 | Accepted? 25.8 0; More attempts? 25.8 0; yes 9.0 0 |
+| activity-swimlanes | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 2 | 0 | 4 | none |
+| c4-component | 22 | 1 | 17.1 | 84.1 | 5 | 0 | 1 | 3 | 24 | Outbox 84.1 0; Uses 51.3 0; [PostgreSQL] 34.0 0 |
+| c4-container | 29 | 2 | 34.5 | 189.2 | 11 | 1 | 1 | 0 | 25 | Event Bus 189.2 0; Operations 124.0 0; Calls 110.9 0 |
+| c4-context | 11 | 0 | 7.4 | 23.6 | 0 | 1 | 1 | 0 | 27 | [SMTP] 23.6 0; Big Bank plc 23.3 0; [enterprise] 6.0 0 |
+| class-packages | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 0 | 10 | none |
+| class-routing | 12 | 2 | 5.7 | 20.0 | 0 | 1 | 1 | 0 | 10 | many 20.0 0; 1 16.0 0; records 8.0 0 |
+| classes | 1 | 0 | 4.0 | 4.0 | 0 | 0 | 1 | 0 | 8 | persists 4.0 0 |
+| classes-extended | 6 | 2 | 52.7 | 123.1 | 3 | 0 | 1 | 0 | 5 | 1 123.1 0; contains 91.5 0; many 59.9 0 |
+| component-packages | 3 | 1 | 4.7 | 6.0 | 0 | 0 | 1 | 0 | 7 | Source API 6.0 0; run 4.0 0; tokens 4.0 0 |
+| components | 6 | 0 | 4.0 | 4.0 | 0 | 0 | 1 | 0 | 4 | submit 4.0 0; persist 4.0 0; retry 4.0 0 |
+| cyclic-classes | 9 | 2 | 5.3 | 20.0 | 0 | 1 | 1 | 0 | 4 | 1 20.0 0; many 16.0 1; places 4.0 0 |
+| endpoint-labels | 12 | 2 | 5.3 | 20.0 | 0 | 4 | 1 | 0 | 4 | 1 20.0 0; many many many many 16.0 3; 1 6.0 0 |
+| mindmap | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 1 | 0 | 8 | none |
+| objects | 8 | 4 | 10.5 | 20.0 | 0 | 0 | 1 | 0 | 8 | many 20.0 0; 1..* 20.0 0; 1 16.0 0 |
+| sequence | 2 | 1 | 30.5 | 37.0 | 1 | 0 | 1 | 0 | 8 | Web client 37.0 0; POST /orders 24.0 0 |
+| sequence-extended | 6 | 2 | 22.5 | 37.0 | 1 | 0 | 1 | 0 | 4 | User 37.0 0; 10. Submit order 24.0 0; 15. Normalize 24.0 0 |
+| sequence-notes | 4 | 0 | 24.0 | 24.0 | 0 | 0 | 1 | 0 | 7 | request 24.0 0; forward 24.0 0; response 24.0 0 |
+| state | 6 | 0 | 2.7 | 4.0 | 0 | 1 | 1 | 0 | 6 | progress 4.0 0; retry 4.0 0; reset 4.0 0 |
+| usecase-boundary | 2 | 2 | 38.0 | 38.0 | 2 | 0 | 1 | 1 | 6 | Customer 38.0 0; Warehouse 38.0 0 |
+| usecases | 5 | 2 | 16.1 | 38.0 | 2 | 1 | 1 | 1 | 5 | Customer 38.0 0; Administrator 38.0 0; retry 4.0 0 |
+
+Ambiguous ownership (centre equidistant from two routes): activity (1), c4-component (3), usecase-boundary (1), usecases (1). Clarity violations (a label touched by another route): c4-container, c4-context, class-routing, cyclic-classes, endpoint-labels (4 labels, the worst with 3 other routes), state, usecases.
+
+Remaining: the classification is heuristic (title, container, endpoint range 24, centre ownership). A sharper ownership needs the scene to record each label's owner, which is a scene-model change and is not part of this slice. Visual check of the worst labels is still open.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.

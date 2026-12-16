@@ -4,6 +4,7 @@
 //! metric code cannot silently drift from the documented meaning.
 mod common;
 use common::crossings::edge_routes;
+use common::labels::{ADJACENCY_LIMIT, LabelKind, example_labels, label_report};
 use common::quality::{
     count_bends, example_quality, fixture_quality, route_bends, route_length, scene_aspect,
     scene_surface, total_length,
@@ -241,4 +242,94 @@ fn check_canvas(scenes: &[Scene]) {
         assert!(surface.is_finite() && surface > 0.0, "surface {surface}");
         assert!(aspect.is_finite() && aspect > 0.0, "aspect {aspect}");
     }
+}
+
+/// Prints the label adjacency and clarity baseline of every example (see
+/// `docs/layout-quality.md`, "Label adjacency baseline"). Measurement only: no assertion beyond
+/// finite values.
+#[test]
+fn label_adjacency_report() {
+    println!(
+        "{:<22} {:>6} {:>5} {:>8} {:>8} {:>5} {:>8} {:>6} {:>5} {:>7}  worst (text adj clarity)",
+        "input", "labels", "endp", "mean", "max", ">24", "clarity", "titles", "ties", "contain"
+    );
+    for name in example_names() {
+        let s = example_labels(&name);
+        assert!(
+            s.mean_adjacency.is_finite() && s.max_adjacency.is_finite(),
+            "{name}"
+        );
+        let worst: Vec<String> = s
+            .worst
+            .iter()
+            .map(|l| format!("{:?} ({:.1} {})", l.text, l.adjacency, l.clarity))
+            .collect();
+        println!(
+            "{:<22} {:>6} {:>5} {:>8.1} {:>8.1} {:>5} {:>8} {:>6} {:>5} {:>7}  {}",
+            name,
+            s.labels,
+            s.endpoint_labels,
+            s.mean_adjacency,
+            s.max_adjacency,
+            s.over_limit,
+            s.clarity_violations,
+            s.titles,
+            s.ties,
+            s.containers,
+            worst.join("; ")
+        );
+    }
+}
+
+/// Hand-built primitives: a label beside its route, a far label, and a label crossed by a second
+/// route. Ownership is by nearest centre, so the crossing route must have its centre farther away.
+#[test]
+fn label_adjacency_sanity() {
+    let text = |x: f64, y: f64, s: &str| Primitive::Text {
+        position: p(x, y),
+        text: s.to_string(),
+        style: TextStyle::default(),
+        metrics: TextMetrics {
+            width: 30.0,
+            ascent: 10.0,
+            descent: 4.0,
+        },
+    };
+    let route = |points: Vec<Point>| Primitive::Polyline {
+        points,
+        dashed: false,
+    };
+    // Label bounds: x 40..70, y 30..44 (centre 55, 37).
+    let straight = |y: f64| route(vec![p(0.0, y), p(200.0, y), p(400.0, y)]);
+
+    // Title first, then a label 6 units above its route.
+    let near = label_report(&[
+        text(0.0, 14.0, "Title"),
+        straight(50.0),
+        text(40.0, 40.0, "near"),
+    ]);
+    assert_eq!(near.titles, 1);
+    assert_eq!(near.labels.len(), 1);
+    assert_eq!(near.labels[0].kind, LabelKind::Edge);
+    assert!((near.labels[0].adjacency - 6.0).abs() < 1e-6, "{near:?}");
+    assert_eq!(near.labels[0].clarity, 0);
+
+    // Same route, label 240 units away from it.
+    let far = label_report(&[straight(50.0), text(40.0, 300.0, "far")]);
+    assert!(far.labels[0].adjacency > ADJACENCY_LIMIT, "{far:?}");
+    assert!((far.labels[0].adjacency - 240.0).abs() < 1e-6);
+
+    // Owner route A runs 2 units below the label; route B crosses the label's left part and is
+    // farther from the centre, so it is a clarity violation of the label owned by A.
+    let crossed = label_report(&[
+        straight(46.0),
+        route(vec![p(41.0, 0.0), p(41.0, 15.0), p(41.0, 31.0)]),
+        text(40.0, 40.0, "crossed"),
+    ]);
+    assert_eq!(crossed.labels.len(), 1);
+    assert!(
+        (crossed.labels[0].adjacency - 2.0).abs() < 1e-6,
+        "{crossed:?}"
+    );
+    assert_eq!(crossed.labels[0].clarity, 1);
 }

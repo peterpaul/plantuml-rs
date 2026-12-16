@@ -17,7 +17,11 @@ const EPS: f64 = 1e-6;
 
 /// Extract the routed edge polylines of a scene in primitive order.
 pub fn edge_routes(scene: &Scene) -> Vec<Vec<Point>> {
-    let prims = scene.primitives();
+    polyline_routes(scene.primitives())
+}
+
+/// Routed edge polylines of a primitive list, in primitive order (see [`edge_routes`]).
+pub fn polyline_routes(prims: &[Primitive]) -> Vec<Vec<Point>> {
     let mut routes = Vec::new();
     let mut previous_end: Option<Point> = None;
     for (i, prim) in prims.iter().enumerate() {
