@@ -80,6 +80,7 @@ pub(crate) mod graph_groups;
 pub(crate) mod graph_lanes;
 pub(crate) mod graph_notes;
 pub(crate) mod graph_rank;
+pub(crate) mod graph_skip_cost;
 pub(crate) mod object;
 pub(crate) mod state;
 pub(crate) mod tree;

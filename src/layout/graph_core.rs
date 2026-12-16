@@ -4,6 +4,7 @@
 //! adapters own glyphs, line styles, decorations and text emission.
 use super::graph_groups::{End, GROUP_PAD, GapFrame, GroupGeometry, GroupPlan, Region};
 use super::graph_lanes::{LaneInterval, assign_lanes};
+use super::graph_skip_cost::{MAX_TRACKS, Point2, SkipPath, best_order, crossings_involving};
 use crate::domain::scene::pt;
 use crate::{Bounds, Diagnostic, DiagnosticCode, GraphDirection, Limits, Point};
 pub(crate) struct GraphEdgeSpec {
@@ -116,6 +117,7 @@ struct BorderEdge {
     route: BorderRoute,
 }
 /// One horizontal route segment allocated to a gap before placement.
+#[derive(Clone, Copy)]
 struct Track {
     edge: usize,
     labelled: bool,
@@ -568,20 +570,8 @@ pub(super) fn layout_core(
             })
         })
         .collect();
-    let track_y = |g: usize, edge: usize, labelled: bool| {
-        if let Some((gap, y)) = corridor_y[edge]
-            && gap == g
-        {
-            return y;
-        }
-        let gap = &gaps[g];
-        let track = gap
-            .tracks
-            .iter()
-            .find(|t| t.edge == edge && t.labelled == labelled)
-            .expect("track reserved for every route segment");
-        gap.y + track.offset
-    };
+    let track_y =
+        |g: usize, edge: usize, labelled: bool| track_y_at(&gaps, &corridor_y, g, edge, labelled);
     // Whether a vertical column of this envelope between two heights crosses a header.
     let header_blocked = |(x, width): (f64, f64), y0: f64, y1: f64| {
         placed_groups.iter().any(|g| {
@@ -884,6 +874,30 @@ pub(super) fn layout_core(
         Side::Top => bounds[id].y,
         _ => bounds[id].y + bounds[id].height,
     };
+    // Skip routes outside group borders take the crossing-minimal order of their gap tracks.
+    let skip_paths: Vec<Option<SkipPath>> = edges
+        .iter()
+        .enumerate()
+        .map(|(index, e)| {
+            let (first, second) = edge_gaps[index];
+            let second = second?;
+            if shapes[index] != Shape::Skip || borders.get(index).is_some_and(Option::is_some) {
+                return None;
+            }
+            let (from_side, to_side) = sides[index];
+            let (px, qx) = ports[index];
+            Some(SkipPath {
+                first,
+                second,
+                start: (px, side_y(e.from, from_side)),
+                end: (qx, side_y(e.to, to_side)),
+                lane: lanes[index].map(lane_x),
+            })
+        })
+        .collect();
+    refine_skip_tracks(&mut gaps, edges, &skip_paths);
+    let track_y =
+        |g: usize, edge: usize, labelled: bool| track_y_at(&gaps, &corridor_y, g, edge, labelled);
     let mut result = Vec::with_capacity(edges.len());
     for (index, e) in edges.iter().enumerate() {
         let (from_side, to_side) = sides[index];
@@ -1325,6 +1339,94 @@ pub(crate) mod test_support {
         }
     }
 }
+/// Vertical position of the track that `edge` holds in gap `g`, or of the corridor reserved for it.
+fn track_y_at(
+    gaps: &[Gap],
+    corridor_y: &[Option<(usize, f64)>],
+    g: usize,
+    edge: usize,
+    labelled: bool,
+) -> f64 {
+    if let Some((gap, y)) = corridor_y[edge]
+        && gap == g
+    {
+        return y;
+    }
+    let gap = &gaps[g];
+    let track = gap
+        .tracks
+        .iter()
+        .find(|t| t.edge == edge && t.labelled == labelled)
+        .expect("track reserved for every route segment");
+    gap.y + track.offset
+}
+
+/// Assigns the track offsets of one gap in track order, below its head reserve.
+fn place_gap_tracks(gap: &mut Gap, edges: &[GraphEdgeSpec]) {
+    let mut offset = gap.head_base;
+    for track in &mut gap.tracks {
+        track.offset = offset;
+        let label = edges[track.edge].label_size.filter(|_| track.labelled);
+        offset += label.map_or(TRACK, |(_, h)| (h + 2.0 * CLEAR).max(TRACK));
+    }
+}
+
+/// Reorders the skip tracks of each gap, when there are at most `MAX_TRACKS`, to the order with
+/// the fewest crossings between skip routes. Gaps are visited in index order, so the result is
+/// deterministic. Track heights and gap heights are unchanged by a reorder.
+fn refine_skip_tracks(gaps: &mut [Gap], edges: &[GraphEdgeSpec], paths: &[Option<SkipPath>]) {
+    let routes: Vec<(usize, SkipPath)> = paths
+        .iter()
+        .enumerate()
+        .filter_map(|(edge, path)| path.map(|p| (edge, p)))
+        .collect();
+    for g in 0..gaps.len() {
+        let original = gaps[g].tracks.clone();
+        let slots: Vec<usize> = (0..original.len())
+            .filter(|&t| paths[original[t].edge].is_some())
+            .collect();
+        if !(2..=MAX_TRACKS).contains(&slots.len()) {
+            continue;
+        }
+        let arrange = |perm: &[usize]| {
+            let mut tracks = original.clone();
+            for (k, &slot) in slots.iter().enumerate() {
+                tracks[slot] = original[slots[perm[k]]];
+            }
+            tracks
+        };
+        let cost = |gaps: &mut [Gap], perm: &[usize]| {
+            gaps[g].tracks = arrange(perm);
+            place_gap_tracks(&mut gaps[g], edges);
+            let lines: Vec<Vec<Point2>> = routes
+                .iter()
+                .map(|(edge, p)| {
+                    let y1 = track_y_plain(gaps, p.first, *edge, true);
+                    let y2 = track_y_plain(gaps, p.second, *edge, false);
+                    p.polyline(y1, y2)
+                })
+                .collect();
+            let touched: Vec<bool> = routes
+                .iter()
+                .map(|(_, p)| p.first == g || p.second == g)
+                .collect();
+            crossings_involving(&lines, &touched)
+        };
+        let order = best_order(slots.len(), |perm| cost(gaps, perm));
+        gaps[g].tracks = arrange(&order);
+        place_gap_tracks(&mut gaps[g], edges);
+    }
+}
+
+/// Track position without corridor overrides; skip routes never use corridors.
+fn track_y_plain(gaps: &[Gap], g: usize, edge: usize, labelled: bool) -> f64 {
+    let gap = &gaps[g];
+    gap.tracks
+        .iter()
+        .find(|t| t.edge == edge && t.labelled == labelled)
+        .map_or(gap.y, |t| gap.y + t.offset)
+}
+
 /// Orders the rank-skipping tracks of one gap by their endpoints, leaving other tracks in place.
 ///
 /// Within a gap, a downward route with consistently ordered endpoints nests above the route whose
