@@ -1,5 +1,6 @@
 use plantuml_rs::adapters::memory::{DenyIncludes, MemoryResolver};
 use plantuml_rs::*;
+mod common;
 fn parse(text: &str) -> Result<Pipeline<Validated>, Diagnostic> {
     Pipeline::new(
         vec![SourceDocument::new(
@@ -630,4 +631,66 @@ fn create_keyword_is_not_a_participant_name() {
         panic!("wrong family")
     };
     assert_eq!(s.participants[0].alias, "create");
+}
+
+mod participant_box {
+    use super::*;
+
+    /// PlantUML 1.2026.10 (`plantuml.jar`, development reference, scratch output): a one-line
+    /// participant is its label width + 14 wide and 30.099 high, with the label centred.
+    /// Our boxes must match within 1 unit.
+    const JAR_HEIGHT: f64 = 30.099;
+    const JAR_WIDTHS: [(&str, f64); 3] =
+        [("API", 36.565), ("Order Service", 100.358), ("Web", 42.786)];
+    const TOLERANCE: f64 = 1.0;
+
+    fn laid_out(source: &str) -> Pipeline<LaidOut> {
+        Pipeline::new(
+            vec![SourceDocument::new("input", source)],
+            Options::default(),
+        )
+        .unwrap()
+        .preprocess(&DenyIncludes)
+        .unwrap()
+        .parse()
+        .unwrap()
+        .validate()
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap()
+    }
+
+    #[test]
+    fn participant_box_matches_plantuml_size_and_centres_label() {
+        for (label, jar_width) in JAR_WIDTHS {
+            let p = laid_out(&format!("@startuml\nparticipant \"{label}\"\n@enduml"));
+            let scene = &p.scenes()[0];
+            let boxes = common::rects_with_role(scene, &["participant"]);
+            assert_eq!(boxes.len(), 1, "{label}: one participant box");
+            let b = boxes[0];
+            let texts = common::text_bounds(scene, label);
+            assert_eq!(texts.len(), 1, "{label}: one label");
+            let t = texts[0];
+            assert!(
+                (b.width - jar_width).abs() <= TOLERANCE,
+                "{label}: width {:.3}, PlantUML {jar_width}",
+                b.width
+            );
+            assert!(
+                (b.height - JAR_HEIGHT).abs() <= TOLERANCE,
+                "{label}: height {:.3}, PlantUML {JAR_HEIGHT}",
+                b.height
+            );
+            let dx = (t.x + t.width / 2.0) - (b.x + b.width / 2.0);
+            let dy = (t.y + t.height / 2.0) - (b.y + b.height / 2.0);
+            assert!(
+                dx.abs() <= TOLERANCE,
+                "{label}: label off-centre by {dx:.3} horizontally"
+            );
+            assert!(
+                dy.abs() <= TOLERANCE,
+                "{label}: label off-centre by {dy:.3} vertically"
+            );
+        }
+    }
 }

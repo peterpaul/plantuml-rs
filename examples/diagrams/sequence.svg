@@ -8,12 +8,12 @@
 <polyline fill="none" points="87.68,117.64 99.68,103.64 111.68,117.64 "/>
 <text x="67.00" y="135.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Web client</text>
 <polyline fill="none" points="99.68,164.28 99.68,663.77 " stroke-dasharray="6 4"/>
-<rect x="208.87" y="67.64" width="70.00" height="84.64" fill="#eff6ff" data-role="participant"/>
-<text x="220.87" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">API</text>
-<polyline fill="none" points="243.87,164.28 243.87,663.77 " stroke-dasharray="6 4"/>
-<rect x="333.87" y="67.64" width="70.00" height="84.64" fill="#eff6ff" data-role="participant"/>
-<text x="345.87" y="90.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
-<polyline fill="none" points="368.87,164.28 368.87,663.77 " stroke-dasharray="6 4"/>
+<rect x="225.59" y="67.64" width="36.57" height="29.64" fill="#eff6ff" data-role="participant"/>
+<text x="232.59" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">API</text>
+<polyline fill="none" points="243.87,97.28 243.87,663.77 " stroke-dasharray="6 4"/>
+<rect x="345.14" y="67.64" width="47.46" height="29.64" fill="#eff6ff" data-role="participant"/>
+<text x="352.14" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<polyline fill="none" points="368.87,97.28 368.87,663.77 " stroke-dasharray="6 4"/>
 <rect x="238.87" y="235.92" width="10.00" height="389.84" fill="#dbeafe" data-role="activation"/>
 <rect x="363.87" y="355.20" width="10.00" height="79.64" fill="#dbeafe" data-role="activation"/>
 <polyline fill="none" points="99.68,227.92 243.87,227.92 "/>

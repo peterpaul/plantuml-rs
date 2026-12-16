@@ -7,6 +7,11 @@ use crate::{
 
 /// Header space reserved left of the label for a glyph (14 px glyph at 8 px from the left edge).
 const GLYPH_INSET: f64 = 20.0;
+/// Horizontal padding of a participant box around its label (7 per side, as PlantUML).
+const BOX_PAD_X: f64 = 14.0;
+/// Vertical padding of a participant box around its label block, which includes the 4-unit
+/// leading `text::dimensions` adds per line.
+const BOX_PAD_Y: f64 = 10.0;
 
 /// Header glyph for a non-plain participant kind, drawn inside a 14 by 14 square at `(x, y)`.
 /// Only existing primitives are used: ellipses and polylines.
@@ -107,14 +112,17 @@ pub(crate) fn layout(
     let n = s.participants.len();
     let mut widths = Vec::with_capacity(n);
     let mut heights = Vec::with_capacity(n);
+    let mut label_sizes = Vec::with_capacity(n);
     for p in &s.participants {
         let (w, h) = text::dimensions(m, &p.label)?;
         let inset = match p.kind {
             ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
             _ => GLYPH_INSET,
         };
+        // Spacing keeps the minimum column width; the drawn box fits its label (see below).
         widths.push((w + 24.0 + inset).max(70.0));
         heights.push(h + if p.actor { 65.0 } else { 20.0 });
+        label_sizes.push((w, h));
     }
     for e in &s.events {
         if let Event::Note { over, label } = &e.kind {
@@ -187,6 +195,7 @@ pub(crate) fn layout(
         scene.with_owner(Owner::Title, |scene| text::draw(scene, m, title, 28.0, top))?;
         top += text::dimensions(m, title)?.1 + 20.0;
     }
+    // The header band above the first message. Participant boxes are drawn at their own size.
     let header_height = heights.iter().copied().fold(40.0, f64::max);
     let lifeline_top = top + header_height + 12.0;
     let mut y = lifeline_top + 24.0;
@@ -234,6 +243,14 @@ pub(crate) fn layout(
     }
     for (i, p) in s.participants.iter().enumerate() {
         let top = create_y[i].unwrap_or(top);
+        let inset = match p.kind {
+            ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
+            _ => GLYPH_INSET,
+        };
+        let (label_w, label_h) = label_sizes[i];
+        // Non-actor boxes fit their label; the label is centred in the space right of the glyph.
+        let box_w = label_w + BOX_PAD_X + inset;
+        let box_h = label_h + BOX_PAD_Y;
         let b = Bounds {
             x: x[i] - widths[i] / 2.0,
             y: top,
@@ -266,24 +283,36 @@ pub(crate) fn layout(
                 )?;
                 text::draw(scene, m, &p.label, b.x + 12.0, top + 55.0)?;
             } else {
-                scene.node(b, "participant")?;
-                let inset = match p.kind {
-                    ParticipantKind::Plain | ParticipantKind::Actor => 0.0,
-                    _ => GLYPH_INSET,
+                let box_bounds = Bounds {
+                    x: x[i] - box_w / 2.0,
+                    y: top,
+                    width: box_w,
+                    height: box_h,
                 };
+                scene.node(box_bounds, "participant")?;
                 if inset > 0.0 {
-                    let glyph_y = b.y + b.height / 2.0 - 7.0;
+                    let glyph_y = box_bounds.y + box_bounds.height / 2.0 - 7.0;
                     draw_glyph(
                         scene,
                         &m.presentation.background_color,
                         p.kind,
-                        b.x + 8.0,
+                        box_bounds.x + 8.0,
                         glyph_y,
                     )?;
                 }
-                text::draw(scene, m, &p.label, b.x + 12.0 + inset, b.y + 10.0)?;
+                // Centre the ink (ascent + descent, which is `label_h` less the 4-unit leading)
+                // in the box. `text::draw` takes the top of the line box.
+                let label_x = box_bounds.x + inset + (box_w - inset - label_w) / 2.0;
+                let label_top = box_bounds.y + (box_h - (label_h - 4.0)) / 2.0;
+                text::draw(scene, m, &p.label, label_x, label_top)?;
             }
-            let line_top = create_y[i].map_or(lifeline_top, |cy| cy + header_height);
+            // A plain box ends its header; its lifeline starts at the box bottom. Actors keep
+            // the shared header band.
+            let head_h = if p.actor { header_height } else { box_h };
+            let line_top = create_y[i]
+                .map_or(if p.actor { lifeline_top } else { top + head_h }, |cy| {
+                    cy + head_h
+                });
             let line_bottom = destroy_y[i].unwrap_or(bottom);
             scene.line(vec![pt(x[i], line_top), pt(x[i], line_bottom)], true)?;
             if let Some(dy) = destroy_y[i] {
