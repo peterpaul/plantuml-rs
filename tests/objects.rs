@@ -186,7 +186,6 @@ fn excluded_and_malformed_object_syntax_is_diagnosed() {
         "object A\npackage P {",
         "object A #red",
         "object A <<x>> <<y>>",
-        "object A\nobject B\nA -> B",
         "object A\nobject B\n\"A\" --> B",
         "object A as \"x\"",
     ] {
@@ -520,4 +519,32 @@ fn reversed_link_ranks_written_left_first() {
         "arrowhead {:?} must sit on Parent's border {parent:?}",
         tips[0]
     );
+}
+
+/// Single-dash arrows are aliases of their double-dash forms: same model, same SVG bytes.
+#[test]
+fn single_dash_links_have_the_double_dash_meaning() {
+    for (single, double) in [
+        ("->", "-->"),
+        ("<-", "<--"),
+        ("-", "--"),
+        ("*-", "*--"),
+        ("-*", "--*"),
+        ("o-", "o--"),
+        ("-o", "--o"),
+    ] {
+        let s = parse(&format!("object A\nobject B\nA {single} B : go")).unwrap();
+        let d = parse(&format!("object A\nobject B\nA {double} B : go")).unwrap();
+        assert_eq!(
+            common::model_without_spans(&s.diagrams()[0].model),
+            common::model_without_spans(&d.diagrams()[0].model),
+            "{single} must match {double}"
+        );
+        let svg = |arrow: &str| {
+            common::svg_bytes(&format!(
+                "@startuml\nobject A\nobject B\nA {arrow} B : go\n@enduml"
+            ))
+        };
+        assert_eq!(svg(single), svg(double), "{single} SVG must match {double}");
+    }
 }

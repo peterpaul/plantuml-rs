@@ -9,8 +9,9 @@ use crate::{
     ObjectField, ObjectLink, ObjectLinkKind as Kind, ObjectNode, ObjectNodeKind,
 };
 use std::collections::BTreeMap;
-const ARROWS: [&str; 10] = [
-    "-->", "<--", "..>", "<..", "*--", "o--", "--*", "--o", "--", "..",
+const ARROWS: [&str; 17] = [
+    "-->", "<--", "..>", "<..", "*--", "o--", "--*", "--o", "--", "..", "->", "<-", "*-", "-*",
+    "o-", "-o", "-",
 ];
 fn unsupported(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
@@ -235,6 +236,7 @@ impl Builder {
             ));
         }
         if let Some((left, arrow, right)) = syntax::relation(head, &ARROWS) {
+            let arrow = syntax::double_dash(arrow);
             let (a, a_card) = endpoint(left, false)?;
             let (b, b_card) = endpoint(right, true)?;
             let (kind, reverse) = match arrow {
