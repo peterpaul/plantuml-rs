@@ -632,3 +632,11 @@ Visual check (rsvg-convert, scratchpad, final renders): class-routing `many` now
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.
+
+## Label work status (closed)
+
+Label clearance closed at 82af75d. Accepted known gaps, recorded in the sections above and not planned:
+
+- Endpoint labels `many many many many` (edges 0 and 1), `zero or more items`, `loop` in `endpoint-labels`: labels wider than the sibling port gap. Widening needs a pre-pass that sizes nodes from port counts and label widths (S9 negative result).
+- `submit [valid] / begin` (state), `second` (class-routing), `Corresponds` (c4-container): no free position in band.
+- Touch-position labels at adjacency 0 sit flush on their own vertical, no inset.
