@@ -686,3 +686,29 @@ fn reversed_link_ranks_written_left_first() {
         );
     }
 }
+
+/// Single-dash arrows are aliases of their double-dash forms: same model, same SVG bytes.
+#[test]
+fn single_dash_links_have_the_double_dash_meaning() {
+    for (single, double) in [
+        ("->", "-->"),
+        ("<-", "<--"),
+        ("-", "--"),
+        ("<|-", "<|--"),
+        ("-|>", "--|>"),
+    ] {
+        let s = parse(&format!("usecase A\nusecase B\nA {single} B : go")).unwrap();
+        let d = parse(&format!("usecase A\nusecase B\nA {double} B : go")).unwrap();
+        assert_eq!(
+            common::model_without_spans(&s.diagrams()[0].model),
+            common::model_without_spans(&d.diagrams()[0].model),
+            "{single} must match {double}"
+        );
+        let svg = |arrow: &str| {
+            common::svg_bytes(&format!(
+                "@startuml\nusecase A\nusecase B\nA {arrow} B : go\n@enduml"
+            ))
+        };
+        assert_eq!(svg(single), svg(double), "{single} SVG must match {double}");
+    }
+}

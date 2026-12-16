@@ -12,8 +12,8 @@ use crate::{
 };
 use std::collections::BTreeMap;
 /// Longest operators first at each position.
-const ARROWS: [&str; 10] = [
-    "<|--", "--|>", "<--", "-->", "<-", "->", "..>", "<..", "--", "..",
+const ARROWS: [&str; 13] = [
+    "<|--", "--|>", "<--", "-->", "<-", "->", "..>", "<..", "--", "..", "<|-", "-|>", "-",
 ];
 fn unsupported(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::UnsupportedFeature, message)
@@ -310,7 +310,7 @@ impl Builder {
             }
             let from = self.end(left, line)?;
             let to = self.end(right, line)?;
-            let (kind, reverse) = match arrow {
+            let (kind, reverse) = match syntax::double_dash(arrow) {
                 "--" => (Link::Association, false),
                 ".." => (Link::DashedUndirected, false),
                 "->" | "-->" => (Link::Directed, false),
