@@ -3,7 +3,7 @@
 //! Each test checks one definition on hand-built points or on a tiny inline source, so the
 //! metric code cannot silently drift from the documented meaning.
 mod common;
-use common::crossings::{edge_routes, polyline_routes};
+use common::crossings::{edge_routes, example_metric, example_path, polyline_routes};
 use common::labels::{
     ADJACENCY_LIMIT, LabelKind, example_labels, label_report, owned_label_report,
     scene_label_report,
@@ -114,7 +114,7 @@ const OWN_CROSS_BASELINE: &[(&str, usize)] = &[
 /// may fall below the recorded value; lower the value only for examples that improve.
 const BEND_BASELINE: &[(&str, usize)] = &[
     ("activity", 16),
-    ("activity-fork", 16),
+    ("activity-fork", 12),
     ("activity-notes", 16),
     ("activity-repeat", 12),
     ("activity-swimlanes", 4),
@@ -154,6 +154,55 @@ fn examples_do_not_gain_bends() {
 fn every_example_has_a_bend_baseline() {
     let recorded: Vec<String> = BEND_BASELINE.iter().map(|(n, _)| n.to_string()).collect();
     assert_eq!(recorded, example_names());
+}
+
+/// Largest horizontal run of a small-offset jog (see `small_offset_jogs`), in scene units. Equal
+/// to `FORK_BAR_OVERHANG` in `src/layout/activity.rs`: an offset within a bar's own end margin is
+/// a knick, not a branch.
+const JOG_LIMIT: f64 = 12.0;
+
+/// Small-offset jogs of one diagram: routes of exactly two bends whose middle run is horizontal
+/// with length in `(0, JOG_LIMIT)`. Each returns its middle run as `(start x, end x)`.
+fn small_offset_jogs(scenes: &[Scene]) -> Vec<(f64, f64)> {
+    let mut jogs = Vec::new();
+    for scene in scenes {
+        for route in edge_routes(scene) {
+            let mut kept: Vec<Point> = Vec::with_capacity(route.len());
+            for p in route {
+                let same = kept
+                    .last()
+                    .is_some_and(|q| (q.x - p.x).abs() < 1e-6 && (q.y - p.y).abs() < 1e-6);
+                if !same {
+                    kept.push(p);
+                }
+            }
+            if kept.len() != 4 || route_bends(&kept) != 2 {
+                continue;
+            }
+            let (b, c) = (kept[1], kept[2]);
+            let run = (b.x - c.x).abs();
+            if (b.y - c.y).abs() < 1e-6 && run > 1e-6 && run < JOG_LIMIT {
+                jogs.push((b.x, c.x));
+            }
+        }
+    }
+    jogs
+}
+
+/// Small-offset jogs of each activity example that has one. Residual jogs are listed with
+/// their reason in `docs/layout-quality.md` ("Activity jogs"); lowered only when a count falls.
+const ACTIVITY_JOG_BASELINE: &[(&str, usize)] = &[("activity", 0), ("activity-fork", 2)];
+
+#[test]
+fn activity_small_offset_jogs_do_not_grow() {
+    for &(name, baseline) in ACTIVITY_JOG_BASELINE {
+        let jogs = example_metric(&example_path(name), small_offset_jogs);
+        assert!(
+            jogs.len() <= baseline,
+            "{name}: {} small-offset jogs exceeds baseline {baseline}: {jogs:?}",
+            jogs.len()
+        );
+    }
 }
 
 /// Prints one row per example and reference fixture. Only checks that every example renders

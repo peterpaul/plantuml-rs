@@ -17,6 +17,9 @@ const NOTE_GAP: f64 = 20.0;
 const FORK_BAR_HEIGHT: f64 = 6.0;
 /// Horizontal overhang of a bar beyond the outermost branch centers.
 const FORK_BAR_OVERHANG: f64 = 12.0;
+/// Horizontal offset within which a bar's sole edge drops straight onto the bar at its partner's
+/// centre. Equal to the bar's overhang: a smaller offset is a knick, not a branch.
+const BAR_PORT_LIMIT: f64 = FORK_BAR_OVERHANG;
 /// Horizontal padding on each side of a swimlane header label.
 const LANE_HEADER_PADDING: f64 = 12.0;
 /// Vertical padding above and below a swimlane header label.
@@ -287,6 +290,18 @@ pub(crate) fn layout(
             height: FORK_BAR_HEIGHT,
         };
     }
+    // Edges per node on each side, and bar membership, for the bar port rule below.
+    let mut incoming = vec![0usize; n];
+    let mut outgoing = vec![0usize; n];
+    for e in &a.edges {
+        outgoing[e.from] += 1;
+        incoming[e.to] += 1;
+    }
+    let is_bar: Vec<bool> = a
+        .nodes
+        .iter()
+        .map(|node| matches!(node.kind, Kind::Fork | Kind::Join))
+        .collect();
     let mut back_lane = 0usize;
     let mut bypass_lane = 0usize;
     for (edge_index, e) in a.edges.iter().enumerate() {
@@ -329,8 +344,21 @@ pub(crate) fn layout(
                 pt(to.x + to.width / 2.0, to.y),
             ]
         } else {
-            let start = pt(from.x + from.width / 2.0, from.y + from.height);
-            let end = pt(to.x + to.width / 2.0, to.y);
+            // A bar with one edge on a side lets that edge drop straight from its partner's centre
+            // when the partner is within the bar's span and the bar end margin of the bar centre.
+            // Bars with several edges on a side keep the shared centre port, so no branch moves.
+            let (from_x, to_x) = (from.x + from.width / 2.0, to.x + to.width / 2.0);
+            let (start_x, end_x) = match (is_bar[e.from], is_bar[e.to]) {
+                (true, false) if outgoing[e.from] == 1 => {
+                    (bar_port_x(from, to_x).unwrap_or(from_x), to_x)
+                }
+                (false, true) if incoming[e.to] == 1 => {
+                    (from_x, bar_port_x(to, from_x).unwrap_or(to_x))
+                }
+                _ => (from_x, to_x),
+            };
+            let start = pt(start_x, from.y + from.height);
+            let end = pt(end_x, to.y);
             // With swimlanes the horizontal run sits in the gap below the source row, so it cannot
             // cross a taller node of another lane that shares the source row.
             let mid = if laned {
@@ -389,6 +417,14 @@ pub(crate) fn layout(
         })?;
     }
     Ok(scene)
+}
+
+/// The x of a bar port for a sole partner at `partner_x`, or `None` when the partner lies outside
+/// the bar's span or more than `BAR_PORT_LIMIT` from the bar centre.
+fn bar_port_x(bar: Bounds, partner_x: f64) -> Option<f64> {
+    let centre = bar.x + bar.width / 2.0;
+    let inside = partner_x >= bar.x && partner_x <= bar.x + bar.width;
+    (inside && (partner_x - centre).abs() < BAR_PORT_LIMIT).then_some(partner_x)
 }
 
 /// Draws one activity node or note (the body of the node loop in [`layout`]).

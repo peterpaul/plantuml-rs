@@ -649,6 +649,34 @@ Clarity labels (touched by a route of another edge), by mechanism:
 
 Visual check (rsvg-convert, scratchpad, final renders): class-routing `many` now reads left of its port in its row, and `first` and `dispatch` read as attached to their own routes. Limitation: a label placed by a touch position at adjacency 0 sits flush against its own vertical line (`refund`, `contains`, `error`, `second`, `itself`), with no inset. The label is still measured as touching its own route, not crossing it, but the glyphs touch the line. The fix would be an inset of a few units on own-vertical touch positions, which is a new rule and is not part of S1 to S4. Endpoint labels in endpoint-labels remain crowded, as before.
 
+## Activity jogs
+
+Small-offset jogs in activity diagrams: a route of two bends whose middle run is horizontal and shorter than `JOG_LIMIT` (12, the bar overhang). Guarded by `activity_small_offset_jogs_do_not_grow` (`ACTIVITY_JOG_BASELINE`, `tests/layout_quality.rs`).
+
+Causes measured at `b1b4ba1`:
+
+- `activity-fork`, `receive order` to fork bar, offset 8.18: the bar centre is the midpoint of the outer branch centres, and the three branches have different widths, so the bar centre sits 8.18 left of the row centre that `receive order` uses.
+- `activity-fork`, `ship order` from join bar, offset 8.18: the same cause on the join side.
+- `activity-fork`, fork bar to `check payment` (offset 8.17) and `check payment` to join bar (8.17): the middle branch is 8.17 from the bar centre. These two stay (see residual below).
+- `activity`: no jog under the limit. Its jogs are branch edges with offsets of 53 units and more.
+- `Validate cart` (named in the request) is not in `activity`, `activity-fork` or any other activity example; no jog in the corpus is attributed to it.
+
+Rule (`src/layout/activity.rs`, `bar_port_x`): a fork or join bar that has exactly one edge on a side lets that edge land on the bar at its partner's centre x, when that x lies inside the bar span and within `BAR_PORT_LIMIT` (12, equal to `FORK_BAR_OVERHANG`) of the bar centre. Bars with several edges on a side keep the shared centre port. Threshold: an offset within the bar's own end margin is a knick, not a branch.
+
+Failing-first: `activity_small_offset_jogs_do_not_grow` measured 4 jogs at `b1b4ba1` in `activity-fork` against a baseline of 2 (red). It passes with the rule.
+
+Residual (2 jogs, `activity-fork`, kept): the middle branch shares its y-run with the two outer branches of the same fork (or join). A straight drop at x 283.22 would cross the outer branches' horizontal run at the shared mid y, so it would add crossings; removing it needs a different bus layout and is not part of this slice.
+
+Acceptance (before to after, `quality_report` and `tools/svg_snapshot.sh` over 61 inputs):
+
+| File | Crossings | Overlap | Bends | Length | Surface | Spacing pairs / min gap | Clarity |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| activity-fork | 0 to 0 | 16.35 to 16.35 | 16 to 12 | 1540.8 to 1524.5 | 405961 unchanged | 0 / 75.28 to 0 / 112.92 | 0 to 0 |
+
+No other example or reference fixture changed in the report or in the snapshot. `tools/svg_snapshot.sh` changed one of 61 SVGs: `examples/diagrams/activity-fork.svg`. `examples/diagrams/activity.svg` is unchanged (it had no jog under the limit). Canvas unchanged. The `BEND_BASELINE` entry for `activity-fork` is lowered from 16 to 12. The 16.35 overlap is pre-existing in the shared join run and is not changed.
+
+Visual check (rsvg-convert, scratchpad): the receive-to-fork and join-to-ship edges are straight verticals that land on the bars; the fork and join buses are unchanged.
+
 ## Future ideas
 
 - Curved routes (Bezier or spline) as an opt-in style. Would replace the orthogonal-route guarantees with curve-based equivalents and change most example output. Not planned.
