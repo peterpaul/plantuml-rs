@@ -168,6 +168,10 @@ All other examples measure 0. The c4-container difference is one arrowless strai
 
 Slice B (rank node ordering): `src/layout/graph_rank.rs` refines the barycenter order by alternating top-down and bottom-up sweeps and strict adjacent transpositions, keeping the best order seen and only when it has fewer adjacent-rank crossings than the original four-sweep order. The refinement is skipped above 2000 adjacent-rank edges. Measured result: no example changed scene crossings, so every SVG stays byte-identical and the ratchet values are unchanged. The fixture `avoidable_crossing_is_removed` (rank unit test) fails on the old order and passes now. Remaining crossings in the examples are not visible to rank ordering: `rank_rows` has no virtual nodes, so edges spanning several ranks (for example `bypass`, `warm` and `log` in class-routing) are routed through gaps after ordering. Reducing them needs dummy-node ordering in the layout core.
 
+## Label clearance placement pass
+
+After every route and label is placed, `src/layout/graph_label_clear.rs` moves edge labels that touch another edge's route, or cross their own, along their own labelled run within the same band (x only), and mirrors endpoint labels across their port in the same row. Routes, tracks, ports and gap heights are unchanged, so the crossing, overlap, bend, spacing and length metrics cannot change. Candidates stay inside the pre-pass canvas, keep 2 units from other routes and labels and `CLEAR` from nodes, and are bounded by `LABEL_CLEARANCE_BUDGET`. The rules, measurements and remaining labels are in [Label clearance](layout-quality.md#label-clearance).
+
 ## Remaining gaps
 
 - States: hierarchy, regions, history, choice/fork/join/entry/exit, colors, `right to left`/`bottom to top` direction, per-edge direction hints, dashed arrows, concurrent states.

@@ -499,7 +499,7 @@ Counts: 16 clean, 8 with a route-crossing label (`c4-container`, `c4-context`, `
 
 ## Label clearance
 
-Status: S1 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md). Measured at `855847e` (routes unchanged; only the test metric and ratchets changed in this slice). Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`.
+Status: slices S1 to S4 of the [label clearance plan](superpowers/plans/2026-12-17-label-clearance.md) landed, with one correction to S3 (see Results). S5 (beside the own vertical) and S7 (example regeneration) are not done. Clarity is ratcheted by `CLARITY_BASELINE`, own crosses by `OWN_CROSS_BASELINE`. The diagnosis below was measured at `855847e`.
 
 ### Diagnosis
 
@@ -530,6 +530,58 @@ Every intruder of a clarity violation is a port column of a sibling edge on the 
 Own crosses (not clarity; a label whose own route enters its rectangle). Measured per label at `855847e`: `c4-container` `Corresponds` (adj 0), `c4-context` `Gets account information from` (adj 0), `class-routing` `second` (adj 0), `cyclic-classes` `produces`, `notifies` and `refund` (adj 0 each, 3 in total), `endpoint-labels` `self` (endpoint, adj 87.0), `objects` `contains` (adj 0), `state` `error` (adj 0), `usecases` `include` (adj 0). A label at adjacency 0 that is crossed by its own route is not moved by the plan (`second` rule, section 5). `contains` and `include` have a clear slide in band at adjacency 0 (`contains` x 112.8, `include` x 166.9).
 
 Clarity labels by measurement (per label, not per pair): `endpoint-labels` `many many many many` (edge 0, clarity 4 at adjacency 16.0; edge 1, clarity 3 at adjacency 39.6), `zero or more items` (2), `itself` (2), `loop` (1); `class-routing` `dispatch`, `many`, `first`, `second` (1 each); `cyclic-classes` `many` (2) and `requests` (1); `c4-container` `Uses [HTTPS]`, `Reads/writes [SQL]` (adj 4.0), `Corresponds`; `c4-component` `Signs in [JSON/HTTPS]`; `c4-context` `Gets account information from`; `state` `submit [valid] / begin`. The table above gives expected clear positions; S3 and S4 measure the actual values.
+
+### Placement pass
+
+Implementation: `src/layout/graph_label_clear.rs` (`clear_edge_labels`, called from `layout_core` after every route and label is placed and before the extents are computed). Routes, tracks, ports, lanes and gap heights are not touched; only label rectangles move, and only along their own route.
+
+- Order: labels in edge index order, edge label before the endpoint labels of the same edge. Each label is first tested with `label_hits` (other routes touching it, own route entering its open interior, nodes within `CLEAR`, other labels touching it). A clear label is kept.
+- Edge label (not clear): candidates are x values in its band. The band (y and height) is kept. The labelled run is the own horizontal segment one `CLEAR` above the label that contains the label's left vertical (`x - 6`). A candidate must overlap that run in x. Obstacles are blocked as open x-intervals: other routes and other labels with a 2-unit margin, own non-run segments with the same margin, nodes with `CLEAR`. The free x nearest the current x wins, ties to the smaller x.
+- Edge label that touched its own route (adjacency 0): only own-vertical touch positions (`x - w` and `x` of an own vertical in the band) are candidates, so it stays touching and crosses nothing of its own route.
+- Endpoint label (not clear): one candidate, the mirror across its port in the same row, `x = port - 6 - w` with `port = x - 6`. The mirror must be clear, keep the own touch if it had one, and not raise the distance to the nearest node above `ENDPOINT_ADJACENCY_LIMIT` (24).
+- Every candidate lies in `[min_x, max_x]` of the pre-pass geometry (per axis, since the canvas width is the largest right edge). A move therefore cannot change the canvas size upward. Each move keeps the label disjoint from other labels and 4 units from nodes.
+- Budget: `LABEL_CLEARANCE_BUDGET` = 1,000,000 obstacle checks (segments, nodes and labels visited per label, charged before each label is searched). When it is exhausted, the remaining labels keep their rectangles. The pass is iterative and uses no hash maps; ties and order are deterministic.
+- Why not track order (L6): track order changes which routes exist where, so it moved other drops into labels that were clear and cannot see a label wider than its own run. Moving only labels keeps routes byte-identical, so no crossing, overlap, bend, spacing or length can change.
+
+### Results
+
+L7 (label clearance, slices S1 to S4 and the S3 correction). Measured with `tests/layout_quality.rs` (`label_adjacency_report`) and `tools/svg_snapshot.sh` (61 inputs) against `855847e`.
+
+| Example | Clarity labels before to after | Own crosses before to after | Adjacency mean, max (before, after) | Canvas |
+| --- | --- | --- | --- | --- |
+| c4-component | 1 to 0 | 0 to 0 | 4.2, 6.0 (same) | same |
+| c4-container | 3 to 2 | 1 to 1 | 4.2, 6.0 (same) | same |
+| c4-context | 1 to 0 | 1 to 0 | 3.4, 4.0 (same) | same |
+| class-routing | 4 to 2 | 1 to 1 | 6.0, 20.0 to 5.8, 20.0 | same |
+| cyclic-classes | 2 to 1 | 3 to 0 | 5.9, 20.0 (same) | 236.59 to 233.69 wide |
+| endpoint-labels | 5 to 4 | 1 to 1 | 56.7, 134.2 (same) | same |
+| objects | 0 to 0 | 1 to 0 | 10.5, 20.0 (same) | same |
+| state | 1 to 1 | 1 to 0 | 3.3, 4.0 (same) | same |
+| usecases | 0 to 0 | 1 to 0 | 1.5, 4.0 (same) | same |
+| all examples | 17 to 10 | 10 to 3 | | |
+
+- Labels that cleared clarity: `Signs in [JSON/HTTPS]`, `Uses [HTTPS]`, `Gets account information from`, `first` (class-routing), `many` (class-routing), `many` (cyclic-classes), `itself` (endpoint-labels). Labels that cleared an own cross: `contains` (objects), `include` (usecases), `error` (state), `produces`, `notifies`, `refund` (cyclic-classes), and `Gets account information from` (c4-context).
+- Adjacency: every label at adjacency 0 before the pass is still at 0 (test `label_touching_its_route_stays_touching`, all nine). Per example the mean and max over all labels did not rise (class-routing mean 6.0 to 5.8; all other values equal).
+- Routes: outside the label `<text>` elements and the canvas header, the SVG of every changed input is byte-identical to `855847e`, so crossings, overlap, bends, spacing and route length are unchanged everywhere. The canvas shrinks in two inputs (`cyclic-classes` 236.59 to 233.69, reference `state-pseudostates` 185.11 to 181.47); none grows.
+- Changed SVGs: 18 of 61. Nine examples (c4-component, c4-container, c4-context, class-routing, cyclic-classes, endpoint-labels, objects, state, usecases) and nine reference fixtures ( c4/c4-back-birel, c4/c4-container, c4/c4-direction-hints, graph-families/component-self-parallel, graph-families/state-pseudostates, graph-families/state-self-parallel, graph-families/state-topology, structural-expansion/object-self-parallel, structural-expansion/usecase-direction). Committed `examples/diagrams/*.svg` are not regenerated (S7).
+- Ratchets: `CLARITY_BASELINE` c4-component 1 to 0, c4-container 3 to 2, c4-context 1 to 0, class-routing 4 to 2, cyclic-classes 2 to 1, endpoint-labels 5 to 4, state 2 to 1 (S1), usecases 1 to 0 (S1). `OWN_CROSS_BASELINE` (new) lowered to the measured values above.
+- Correction to S3 (`f4a6eb1`): the first S3 run looked for the labelled run by overlap with the label's current x. A label that stands beyond the right end of a short run (`first`, class-routing) found no run and was not moved. The run is now the one the label hangs from (it contains `x - 6`). Clarity of class-routing 3 to 2 (`first`), mean 6.0 to 5.8, nothing else changed.
+- Not met from the plan: `Corresponds` (c4-container) and the first `many many many many` (endpoint-labels, edge 0) cannot reach clarity 0 under these rules. The plan's clear position for `Corresponds` (x 0.1) would cross its own vertical at x 86.6, and its only touch position is not free (see Remaining). The endpoint mirror of the 149-unit label starts left of the canvas (x 17 against a minimum of 42), which the surface rule forbids. The plan expected 3 labels left after S5; the measured count after S4 is 10.
+
+### Remaining
+
+Clarity labels (touched by a route of another edge), by mechanism:
+
+- `dispatch` (class-routing, adjacency 4.0, clarity 1): its clear position is beside its own vertical (S5, not done).
+- `requests` (cyclic-classes, adjacency 5.3, clarity 1): the same, S5 not done.
+- `Reads/writes [SQL]` (c4-container, adjacency 4.0, clarity 1): S5 not done.
+- `submit [valid] / begin` (state, adjacency 4.0, clarity 1): crossed by the `retry` route; no clear position found in its band.
+- `second` (class-routing, adjacency 0, clarity 1, own cross 1): touching at adjacency 0. It is not moved: no touch position in its band was free (not traced further).
+- `Corresponds` (c4-container, adjacency 0, clarity 1, own cross 1): its only touch position in the band (its own vertical at x 86.6, label at x 86.6) is not free. The plan's position x 0.1 would cross that vertical (the 87-unit label would span it).
+- `many many many many` (endpoint-labels, edge 0, clarity 4, adjacency 16.0) and edge 1 (clarity 3, adjacency 39.6), `zero or more items` (clarity 2, adjacency 63.3), `loop` (clarity 1, adjacency 110.6): the endpoint labels are 117 to 149 wide, the sibling ports are about 16 apart, and the mirror leaves the canvas (see the correction above).
+- Own cross remaining: `self` (endpoint-labels, endpoint, adjacency 87.0), not handled by the pass.
+
+Visual check (rsvg-convert, scratchpad, final renders): class-routing `many` now reads left of its port in its row, and `first` and `dispatch` read as attached to their own routes. Limitation: a label placed by a touch position at adjacency 0 sits flush against its own vertical line (`refund`, `contains`, `error`, `second`, `itself`), with no inset. The label is still measured as touching its own route, not crossing it, but the glyphs touch the line. The fix would be an inset of a few units on own-vertical touch positions, which is a new rule and is not part of S1 to S4. Endpoint labels in endpoint-labels remain crowded, as before.
 
 ## Future ideas
 
