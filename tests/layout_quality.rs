@@ -4,7 +4,10 @@
 //! metric code cannot silently drift from the documented meaning.
 mod common;
 use common::crossings::{edge_routes, polyline_routes};
-use common::labels::{ADJACENCY_LIMIT, LabelKind, example_labels, label_report};
+use common::labels::{
+    ADJACENCY_LIMIT, LabelKind, example_labels, label_report, owned_label_report,
+    scene_label_report,
+};
 use common::quality::{
     count_bends, example_quality, fixture_quality, route_bends, route_length, scene_aspect,
     scene_surface, total_length,
@@ -47,6 +50,35 @@ fn reference_fixtures() -> Vec<String> {
         .map(|p| p.strip_prefix(root).unwrap().to_str().unwrap().to_string())
         .collect()
 }
+
+/// Clarity violations of every example under the owner rules (labels touched by a route of
+/// another edge; measured, see `docs/layout-quality.md`). Lowered only for improved examples.
+const CLARITY_BASELINE: &[(&str, usize)] = &[
+    ("activity", 0),
+    ("activity-fork", 0),
+    ("activity-notes", 0),
+    ("activity-repeat", 0),
+    ("activity-swimlanes", 0),
+    ("c4-component", 1),
+    ("c4-container", 3),
+    ("c4-context", 1),
+    ("class-packages", 0),
+    ("class-routing", 4),
+    ("classes", 0),
+    ("classes-extended", 0),
+    ("component-packages", 0),
+    ("components", 0),
+    ("cyclic-classes", 2),
+    ("endpoint-labels", 5),
+    ("mindmap", 0),
+    ("objects", 0),
+    ("sequence", 0),
+    ("sequence-extended", 0),
+    ("sequence-notes", 0),
+    ("state", 2),
+    ("usecase-boundary", 0),
+    ("usecases", 1),
+];
 
 /// Bends of every example at the time of measurement (sorted by name, scene geometry). Bends
 /// may fall below the recorded value; lower the value only for examples that improve.
@@ -250,8 +282,8 @@ fn check_canvas(scenes: &[Scene]) {
 #[test]
 fn label_adjacency_report() {
     println!(
-        "{:<22} {:>6} {:>5} {:>8} {:>8} {:>5} {:>8} {:>6} {:>5} {:>7}  worst (text adj clarity)",
-        "input", "labels", "endp", "mean", "max", ">24", "clarity", "titles", "ties", "contain"
+        "{:<22} {:>6} {:>5} {:>8} {:>8} {:>5} {:>8} {:>6} {:>7}  worst (text adj clarity)",
+        "input", "labels", "endp", "mean", "max", ">24", "clarity", "titles", "contain"
     );
     for name in example_names() {
         let s = example_labels(&name);
@@ -265,7 +297,7 @@ fn label_adjacency_report() {
             .map(|l| format!("{:?} ({:.1} {})", l.text, l.adjacency, l.clarity))
             .collect();
         println!(
-            "{:<22} {:>6} {:>5} {:>8.1} {:>8.1} {:>5} {:>8} {:>6} {:>5} {:>7}  {}",
+            "{:<22} {:>6} {:>5} {:>8.1} {:>8.1} {:>5} {:>8} {:>6} {:>7}  {}",
             name,
             s.labels,
             s.endpoint_labels,
@@ -274,15 +306,14 @@ fn label_adjacency_report() {
             s.over_limit,
             s.clarity_violations,
             s.titles,
-            s.ties,
             s.containers,
             worst.join("; ")
         );
     }
 }
 
-/// Hand-built primitives: a label beside its route, a far label, and a label crossed by a second
-/// route. Ownership is by nearest centre, so the crossing route must have its centre farther away.
+/// Hand-built primitives with their owners: a label beside its route, a far label, and a label
+/// crossed by a second route. Owners come from the scene, so no nearest-centre guess is used.
 #[test]
 fn label_adjacency_sanity() {
     let text = |x: f64, y: f64, s: &str| Primitive::Text {
@@ -299,15 +330,22 @@ fn label_adjacency_sanity() {
         points,
         dashed: false,
     };
-    // Label bounds: x 40..70, y 30..44 (centre 55, 37).
+    // Label bounds: x 40..70, y 30..44.
     let straight = |y: f64| route(vec![p(0.0, y), p(200.0, y), p(400.0, y)]);
 
     // Title first, then a label 6 units above its route.
-    let near = label_report(&[
-        text(0.0, 14.0, "Title"),
-        straight(50.0),
-        text(40.0, 40.0, "near"),
-    ]);
+    let near = owned_label_report(
+        &[
+            text(0.0, 14.0, "Title"),
+            straight(50.0),
+            text(40.0, 40.0, "near"),
+        ],
+        &[
+            Some(Owner::Title),
+            Some(Owner::Edge(0)),
+            Some(Owner::EdgeLabel(0)),
+        ],
+    );
     assert_eq!(near.titles, 1);
     assert_eq!(near.labels.len(), 1);
     assert_eq!(near.labels[0].kind, LabelKind::Edge);
@@ -315,17 +353,27 @@ fn label_adjacency_sanity() {
     assert_eq!(near.labels[0].clarity, 0);
 
     // Same route, label 240 units away from it.
-    let far = label_report(&[straight(50.0), text(40.0, 300.0, "far")]);
+    let far = owned_label_report(
+        &[straight(50.0), text(40.0, 300.0, "far")],
+        &[Some(Owner::Edge(0)), Some(Owner::EdgeLabel(0))],
+    );
     assert!(far.labels[0].adjacency > ADJACENCY_LIMIT, "{far:?}");
     assert!((far.labels[0].adjacency - 240.0).abs() < 1e-6);
 
-    // Owner route A runs 2 units below the label; route B crosses the label's left part and is
-    // farther from the centre, so it is a clarity violation of the label owned by A.
-    let crossed = label_report(&[
-        straight(46.0),
-        route(vec![p(41.0, 0.0), p(41.0, 15.0), p(41.0, 31.0)]),
-        text(40.0, 40.0, "crossed"),
-    ]);
+    // Owner route A runs 2 units below the label; route B (owned by edge 1) crosses the label's
+    // left part, so it is a clarity violation of the label owned by A.
+    let crossed = owned_label_report(
+        &[
+            straight(46.0),
+            route(vec![p(41.0, 0.0), p(41.0, 15.0), p(41.0, 31.0)]),
+            text(40.0, 40.0, "crossed"),
+        ],
+        &[
+            Some(Owner::Edge(0)),
+            Some(Owner::Edge(1)),
+            Some(Owner::EdgeLabel(0)),
+        ],
+    );
     assert_eq!(crossed.labels.len(), 1);
     assert!(
         (crossed.labels[0].adjacency - 2.0).abs() < 1e-6,
@@ -383,4 +431,204 @@ fn two_point_chevron_edge_is_a_route() {
     let routes = polyline_routes(&prims);
     assert_eq!(routes.len(), 1, "{routes:?}");
     assert_eq!(routes[0], vec![p(0.0, 50.0), p(100.0, 50.0)]);
+}
+
+/// Hand-built owned primitives for the owner rules (see `common::labels`).
+fn owned_text(x: f64, y: f64, s: &str, width: f64) -> Primitive {
+    Primitive::Text {
+        position: p(x, y),
+        text: s.to_string(),
+        style: TextStyle::default(),
+        metrics: TextMetrics {
+            width,
+            ascent: 10.0,
+            descent: 4.0,
+        },
+    }
+}
+
+/// The label is owned by edge 0, whose route is 4 units below it. Edge 1's route touches the
+/// label and is closer to the label centre, so the nearest-centre guess would own the label by
+/// edge 1 and report adjacency 0 and clarity 0.
+#[test]
+fn owned_label_uses_its_owner_not_the_nearest_route() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(0.0, 48.0), p(200.0, 48.0), p(400.0, 48.0)],
+            dashed: false,
+        },
+        Primitive::Polyline {
+            points: vec![p(55.0, 0.0), p(55.0, 15.0), p(55.0, 31.0)],
+            dashed: false,
+        },
+        owned_text(40.0, 40.0, "owned", 30.0),
+    ];
+    let owners = [
+        Some(Owner::Edge(0)),
+        Some(Owner::Edge(1)),
+        Some(Owner::EdgeLabel(0)),
+    ];
+    let report = owned_label_report(&prims, &owners);
+    assert_eq!(report.labels.len(), 1, "{report:?}");
+    assert_eq!(report.labels[0].kind, LabelKind::Edge);
+    assert!(
+        (report.labels[0].adjacency - 4.0).abs() < 1e-6,
+        "{report:?}"
+    );
+    assert_eq!(report.labels[0].clarity, 1, "{report:?}");
+    assert_eq!(report.unowned, 0);
+}
+
+/// Two lines owned by the same edge label are one label with the union rectangle (as in
+/// `multi_line_label_is_one_label`), and the owner, not the grouping rule, decides membership.
+#[test]
+fn owned_multi_line_label_is_one_label() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(0.0, 70.0), p(200.0, 70.0), p(400.0, 70.0)],
+            dashed: false,
+        },
+        owned_text(40.0, 40.0, "Reads/writes", 30.0),
+        owned_text(45.0, 58.0, "[SQL]", 20.0),
+    ];
+    let owners = [
+        Some(Owner::Edge(0)),
+        Some(Owner::EdgeLabel(0)),
+        Some(Owner::EdgeLabel(0)),
+    ];
+    let report = owned_label_report(&prims, &owners);
+    assert_eq!(report.labels.len(), 1, "{report:?}");
+    assert_eq!(report.labels[0].text, "Reads/writes [SQL]");
+    assert!(
+        (report.labels[0].adjacency - 8.0).abs() < 1e-6,
+        "{report:?}"
+    );
+}
+
+/// Endpoint labels measure to their node (`node: Some`) or to the route terminal at their end
+/// (`node: None`).
+#[test]
+fn owned_endpoint_label_measures_to_its_node() {
+    let prims = [
+        Primitive::Rect {
+            bounds: Bounds {
+                x: 0.0,
+                y: 100.0,
+                width: 100.0,
+                height: 40.0,
+            },
+            fill: String::new(),
+            role: "class".to_string(),
+        },
+        Primitive::Polyline {
+            points: vec![p(50.0, 100.0), p(50.0, 50.0), p(200.0, 50.0)],
+            dashed: false,
+        },
+        // Node end: the label starts 10 units right of the node's right side.
+        owned_text(110.0, 130.0, "1", 6.0),
+        Primitive::Polyline {
+            points: vec![p(300.0, 300.0), p(300.0, 200.0)],
+            dashed: false,
+        },
+        // Group end: the label is 10 units right of the route's first point.
+        owned_text(310.0, 300.0, "many", 30.0),
+    ];
+    let owners = [
+        Some(Owner::Node(0)),
+        Some(Owner::Edge(0)),
+        Some(Owner::EndpointLabel {
+            edge: 0,
+            end: EdgeEnd::Source,
+            node: Some(0),
+        }),
+        Some(Owner::Edge(1)),
+        Some(Owner::EndpointLabel {
+            edge: 1,
+            end: EdgeEnd::Source,
+            node: None,
+        }),
+    ];
+    let report = owned_label_report(&prims, &owners);
+    assert_eq!(report.labels.len(), 2, "{report:?}");
+    assert_eq!(report.labels[0].kind, LabelKind::Endpoint);
+    assert!(
+        (report.labels[0].adjacency - 10.0).abs() < 1e-6,
+        "{report:?}"
+    );
+    assert_eq!(report.labels[1].kind, LabelKind::Endpoint);
+    assert!(
+        (report.labels[1].adjacency - 10.0).abs() < 1e-6,
+        "{report:?}"
+    );
+}
+
+/// Text without an owner is counted as unowned and is not a label, whatever its position.
+#[test]
+fn unowned_text_is_counted_unowned() {
+    let prims = [
+        Primitive::Polyline {
+            points: vec![p(0.0, 50.0), p(200.0, 50.0), p(400.0, 50.0)],
+            dashed: false,
+        },
+        owned_text(40.0, 40.0, "orphan", 30.0),
+    ];
+    let report = owned_label_report(&prims, &[Some(Owner::Edge(0)), None]);
+    assert_eq!(report.unowned, 1, "{report:?}");
+    assert!(report.labels.is_empty(), "{report:?}");
+}
+
+/// Real defect in class routing: `dispatch` is owned by its own relation, which is about 4 units
+/// away, while another route touches the label. The nearest-centre guess missed both facts.
+#[test]
+fn dispatch_true_owner_adjacency() {
+    let label = example_scene_labels("class-routing")
+        .labels
+        .into_iter()
+        .find(|l| l.text == "dispatch")
+        .expect("dispatch label");
+    assert!(label.adjacency > 0.0, "{label:?}");
+    assert!(label.clarity >= 1, "{label:?}");
+}
+
+/// Every example has an owner for every text and a label count that matches its owners.
+#[test]
+fn examples_have_no_unowned_text() {
+    for name in example_names() {
+        let unowned = example_scene_labels(&name).unowned;
+        assert_eq!(unowned, 0, "{name}: text without an owner");
+    }
+}
+
+/// Clarity is ratcheted: no example may gain a clarity violation (label touched by another route).
+#[test]
+fn examples_do_not_gain_clarity_violations() {
+    for &(name, baseline) in CLARITY_BASELINE {
+        let measured = example_labels(name).clarity_violations;
+        assert!(
+            measured <= baseline,
+            "{name}: {measured} clarity violations exceed baseline {baseline}"
+        );
+    }
+}
+
+#[test]
+fn every_example_has_a_clarity_baseline() {
+    let recorded: Vec<String> = CLARITY_BASELINE
+        .iter()
+        .map(|(n, _)| n.to_string())
+        .collect();
+    assert_eq!(recorded, example_names());
+}
+
+/// Labels of one example under the owner rules, from its scenes (not the heuristic).
+fn example_scene_labels(name: &str) -> common::labels::LabelReport {
+    let scenes = common::crossings::example_metric(&common::crossings::example_path(name), |s| {
+        s.iter().map(scene_label_report).collect::<Vec<_>>()
+    });
+    let mut all = common::labels::LabelReport::default();
+    for report in scenes {
+        all.labels.extend(report.labels);
+        all.unowned += report.unowned;
+    }
+    all
 }

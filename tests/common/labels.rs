@@ -1,7 +1,29 @@
 //! Label adjacency and clarity over scene geometry (test side only).
 //!
-//! Scene text primitives carry no owner, so ownership is derived here (assumptions below).
-//! Every value is a measurement; nothing is ratcheted.
+//! Owned scenes (the rules of [`scene_label_report`], used by every example measurement): each
+//! text carries the scene owner recorded by layout (`Scene::owners`, see
+//! `docs/superpowers/plans/2026-12-16-label-owners.md`).
+//! - `Title` texts are titles; `Node`, `Group`, `Note` and `Legend` texts are containers. Both are
+//!   skipped and counted.
+//! - Texts owned by `EdgeLabel(i)` or `EndpointLabel { .. }` are labels. All texts with one owner
+//!   form one label: one rectangle (union) and one adjacency value, ordered by first primitive.
+//! - A text with no owner (or an owner that is not a label kind) is counted `unowned`.
+//! - Edge label adjacency: distance from the label rectangle to the nearest route owned by
+//!   `Edge(i)`. Endpoint label adjacency: with `node: Some(n)`, distance to the nearest
+//!   non-text primitive owned by `Node(n)` (its bounds); with `node: None`, distance to the
+//!   terminal of the route owned by `Edge(i)` at that end.
+//! - Clarity: number of routes whose owner is not `Edge(i)` and that touch the label rectangle
+//!   (distance 0; unowned routes count as other routes).
+//!
+//! The heuristic rules below (nearest route centre, geometric containers) are kept only for
+//! `label_report` until the track-cost slice (S4) replaces its last caller.
+//!
+//! Heuristic classification of each `Primitive::Text` of a scene, in primitive order:
+//! - title: a text emitted before the first non-text primitive of the scene (the graph, usecase,
+//!   sequence and activity families draw the diagram title first). Skipped, counted separately.
+//! - container/node label: a text whose bounds lie inside any `Rect`, `RoundedRect` or `Ellipse`
+//!   (node text, package headers, note text). Skipped, counted separately.
+//! - otherwise a label of a route (edge label or endpoint label), see the assumptions below.
 //!
 //! Classification of each `Primitive::Text` of a scene, in primitive order:
 //! - title: a text emitted before the first non-text primitive of the scene (the graph, usecase,
@@ -30,8 +52,9 @@
 //!   rectangle (closed sets: touching counts). Clarity above 0 means the label is ambiguous to a
 //!   reader and is reported as a clarity violation.
 #![allow(dead_code)]
-use super::crossings::{example_path, polyline_routes};
+use super::crossings::{example_path, polyline_routes, route_indices};
 use plantuml_rs::*;
+use std::collections::BTreeMap;
 
 /// Adjacency above this many units is counted as a distant label.
 pub const ADJACENCY_LIMIT: f64 = 24.0;
@@ -364,12 +387,110 @@ fn nearest_node(nodes: &[Bounds], t: Point) -> Option<Bounds> {
     best.map(|(n, _)| n)
 }
 
+/// Owner-based label report of one scene (see the module documentation).
+pub fn scene_label_report(scene: &Scene) -> LabelReport {
+    owned_label_report(scene.primitives(), scene.owners())
+}
+
+/// Owner-based label report of a primitive list with its owners (parallel to `prims`; a missing
+/// entry counts as unowned). See the module documentation for the rules.
+pub fn owned_label_report(prims: &[Primitive], owners: &[Option<Owner>]) -> LabelReport {
+    let owner_at = |i: usize| owners.get(i).copied().flatten();
+    let mut report = LabelReport::default();
+
+    // One pending label per owner, in order of first primitive (BTreeMap keeps it deterministic).
+    let mut pending: Vec<(Owner, String, Bounds)> = Vec::new();
+    let mut slot: BTreeMap<Owner, usize> = BTreeMap::new();
+    for (i, prim) in prims.iter().enumerate() {
+        let Primitive::Text { text, .. } = prim else {
+            continue;
+        };
+        let b = prim.bounds();
+        match owner_at(i) {
+            None => report.unowned += 1,
+            Some(Owner::Title) => report.titles += 1,
+            Some(Owner::Node(_) | Owner::Group(_) | Owner::Note(_) | Owner::Legend) => {
+                report.containers += 1
+            }
+            Some(owner @ (Owner::EdgeLabel(_) | Owner::EndpointLabel { .. })) => {
+                match slot.get(&owner) {
+                    Some(&k) => {
+                        let label = &mut pending[k];
+                        label.1.push(' ');
+                        label.1.push_str(text);
+                        label.2 = union(label.2, b);
+                    }
+                    None => {
+                        slot.insert(owner, pending.len());
+                        pending.push((owner, text.clone(), b));
+                    }
+                }
+            }
+            // Other owners (edges, and kinds added later) carry no text label.
+            Some(_) => report.unowned += 1,
+        }
+    }
+
+    let routes = route_indices(prims);
+    let route_owner: Vec<Option<Owner>> = routes.iter().map(|(i, _)| owner_at(*i)).collect();
+    for (owner, text, b) in pending {
+        let (kind, edge) = match owner {
+            Owner::EdgeLabel(edge) => (LabelKind::Edge, edge),
+            Owner::EndpointLabel { edge, .. } => (LabelKind::Endpoint, edge),
+            _ => continue,
+        };
+        let own = Some(Owner::Edge(edge));
+        // Every polyline owned by the label's edge, including two-point lines that carry a
+        // diamond or chevron head `route_indices` does not recognise as a route.
+        let own_lines = || {
+            prims.iter().enumerate().filter_map(|(i, prim)| match prim {
+                Primitive::Polyline { points, .. } if owner_at(i) == own => Some(points),
+                _ => None,
+            })
+        };
+        let adjacency = match owner {
+            Owner::EndpointLabel { node: Some(n), .. } => prims
+                .iter()
+                .enumerate()
+                .filter(|(i, prim)| {
+                    !matches!(prim, Primitive::Text { .. }) && owner_at(*i) == Some(Owner::Node(n))
+                })
+                .map(|(_, prim)| rect_rect_distance(b, prim.bounds()))
+                .fold(f64::INFINITY, f64::min),
+            Owner::EndpointLabel {
+                end, node: None, ..
+            } => own_lines()
+                .filter_map(|points| match end {
+                    EdgeEnd::Source => points.first(),
+                    EdgeEnd::Target => points.last(),
+                })
+                .map(|&t| rect_point_distance(b, t))
+                .fold(f64::INFINITY, f64::min),
+            _ => own_lines()
+                .map(|points| rect_polyline_distance(b, points))
+                .fold(f64::INFINITY, f64::min),
+        };
+        let clarity = routes
+            .iter()
+            .zip(&route_owner)
+            .filter(|((_, points), o)| **o != own && rect_polyline_distance(b, points) <= EPS)
+            .count();
+        report.labels.push(LabelRecord {
+            text,
+            kind,
+            adjacency,
+            clarity,
+        });
+    }
+    report
+}
+
 /// Label summary over the scenes of a diagram.
 pub fn label_summary(scenes: &[Scene]) -> LabelSummary {
     let mut summary = LabelSummary::default();
     let mut total = 0.0;
     for scene in scenes {
-        let report = label_report(scene.primitives());
+        let report = scene_label_report(scene);
         summary.titles += report.titles;
         summary.containers += report.containers;
         summary.ties += report.ties;

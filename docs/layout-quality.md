@@ -10,11 +10,12 @@ Status: decided. Applies to the orthogonal graph families (class, state, compone
 ## Priority order
 
 1. **Hard correctness (constraints, not scored).** No node overlap, no merged or collinear-overlapping routes between different edges, label clearance, terminals on the correct borders. Enforced by tests. Never traded for any metric below.
-2. **Edge crossings.** Proper interior crossings between different routes. Measured and ratcheted now.
-3. **Bends.** 90-degree corners on routes. Used first as a tie-breaker where crossings are equal.
-4. **Surface.** Bounding-box area of the diagram. Lane detours that widen the layout count against it.
-5. **Aspect ratio.** Height over width. Not universally optimal: the preferred shape depends on rank direction and output medium. Report only: no preference is added and it is never ratcheted toward one fixed target (see [Aspect ratio decision](#aspect-ratio-decision)).
-6. **Total edge length.** Tie-breaker only.
+2. **Edge crossings and label clarity.** Crossings: proper interior crossings between different routes, measured and ratcheted now. Clarity: a label touched by a route of another edge (see [label metrics](#metric-definitions)); crossings come first, so a clarity fix never adds a crossing.
+3. **Label adjacency.** Distance from a label to the entity it belongs to: its own edge route for edge labels, its node for endpoint labels. Measured from the scene owners; report only for now.
+4. **Bends.** 90-degree corners on routes. Used first as a tie-breaker where crossings are equal.
+5. **Surface.** Bounding-box area of the diagram. Lane detours that widen the layout count against it.
+6. **Aspect ratio.** Height over width. Not universally optimal: the preferred shape depends on rank direction and output medium. Report only: no preference is added and it is never ratcheted toward one fixed target (see [Aspect ratio decision](#aspect-ratio-decision)).
+7. **Total edge length.** Tie-breaker only.
 
 ## Implementation rules
 
@@ -34,6 +35,8 @@ Test-side metrics live in `tests/common/quality.rs` (full definitions: section 1
 | Surface | Width times height of `Scene::bounds()`, the SVG canvas including the origin and the 24-unit margin. | Report and slice acceptance only |
 | Aspect | Height over width of the first scene's canvas. | Report only; never ratcheted, never used by layout |
 | Length | Sum of Euclidean segment lengths of all routes. | Report and slice acceptance only |
+| Label clarity | Per edge or endpoint label: number of routes of another edge that touch the label rectangle (distance 0). A label with clarity above 0 is a clarity violation; the metric counts labels. Owner rules: [Label adjacency baseline (owners)](#label-adjacency-baseline-owners). | Ratchet: `CLARITY_BASELINE` (per example) |
+| Label adjacency | Per label: distance from the label rectangle to its own route (edge labels) or to its node, or to the route terminal at its end when the end has no node (endpoint labels), in scene units. | Report only |
 
 Overlap is reported to two decimals, surface to whole units, aspect to three decimals and length to one decimal. Reference fixtures under `tests/reference/**` are measured by `quality_report` as well; they have no ratchet table and must not regress in any slice.
 
@@ -225,6 +228,69 @@ Changed crossing, overlap and route values (chevron rule; scene geometry, layout
 - Exact-count calibration tests (`class-routing`, `components`, `endpoint-labels`) are unchanged: no value moved.
 
 Known limitations: the ownership rules of the previous section still apply (nearest centre; endpoint range 24). A block joins only text that is directly consecutive in primitive order, so a label whose lines are emitted apart is not grouped. Containers are not grouped, so the `Contained` count still counts text primitives.
+
+## Label adjacency baseline (owners)
+
+Status: measured at `bf232e7` (scene owners from S2, no `src/` change in this slice). Clarity is ratcheted by `CLARITY_BASELINE` in `tests/layout_quality.rs`; adjacency is report only. Re-measure with `cargo test --test layout_quality label_adjacency_report -- --nocapture`. Implementation: `tests/common/labels.rs` (`scene_label_report`, `owned_label_report`, documented there). The heuristic `label_report` (nearest centre, geometric containers) is kept only for the parked track-cost test and the multi-line sanity test until S4.
+
+Rules, taken from the scene owners (`Scene::owners`), not from geometry:
+
+- `Title` texts are titles; `Node`, `Group`, `Note` and `Legend` texts are containers. Both are counted and skipped.
+- All texts owned by one `EdgeLabel(i)` or one `EndpointLabel` form one label (union rectangle). Unowned texts are counted in `unowned`; the examples have none.
+- Edge label adjacency: nearest polyline owned by `Edge(i)`. Endpoint label adjacency: nearest non-text primitive owned by `Node(n)`, or with `node: None` the terminal of the owned polyline at that end.
+- Clarity: routes from `route_indices` whose owner is not `Edge(i)` and that touch the rectangle.
+
+Failing-first record (`tests/layout_quality.rs`):
+
+- At `bf232e7` the new tests did not compile: `owned_label_report` and `scene_label_report` unresolved, `CLARITY_BASELINE` missing (3 errors). That is the red state for this slice.
+- `owned_label_uses_its_owner_not_the_nearest_route` first failed on its own fixture: a two-point line without an arrowhead is not a route under the crossing definition, so clarity was 0. The fixture route was made three points (still a clarity check against route B, adjacency 4 and clarity 1 as specified).
+- The first full measurement panicked on `classes-extended`: an edge label whose only owned line is a two-point line with a composition diamond that `route_indices` does not recognise (the diamond is not at the line's tip). Edge adjacency therefore uses every polyline owned by `Edge(i)`, as the plan defines it; clarity keeps `route_indices`. The unrecognised two-point routes remain a gap of the crossing definition, not fixed here.
+- `dispatch_true_owner_adjacency` and `examples_have_no_unowned_text` passed at their first run, after the metric was written. They measure the state the test describes; the compile red above is their red state.
+
+Results, owner rules (all 24 examples; `unowned` is 0 for every example):
+
+| Example | Labels | Endpoint | Mean | Max | >24 | Clarity violations | Titles | Contained | Worst 3 (text adjacency clarity) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| activity | 4 | 0 | 9.0 | 9.0 | 0 | 0 | 1 | 6 | "yes" (9.0 0); "no" (9.0 0); "yes" (9.0 0) |
+| activity-fork | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 1 | 5 | none |
+| activity-notes | 2 | 0 | 9.0 | 9.0 | 0 | 0 | 1 | 9 | "yes" (9.0 0); "no" (9.0 0) |
+| activity-repeat | 3 | 0 | 8.7 | 9.0 | 0 | 0 | 1 | 5 | "yes" (9.0 0); "no" (9.0 0); "retry" (8.0 0) |
+| activity-swimlanes | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 0 | 6 | none |
+| c4-component | 9 | 0 | 4.2 | 6.0 | 0 | 1 | 1 | 32 | "Uses" (6.0 0); "Signs in [JSON/HTTPS]" (4.0 1); "Reads [JSON/HTTPS]" (4.0 0) |
+| c4-container | 11 | 0 | 4.2 | 6.0 | 0 | 3 | 1 | 37 | "Calls [JSON/HTTPS]" (6.0 0); "Delivers" (6.0 0); "Escalates" (6.0 0) |
+| c4-context | 7 | 0 | 3.4 | 4.0 | 0 | 1 | 1 | 29 | "Views balances and makes payments" (4.0 0); "Asks questions [Telephone]" (4.0 0); "Uses" (4.0 0) |
+| class-packages | 2 | 0 | 4.0 | 4.0 | 0 | 0 | 0 | 8 | "places" (4.0 0); "bills" (4.0 0) |
+| class-routing | 12 | 2 | 6.0 | 20.0 | 0 | 4 | 1 | 10 | "many" (20.0 1); "1" (16.0 0); "dispatch" (4.0 1) |
+| classes | 1 | 0 | 4.0 | 4.0 | 0 | 0 | 1 | 8 | "persists" (4.0 0) |
+| classes-extended | 6 | 4 | 14.0 | 20.0 | 0 | 0 | 1 | 5 | "many" (20.0 0); "1" (20.0 0); "1" (16.0 0) |
+| component-packages | 3 | 0 | 4.7 | 6.0 | 0 | 0 | 1 | 7 | "ast" (6.0 0); "run" (4.0 0); "tokens" (4.0 0) |
+| components | 6 | 0 | 4.0 | 4.0 | 0 | 0 | 1 | 4 | "submit" (4.0 0); "persist" (4.0 0); "retry" (4.0 0) |
+| cyclic-classes | 9 | 2 | 5.9 | 20.0 | 0 | 2 | 1 | 4 | "1" (20.0 0); "many" (16.0 2); "requests" (5.3 1) |
+| endpoint-labels | 12 | 10 | 56.7 | 134.2 | 8 | 5 | 1 | 4 | "up" (134.2 0); "loop" (110.6 1); "back" (90.9 0) |
+| mindmap | 0 | 0 | 0.0 | 0.0 | 0 | 0 | 1 | 8 | none |
+| objects | 8 | 4 | 10.5 | 20.0 | 0 | 0 | 1 | 8 | "many" (20.0 0); "1..*" (20.0 0); "1" (16.0 0) |
+| sequence | 5 | 0 | 24.0 | 24.0 | 0 | 0 | 1 | 5 | "POST /orders" (24.0 0); "Save order" (24.0 0); "Order ID" (24.0 0) |
+| sequence-extended | 5 | 0 | 24.0 | 24.0 | 0 | 0 | 1 | 5 | "10. Submit order" (24.0 0); "15. Normalize" (24.0 0); "20. Persist" (24.0 0) |
+| sequence-notes | 4 | 0 | 24.0 | 24.0 | 0 | 0 | 1 | 7 | "request" (24.0 0); "forward" (24.0 0); "response" (24.0 0) |
+| state | 6 | 0 | 3.3 | 4.0 | 0 | 2 | 1 | 6 | "submit [valid] / begin" (4.0 1); "progress" (4.0 0); "retry" (4.0 0) |
+| usecase-boundary | 1 | 0 | 4.0 | 4.0 | 0 | 0 | 1 | 7 | "include" (4.0 0) |
+| usecases | 3 | 0 | 1.5 | 4.0 | 0 | 1 | 1 | 7 | "retry" (4.0 0); "extend" (0.5 0); "include" (0.0 1) |
+
+Changed rows against the corrected table above (same layout, owners instead of the nearest-centre guess):
+
+- Containers, not labels: node texts that the guess read as labels: decision texts (`Valid request?`, `More requests?`, `Stock available?`, `Accepted?`, `More attempts?`), C4 element names and technology lines (`Database [PostgreSQL]`, `Session Cache [Redis]`, `Outbox [In-process queue]`, `API Application [container]`, `Big Bank plc [enterprise]`, `Internet Banking [system]`, `Operations [system]`, `Event Bus [Kafka] Account events`), `Source API`, participant headers (`Web client`, `User`) and actors (`Customer`, `Warehouse`, `Administrator`).
+- Labels the guess did not report (inside a container rectangle or merged into another text block), now labels: `places`, `bills` (class-packages), `ast` (component-packages), `Save order`, `Order ID`, `201 Created`, `400 Bad Request` (sequence), `include` (usecase-boundary). `25. Saved` in sequence-extended is now an edge label instead of an endpoint label.
+- Moved to their true owner (the guess used another route): `dispatch` (class-routing) adjacency 0 to 4.0, clarity 0 to 1; `first` 0.0 to 3.7, clarity 1; `records` 8.0 to 4.0; in classes-extended the cardinalities `1` and `many` (adjacency 123.1 and 59.9 by guess) are endpoint labels at 16 to 20, and `contains` is 91.5 to 6.0.
+- Endpoint labels now measured to their node: endpoint-labels has 10 endpoint labels, 8 above 24 units (`up` 134.2, `loop` 110.6, `back` 90.9, `self` 87.0, `1..*` 67.3, `zero or more items` 63.3, `1` 43.6, `many many many many` 39.6). Those labels sit beside their own route, far from their node. The guess reported them at 0 to 6. This is the largest adjacency finding of the baseline.
+- Clarity changes (labels touched by another route, now measured against the true owner): `Signs in [JSON/HTTPS]` (c4-component) 0 to 1; `Uses [HTTPS]` and `Reads/writes [SQL]` (c4-container) 0 to 1; `Delivers` adjacency 4.0 to 6.0; `submit [valid] / begin` (state) 0 to 1; `many` (class-routing) 0 to 1; `requests` (cyclic-classes) 0 to 1, `many` 1 to 2; `itself` (endpoint-labels) adjacency 0.0 to 4.0 and clarity 1 to 2.
+- Clarity totals: 10 labels in 7 examples by the guess, 19 labels in 8 examples by owner (c4-component 1, c4-container 3, c4-context 1, class-routing 4, cyclic-classes 2, endpoint-labels 5, state 2, usecases 1). `CLARITY_BASELINE` takes these values; no example is lowered in this slice, since it is the first owner-based measurement.
+
+Per-label true-owner values (adjacency, clarity), measured with the owner rules:
+
+- class-routing `dispatch`: 4.0, 1 (its own route is 4 units away; the `warm` route at x = 180 crosses the label). `first`: 3.7, 1 (the `second` route at x = 141.8 crosses it). `second`: 0.0, 1 (it sits on its own route and the `warm` route at x = 173.5 crosses it).
+- Parked fixture `LABEL_THROUGH_ROUTE` (state diagram in `crossing_routes.rs`, not an example; measured by a scratch test that is not committed): `progress` 4.0, 0; `error` 0.0, 1 (touches its own route and another route, the case the parked test targets); `finish` 4.0, 0.
+
+Remaining: endpoint labels and group-border routes are measured but not routed (track cost models edge labels only, see S4); two-point routes with a non-tip head are not routes for clarity; adjacency for an endpoint label on a group-border end uses the terminal only.
 
 ## Future ideas
 
