@@ -15,8 +15,10 @@
 <rect x="35.00" y="79.64" width="98.00" height="98.92" fill="#eff6ff" stroke-width="0.5" data-role="class"/>
 <text x="49.00" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Order</text>
 <polyline fill="none" points="35.00,119.28 133.00,119.28 "/>
-<text x="49.00" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+id: String</text>
-<text x="49.00" y="161.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">+submit()</text>
+<ellipse cx="54.00" cy="133.10" rx="3.00" ry="3.00" fill="none"/>
+<text x="63.00" y="137.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">id: String</text>
+<ellipse cx="54.00" cy="156.74" rx="3.00" ry="3.00" fill="#84BE84"/>
+<text x="63.00" y="161.60" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">submit()</text>
 <rect x="35.00" y="290.13" width="98.00" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="class"/>
 <text x="49.00" y="312.81" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Item</text>
 <rect x="35.00" y="441.34" width="98.00" height="39.64" fill="#eff6ff" stroke-width="0.5" data-role="class"/>

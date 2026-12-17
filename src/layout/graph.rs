@@ -2,13 +2,19 @@ use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_g
 use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{diamond, head, text};
+use crate::domain::model::{Visibility, split_visibility};
 use crate::domain::scene::pt;
 use crate::domain::scene::{FontStyle, FontWeight};
 use crate::{
-    ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, EdgeEnd, GraphDirection, Limits, Owner,
-    RelationKind, Scene, TextMeasurer,
+    Bounds, ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, EdgeEnd, GraphDirection, Limits,
+    Owner, Primitive, RelationKind, Scene, TextMeasurer,
 };
 use text::Run;
+/// Width of the visibility icon column, added to every member row when any member has a sign.
+/// PlantUML 1.2026.10 puts member text 14 units further right in such a compartment.
+const ICON_COLUMN: f64 = 14.0;
+/// Left pad of a class member row inside the box (ours; the jar uses 6).
+const ROW_PAD: f64 = 14.0;
 /// Horizontal and vertical padding around a package label inside its header.
 const PACKAGE_HEADER_PAD: (f64, f64) = (8.0, 4.0);
 /// Minimum package frame size, also used for an empty package.
@@ -26,9 +32,15 @@ pub(crate) fn layout(
         header_heights.push(h + 20.0);
         let mut width = w;
         let mut height = h + 20.0;
+        let column = if members_have_signs(node) {
+            ICON_COLUMN
+        } else {
+            0.0
+        };
         for member in &node.members {
-            let (w, h) = text::dimensions(m, member)?;
-            width = width.max(w);
+            let (_, text) = member_parts(node, member);
+            let (w, h) = text::dimensions(m, text)?;
+            width = width.max(w + column);
             height += h + 4.0;
         }
         sizes.push((
@@ -177,9 +189,21 @@ pub(crate) fn layout(
                 let mut y = b.y + header_heights[id];
                 scene.line(vec![pt(b.x, y), pt(b.x + b.width, y)], false)?;
                 y += 6.0;
+                let column = if members_have_signs(node) {
+                    ICON_COLUMN
+                } else {
+                    0.0
+                };
                 for member in &node.members {
-                    text::draw(scene, m, member, b.x + 14.0, y)?;
-                    y += text::dimensions(m, member)?.1 + 4.0;
+                    let (visibility, text) = member_parts(node, member);
+                    let (_, h) = text::dimensions(m, text)?;
+                    if let Some(visibility) = visibility {
+                        let method = text.contains('(');
+                        let cy = y + (h - 4.0) / 2.0;
+                        draw_visibility(scene, visibility, method, b.x + ROW_PAD + 5.0, cy)?;
+                    }
+                    text::draw(scene, m, text, b.x + ROW_PAD + column, y)?;
+                    y += h + 4.0;
                 }
             }
             Ok(())
@@ -288,5 +312,77 @@ fn draw_header(
         draw_name(scene, m, &node.label, b.x + 14.0, y)
     } else {
         text::draw(scene, m, &node.label, b.x + 14.0, y)
+    }
+}
+
+/// Visibility and text of a member row. Enum members are literal lines, so they carry no sign.
+fn member_parts<'a>(node: &crate::ClassNode, member: &'a str) -> (Option<Visibility>, &'a str) {
+    if node.kind == ClassKind::Enum {
+        (None, member)
+    } else {
+        split_visibility(member)
+    }
+}
+
+/// True when a node has a signed member, so every row of its compartment uses the icon column.
+fn members_have_signs(node: &crate::ClassNode) -> bool {
+    node.members
+        .iter()
+        .any(|member| member_parts(node, member).0.is_some())
+}
+
+/// Draws a visibility icon centred at `(cx, cy)`. Fields are outlined and methods are filled, as
+/// in PlantUML. The icon uses the diagram line colour; the jar's per-sign stroke is not set.
+fn draw_visibility(
+    scene: &mut Scene,
+    visibility: Visibility,
+    method: bool,
+    cx: f64,
+    cy: f64,
+) -> Result<(), Diagnostic> {
+    let fill = |colour: &str| {
+        if method {
+            colour.to_string()
+        } else {
+            "none".to_string()
+        }
+    };
+    match visibility {
+        Visibility::Public => scene.push(Primitive::Ellipse {
+            bounds: Bounds {
+                x: cx - 3.0,
+                y: cy - 3.0,
+                width: 6.0,
+                height: 6.0,
+            },
+            fill: fill("#84BE84"),
+        }),
+        Visibility::Private => scene.push(Primitive::Rect {
+            bounds: Bounds {
+                x: cx - 3.0,
+                y: cy - 3.0,
+                width: 6.0,
+                height: 6.0,
+            },
+            fill: fill("#F24D5C"),
+            role: "visibility".into(),
+        }),
+        Visibility::Protected => scene.push(Primitive::Polygon {
+            points: vec![
+                pt(cx, cy - 4.0),
+                pt(cx + 4.0, cy),
+                pt(cx, cy + 4.0),
+                pt(cx - 4.0, cy),
+            ],
+            fill: fill("#FFFF44"),
+        }),
+        Visibility::Package => scene.push(Primitive::Polygon {
+            points: vec![
+                pt(cx, cy - 3.0),
+                pt(cx + 4.0, cy + 3.0),
+                pt(cx - 4.0, cy + 3.0),
+            ],
+            fill: fill("#4177AF"),
+        }),
     }
 }

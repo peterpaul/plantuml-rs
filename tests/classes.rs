@@ -1093,3 +1093,173 @@ fn single_dash_arrows_without_spaces_keep_the_class_names() {
         assert_eq!(c.relations.len(), 1, "{arrow}");
     }
 }
+
+/// Centre of a bounds rectangle.
+fn centre_of(b: &Bounds) -> (f64, f64) {
+    (b.x + b.width / 2.0, b.y + b.height / 2.0)
+}
+
+/// Kind circles: 22-unit ellipses holding a single-letter text at their centre.
+fn kind_circles(scene: &Scene) -> Vec<(Bounds, String)> {
+    let prims = scene.primitives();
+    prims
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Ellipse { bounds, .. }
+                if (bounds.width - 22.0).abs() < 0.5 && (bounds.height - 22.0).abs() < 0.5 =>
+            {
+                let (cx, cy) = centre_of(bounds);
+                let letter = prims.iter().find_map(|q| match q {
+                    Primitive::Text { text, .. } if text.chars().count() == 1 => {
+                        let (tx, ty) = centre_of(&q.bounds());
+                        ((tx - cx).abs() <= 1.0 && (ty - cy).abs() <= 1.0).then(|| text.clone())
+                    }
+                    _ => None,
+                })?;
+                Some((*bounds, letter))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Text bounds of a drawn member row, asserting it is drawn exactly once.
+fn row_text(scene: &Scene, text: &str) -> Bounds {
+    let found = common::text_bounds(scene, text);
+    assert_eq!(
+        found.len(),
+        1,
+        "member {text:?} drawn {} times",
+        found.len()
+    );
+    found[0]
+}
+
+#[test]
+#[ignore = "kind circles are not shipped: the 22-unit header growth moves a route in cyclic-classes and its label is crossed by its own route; see docs/comparison-analysis.md finding 3c"]
+fn declared_kinds_draw_plantuml_kind_circles() {
+    // Jar 1.2026.10: r=11 circle at 14 units inside the box (our member pad), name 3 units after
+    // the circle's right edge, and the interface `«interface»` caption is replaced by the circle.
+    let p = laid_out("class Alpha\ninterface Beta\nabstract class Gamma\nenum Delta {\nRED\n}");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    assert_eq!(nodes.len(), 4);
+    for (name, letter) in [
+        ("Alpha", "C"),
+        ("Beta", "I"),
+        ("Gamma", "A"),
+        ("Delta", "E"),
+    ] {
+        let node = class_named(scene, &nodes, name);
+        let circle = kind_circles(scene)
+            .into_iter()
+            .find(|(b, l)| {
+                l == letter && centre_of(b).0 > node.x && centre_of(b).0 < node.x + node.width
+            })
+            .unwrap_or_else(|| panic!("{name} has no {letter} kind circle"));
+        let (circle_bounds, _) = circle;
+        assert!(
+            circle_bounds.x >= node.x && circle_bounds.y >= node.y,
+            "{name} circle {circle_bounds:?} leaves node {node:?}"
+        );
+        assert!(
+            (circle_bounds.x - node.x - 14.0).abs() <= 0.5,
+            "{name} circle left at {} from box",
+            circle_bounds.x - node.x
+        );
+        let label = row_text(scene, name);
+        let gap = label.x - (circle_bounds.x + circle_bounds.width);
+        assert!((gap - 3.0).abs() <= 0.5, "{name} name gap {gap}");
+    }
+    assert!(common::text_bounds(scene, "«interface»").is_empty());
+}
+
+#[test]
+fn visibility_prefixes_become_icons_in_a_shared_column() {
+    // Jar 1.2026.10: the icon is centred 5 units into the member column (ours: pad 14, so 19),
+    // the text starts 9 units after the icon centre, and the whole compartment shares that text
+    // column once any member carries a sign. Fields are outlined; methods are filled.
+    let p = laid_out("class Alpha {\n+pub() : int\n-priv : int\n#prot\n~pkg()\nplain\n}");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let node = class_named(scene, &nodes, "Alpha");
+    for literal in ["+pub() : int", "-priv : int", "#prot", "~pkg()"] {
+        assert!(
+            common::text_bounds(scene, literal).is_empty(),
+            "{literal} kept its sign"
+        );
+    }
+    let plain = row_text(scene, "plain");
+    let text_column = node.x + 28.0;
+    assert!(
+        (plain.x - text_column).abs() <= 0.5,
+        "plain row at {}",
+        plain.x - node.x
+    );
+    // (member text, expected glyph shape, fill of a field or method glyph)
+    let cases: [(&str, &str, Option<&str>); 4] = [
+        ("pub() : int", "ellipse", None),
+        ("priv : int", "rect", Some("none")),
+        ("prot", "diamond", Some("none")),
+        ("pkg()", "triangle", None),
+    ];
+    for (member, shape, field_fill) in cases {
+        let text = row_text(scene, member);
+        assert!(
+            (text.x - text_column).abs() <= 0.5,
+            "{member} at {}",
+            text.x - node.x
+        );
+        let glyph = scene
+            .primitives()
+            .iter()
+            .find(|g| {
+                let (gx, gy) = centre_of(&g.bounds());
+                let glyph_ok = match (shape, g) {
+                    ("ellipse", Primitive::Ellipse { bounds, .. }) => {
+                        (bounds.width - 6.0).abs() < 0.5
+                    }
+                    ("rect", Primitive::Rect { role, bounds, .. }) => {
+                        role == "visibility" && (bounds.width - 6.0).abs() < 0.5
+                    }
+                    ("diamond", Primitive::Polygon { points, .. }) => {
+                        points.len() == 4 && g.bounds().width <= 8.5
+                    }
+                    ("triangle", Primitive::Polygon { points, .. }) => points.len() == 3,
+                    _ => false,
+                };
+                glyph_ok
+                    && (gx - (node.x + 19.0)).abs() <= 1.0
+                    && gy >= text.y - 1.0
+                    && gy <= text.y + text.height + 1.0
+            })
+            .unwrap_or_else(|| panic!("no {shape} icon for {member}"));
+        let gap = text.x - (glyph.bounds().x + glyph.bounds().width);
+        assert!(
+            (3.0..=9.0).contains(&gap),
+            "{member} icon-to-text gap {gap}"
+        );
+        if let Some(expected) = field_fill {
+            let fill = match glyph {
+                Primitive::Ellipse { fill, .. } | Primitive::Polygon { fill, .. } => fill.clone(),
+                Primitive::Rect { fill, .. } => fill.clone(),
+                _ => unreachable!(),
+            };
+            assert_eq!(fill, expected, "{member} glyph fill");
+        }
+    }
+}
+
+#[test]
+fn unsigned_members_and_enum_literals_keep_their_text() {
+    // Classes with no signed member keep the historical 14-unit column; enum members are literal.
+    let p = laid_out("class Alpha {\nid : int\nname()\n}\nenum Delta {\n+X\n}");
+    let scene = &p.scenes()[0];
+    let nodes = common::rects_with_role(scene, &["class"]);
+    let alpha = class_named(scene, &nodes, "Alpha");
+    assert!((row_text(scene, "id : int").x - (alpha.x + 14.0)).abs() <= 0.5);
+    assert!(
+        !common::text_bounds(scene, "+X").is_empty(),
+        "enum member sign must stay literal"
+    );
+}

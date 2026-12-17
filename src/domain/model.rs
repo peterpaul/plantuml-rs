@@ -175,6 +175,28 @@ pub enum ClassKind {
     /// `annotation`: carries the stereotype caption `«annotation»`.
     Annotation,
 }
+/// Visibility of a class member, written as a leading `+`, `-`, `#` or `~`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Visibility {
+    Public,
+    Private,
+    Protected,
+    Package,
+}
+
+/// Splits a leading visibility sign from a member line. The rest is trimmed at the start. A
+/// member without a sign is returned unchanged, so plain text stays literal.
+pub(crate) fn split_visibility(member: &str) -> (Option<Visibility>, &str) {
+    let visibility = match member.as_bytes().first() {
+        Some(b'+') => Visibility::Public,
+        Some(b'-') => Visibility::Private,
+        Some(b'#') => Visibility::Protected,
+        Some(b'~') => Visibility::Package,
+        _ => return (None, member),
+    };
+    (Some(visibility), member[1..].trim_start())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationKind {
     Association,
