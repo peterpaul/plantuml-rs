@@ -768,7 +768,7 @@ fn draw_activity_node(
                     NoteSide::Right => (pt(target.x + target.width, cy), pt(b.x, cy)),
                 };
                 scene.line(vec![start, end], true)?;
-                scene.rect(b, "#fef9c3", "note")?;
+                scene.rect(b, &scene.presentation().note_fill.clone(), "note")?;
                 text::draw(scene, &m.role(13.0), text, b.x + 12.0, b.y + 8.0)?;
             }
         }

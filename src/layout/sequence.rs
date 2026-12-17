@@ -389,7 +389,7 @@ pub(crate) fn layout(
                     width: 10.0,
                     height: end - start,
                 },
-                "#dbeafe",
+                &scene.presentation().activation_fill.clone(),
                 "activation",
             )
         })?;
@@ -470,7 +470,7 @@ pub(crate) fn layout(
                             width: w + 24.0,
                             height: hh + 16.0,
                         },
-                        "#fef9c3",
+                        &scene.presentation().note_fill.clone(),
                         "note",
                     )?;
                     text::draw(scene, &label_m, label, xx + 12.0, y + 8.0)
@@ -506,7 +506,7 @@ pub(crate) fn layout(
                             width: w + 24.0,
                             height: hh + 16.0,
                         },
-                        "#fef9c3",
+                        &scene.presentation().note_fill.clone(),
                         "note",
                     )?;
                     text::draw(scene, &label_m, label, xx + 12.0, y + 8.0)
@@ -524,7 +524,7 @@ pub(crate) fn layout(
                             width: hi - lo + 24.0,
                             height: hh + 16.0,
                         },
-                        "#fef9c3",
+                        &scene.presentation().note_fill.clone(),
                         "note",
                     )?;
                     text::draw(scene, &label_m, label, lo, y + 8.0)
@@ -576,7 +576,7 @@ pub(crate) fn layout(
                             width,
                             height: hh + 16.0,
                         },
-                        "#ffffff",
+                        &scene.presentation().frame_fill.clone(),
                         "ref",
                     )?;
                     text::draw(scene, m, "ref", bx + 8.0, y + 8.0)?;

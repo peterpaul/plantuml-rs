@@ -53,7 +53,7 @@ pub(crate) fn draw(
     for (k, ((note, b), route)) in notes.iter().zip(note_nodes).zip(note_routes).enumerate() {
         scene.with_owner(Owner::Note(k), |scene| {
             scene.line(route.points.clone(), true)?;
-            scene.rect(*b, "#fef9c3", "note")?;
+            scene.rect(*b, &scene.presentation().note_fill.clone(), "note")?;
             text::draw(scene, m, &note.text, b.x + PAD, b.y + PAD)
         })?;
     }
