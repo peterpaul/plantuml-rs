@@ -254,6 +254,7 @@ fn role_rects(scene: &Scene, role: &str) -> Vec<Bounds> {
             Primitive::Rect {
                 bounds, role: r, ..
             } if r == role => Some(*bounds),
+            Primitive::Package { bounds, .. } if role == "package" => Some(*bounds),
             _ => None,
         })
         .collect()

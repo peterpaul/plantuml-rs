@@ -2,10 +2,10 @@
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
 <text x="149.68" y="47.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Build pipeline components</text>
-<rect x="165.00" y="79.64" width="117.23" height="209.45" fill="none" stroke-width="0.5" data-role="package"/>
-<text x="185.00" y="102.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Frontend</text>
-<rect x="322.23" y="301.09" width="132.01" height="227.97" fill="none" stroke-width="0.5" data-role="package"/>
-<text x="342.23" y="323.76" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Backend</text>
+<path d="M165.00,289.09 L165.00,79.64 L245.66,79.64 L253.66,113.28 L282.23,113.28 L282.23,289.09 Z" fill="none" stroke-width="0.5" data-role="package"/>
+<text x="185.00" y="102.31" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Frontend</text>
+<path d="M322.23,529.05 L322.23,301.09 L400.59,301.09 L408.59,334.73 L454.25,334.73 L454.25,529.05 Z" fill="none" stroke-width="0.5" data-role="package"/>
+<text x="342.23" y="323.76" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Backend</text>
 <polyline fill="none" points="223.62,157.28 223.62,186.92 239.16,186.92 239.16,235.45 "/>
 <polyline fill="none" points="80.00,172.92 80.00,194.92 208.08,194.92 208.08,235.45 "/>
 <polygon fill="#334155" points="208.08,235.45 203.58,226.45 212.58,226.45 "/>

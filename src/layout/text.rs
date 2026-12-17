@@ -241,15 +241,19 @@ pub(crate) fn draw_title(
     x: f64,
     top: f64,
 ) -> Result<(), Diagnostic> {
-    let bold = TextLayout {
+    draw(scene, &bold(m), text, x, top)
+}
+
+/// The same layout in bold at the same size. Measure and draw bold text with this layout.
+pub(crate) fn bold<'a, M: TextMeasurer>(m: &TextLayout<'a, M>) -> TextLayout<'a, M> {
+    TextLayout {
         measurer: m.measurer,
         presentation: m.presentation,
         style: TextStyle {
             weight: FontWeight::Bold,
             ..m.style.clone()
         },
-    };
-    draw(scene, &bold, text, x, top)
+    }
 }
 
 pub(crate) fn draw(

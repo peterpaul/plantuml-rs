@@ -109,6 +109,20 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
                 .strip_prefix("title ")
                 .map(|t| t.trim().to_string())
         });
+        let packages: Vec<String> = source
+            .lines()
+            .filter_map(|l| {
+                let rest = l
+                    .trim()
+                    .strip_prefix("package ")
+                    .or_else(|| l.trim().strip_prefix("namespace "))?;
+                let name = match rest.strip_prefix('"') {
+                    Some(quoted) => quoted.split('"').next()?,
+                    None => rest.split([' ', '{']).next()?,
+                };
+                Some(name.to_string())
+            })
+            .collect();
         let svg = render_svg(&source, &Options::default())
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
@@ -119,8 +133,10 @@ fn existing_examples_keep_regular_text_without_style_attributes() {
             .collect();
         assert!(!texts.is_empty(), "{}", path.display());
         for text in texts {
-            // The only bold text outside C4 is the diagram title (PlantUML's title is bold too).
-            if title.as_deref().is_some_and(|t| text.text() == Some(t)) {
+            // Bold text outside C4 is the diagram title and package names (PlantUML draws both bold).
+            let is_package = text.text().is_some_and(|t| packages.iter().any(|p| p == t));
+            let is_title = title.as_deref().is_some_and(|t| text.text() == Some(t));
+            if is_package || is_title {
                 assert_eq!(
                     text.attribute("font-weight"),
                     Some("bold"),
@@ -311,5 +327,36 @@ fn notes_are_drawn_with_a_folded_corner_like_plantuml() {
         flap.matches('L').count(),
         2,
         "fold flap is a triangle: {flap}"
+    );
+}
+
+#[test]
+fn packages_are_drawn_with_a_bold_name_on_a_folder_tab() {
+    let svg = render_xml("@startuml\npackage Core {\nclass A\n}\n@enduml");
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    // A package frame is one open path: a tab over the name, then the frame sides and bottom.
+    // A plain rectangle frame is what PlantUML does not draw.
+    assert!(
+        !doc.descendants()
+            .any(|n| n.has_tag_name("rect") && n.attribute("data-role") == Some("package")),
+        "package frame must not be a plain rect"
+    );
+    let frames: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path") && n.attribute("data-role") == Some("package"))
+        .collect();
+    assert_eq!(frames.len(), 1, "one tabbed frame path expected");
+    let d = frames[0].attribute("d").unwrap();
+    assert_eq!(
+        d.matches('L').count(),
+        5,
+        "tab, slant, right, bottom, left: {d}"
+    );
+    assert!(d.ends_with('Z'), "frame path closes: {d}");
+    assert_eq!(font_size(text_node(&doc, "Core")), 14.0);
+    assert_eq!(
+        text_node(&doc, "Core").attribute("font-weight"),
+        Some("bold"),
+        "package name is bold like PlantUML"
     );
 }

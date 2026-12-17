@@ -6,6 +6,8 @@ pub struct SvgGenerator;
 
 /// Size of the folded corner on a note box, as PlantUML draws it at 10 units.
 const NOTE_FOLD: f64 = 10.0;
+/// Horizontal run of the slanted edge where a package tab meets its frame.
+const PACKAGE_SLANT: f64 = 8.0;
 fn xml(text: &str) -> Result<String, Diagnostic> {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -35,6 +37,16 @@ impl Generator for SvgGenerator {
         writeln!(out,"<rect width=\"100%\" height=\"100%\" fill=\"{}\"/>\n<g stroke=\"{}\" stroke-width=\"1.0\" stroke-linejoin=\"round\">",xml(&scene.presentation().background_color)?,xml(&scene.presentation().line_color)?).expect("String write");
         for primitive in scene.primitives() {
             match primitive {
+                Primitive::Package { bounds: b, tab } => {
+                    // Open outline: the top edge runs only over the tab, whose right side slants
+                    // down into the header rule that continues to the frame's right edge.
+                    let (x0, y0) = (b.x, b.y);
+                    let (x1, y1) = (b.x + b.width, b.y + b.height);
+                    let tab_right = (tab.x + tab.width).min(x1);
+                    let tab_bottom = (tab.y + tab.height).min(y1);
+                    let slant = PACKAGE_SLANT.min(tab_right - x0);
+                    writeln!(out,"<path d=\"M{x0:.2},{y1:.2} L{x0:.2},{y0:.2} L{:.2},{y0:.2} L{tab_right:.2},{tab_bottom:.2} L{x1:.2},{tab_bottom:.2} L{x1:.2},{y1:.2} Z\" fill=\"none\" stroke-width=\"0.5\" data-role=\"package\"/>", tab_right - slant).expect("String write");
+                }
                 Primitive::Rect {
                     bounds: b,
                     fill,

@@ -216,6 +216,7 @@ pub fn assert_note_boxes_clear(scene: &Scene) -> Vec<Bounds> {
             {
                 Some(*bounds)
             }
+            Primitive::Package { bounds, .. } => Some(*bounds),
             Primitive::Ellipse { bounds, .. } => Some(*bounds),
             _ => None,
         })

@@ -76,6 +76,12 @@ pub enum Primitive {
         bounds: Bounds,
         fill: String,
     },
+    /// A package frame: `bounds` is the whole frame and `tab` is its name header. The outline
+    /// runs round the frame with the top edge open except over the tab, as PlantUML draws it.
+    Package {
+        bounds: Bounds,
+        tab: Bounds,
+    },
     Polyline {
         points: Vec<Point>,
         dashed: bool,
@@ -96,6 +102,7 @@ impl Primitive {
         match self {
             Self::Rect { bounds, .. }
             | Self::Ellipse { bounds, .. }
+            | Self::Package { bounds, .. }
             | Self::RoundedRect { bounds, .. } => *bounds,
             Self::Polyline { points, .. } | Self::Polygon { points, .. } => {
                 let x = points.iter().map(|p| p.x).fold(f64::INFINITY, f64::min);
@@ -265,6 +272,9 @@ impl Scene {
     }
     pub(crate) fn line(&mut self, points: Vec<Point>, dashed: bool) -> Result<(), Diagnostic> {
         self.push(Primitive::Polyline { points, dashed })
+    }
+    pub(crate) fn package(&mut self, bounds: Bounds, tab: Bounds) -> Result<(), Diagnostic> {
+        self.push(Primitive::Package { bounds, tab })
     }
     pub(crate) fn rect(
         &mut self,

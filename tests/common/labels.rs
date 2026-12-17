@@ -352,6 +352,7 @@ pub fn label_report(prims: &[Primitive]) -> LabelReport {
                     nodes.push(*bounds);
                 }
             }
+            Primitive::Package { bounds, .. } => containers_bounds.push(*bounds),
             Primitive::Ellipse { bounds, .. } => {
                 containers_bounds.push(*bounds);
                 nodes.push(*bounds);

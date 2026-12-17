@@ -96,7 +96,7 @@ pub(crate) fn layout(
         }
         let mut groups = Vec::with_capacity(c.packages.len());
         for package in &c.packages {
-            let (w, h) = text::dimensions(m, &package.label)?;
+            let (w, h) = text::dimensions(&text::bold(m), &package.label)?;
             groups.push(GroupSpec {
                 parent: None,
                 header_size: (
@@ -120,10 +120,10 @@ pub(crate) fn layout(
     };
     for (k, (package, frame)) in c.packages.iter().zip(&frames).enumerate() {
         scene.with_owner(Owner::Group(k), |scene| {
-            scene.rect(frame.bounds, "none", "package")?;
+            scene.package(frame.bounds, frame.header)?;
             text::draw(
                 scene,
-                m,
+                &text::bold(m),
                 &package.label,
                 frame.header.x + PACKAGE_HEADER_PAD.0,
                 frame.header.y + PACKAGE_HEADER_PAD.1,

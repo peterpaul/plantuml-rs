@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="528.37" height="461.89" viewBox="0 0 528.37 461.89" role="img">
 <rect width="100%" height="100%" fill="white"/>
 <g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
-<rect x="35.00" y="35.00" width="307.37" height="402.89" fill="none" stroke-width="0.5" data-role="package"/>
-<text x="55.00" y="57.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Core Model</text>
-<rect x="208.37" y="292.09" width="122.00" height="133.80" fill="none" stroke-width="0.5" data-role="package"/>
-<text x="228.37" y="314.76" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Billing</text>
-<rect x="382.37" y="35.00" width="122.00" height="142.92" fill="none" stroke-width="0.5" data-role="package"/>
-<text x="402.37" y="57.67" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Storage</text>
+<path d="M35.00,437.89 L35.00,35.00 L131.23,35.00 L139.23,68.64 L342.37,68.64 L342.37,437.89 Z" fill="none" stroke-width="0.5" data-role="package"/>
+<text x="55.00" y="57.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Core Model</text>
+<path d="M208.37,425.89 L208.37,292.09 L271.14,292.09 L279.14,325.73 L330.37,325.73 L330.37,425.89 Z" fill="none" stroke-width="0.5" data-role="package"/>
+<text x="228.37" y="314.76" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Billing</text>
+<path d="M382.37,177.92 L382.37,35.00 L454.50,35.00 L462.50,68.64 L504.37,68.64 L504.37,177.92 Z" fill="none" stroke-width="0.5" data-role="package"/>
+<text x="402.37" y="57.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Storage</text>
 <polyline fill="none" points="107.69,163.92 107.69,189.92 91.35,189.92 91.35,238.45 "/>
 <polygon fill="#334155" points="91.35,238.45 86.85,229.45 95.85,229.45 "/>
 <text x="97.35" y="205.69" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">places</text>
