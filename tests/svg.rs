@@ -278,3 +278,38 @@ fn label_note_and_activity_texts_use_plantuml_role_sizes() {
         assert_eq!(font_size(node), size, "{name}: {content:?}");
     }
 }
+
+#[test]
+fn notes_are_drawn_with_a_folded_corner_like_plantuml() {
+    let svg = render_xml("@startuml\nclass A\nnote right of A : hello\n@enduml");
+    let doc = roxmltree::Document::parse(&svg).unwrap();
+    // A note is no plain rectangle: its outline is a path with the top-right corner cut, plus a
+    // flap path for the folded triangle, both in the note fill.
+    let note_fill = "#fef9c3";
+    assert!(
+        !doc.descendants()
+            .any(|n| n.has_tag_name("rect") && n.attribute("fill") == Some(note_fill)),
+        "note box must not be a plain rect"
+    );
+    let flaps: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path") && n.attribute("fill") == Some(note_fill))
+        .collect();
+    assert_eq!(
+        flaps.len(),
+        2,
+        "one outline path and one fold flap expected"
+    );
+    let outline = flaps[0].attribute("d").unwrap();
+    assert_eq!(
+        outline.matches('L').count(),
+        4,
+        "cut corner adds one segment: {outline}"
+    );
+    let flap = flaps[1].attribute("d").unwrap();
+    assert_eq!(
+        flap.matches('L').count(),
+        2,
+        "fold flap is a triangle: {flap}"
+    );
+}

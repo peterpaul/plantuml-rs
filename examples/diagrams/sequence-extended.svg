@@ -19,7 +19,8 @@
 <polyline fill="none" points="90.00,208.10 210.10,208.10 "/>
 <polygon fill="#334155" points="210.10,208.10 201.10,212.60 201.10,203.60 "/>
 <text x="102.00" y="203.35" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">10. Submit order</text>
-<rect x="158.71" y="240.10" width="102.78" height="53.05" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<path d="M158.71,240.10 L251.49,240.10 L261.49,250.10 L261.49,293.15 L158.71,293.15 Z" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<path d="M251.49,240.10 L251.49,250.10 L261.49,250.10 Z" fill="#fef9c3" stroke-width="0.5"/>
 <text x="170.71" y="259.87" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">Validate input</text>
 <text x="170.71" y="278.40" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">before saving</text>
 <polyline fill="none" points="215.10,343.68 317.30,343.68 317.30,358.68 215.10,358.68 "/>
