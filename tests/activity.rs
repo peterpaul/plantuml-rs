@@ -1106,3 +1106,57 @@ fn decision_label_fits_inside_hexagon() {
         );
     }
 }
+
+#[test]
+fn branches_leave_the_decision_corners_and_save_vertical_room() {
+    // PlantUML leaves a decision from its left and right corners and drops into each branch,
+    // so the branch actions can start beside the decision's middle instead of below its base.
+    let p =
+        parse("start\n:Read;\nif (Valid?) then (yes)\n:Save;\nelse (no)\n:Report;\nendif\nstop")
+            .unwrap()
+            .layout(&BundledFont)
+            .unwrap();
+    let scene = &p.scenes()[0];
+    let hexagon = bbox(
+        &scene
+            .primitives()
+            .iter()
+            .find_map(|p| match p {
+                Primitive::Polygon { points, .. } if points.len() == 6 => Some(points.clone()),
+                _ => None,
+            })
+            .expect("decision hexagon"),
+    );
+    let mid = hexagon.y + hexagon.height / 2.0;
+    let mut actions: Vec<Bounds> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::RoundedRect { bounds, role, .. } if role == "activity" => Some(*bounds),
+            _ => None,
+        })
+        .filter(|b| b.y > hexagon.y)
+        .collect();
+    actions.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let (save, report) = (actions[0], actions[1]);
+    assert!(
+        save.y < mid + 30.0 && report.y < mid + 30.0,
+        "branches start {:.1} and {:.1} below decision mid {mid:.1}",
+        save.y - mid,
+        report.y - mid
+    );
+    let corner_routes: Vec<Vec<Point>> = scene
+        .primitives()
+        .iter()
+        .filter_map(|p| match p {
+            Primitive::Polyline { points, .. } => Some(points.clone()),
+            _ => None,
+        })
+        .filter(|pts| {
+            (pts[0].y - mid).abs() < 0.01
+                && ((pts[0].x - hexagon.x).abs() < 0.01
+                    || (pts[0].x - hexagon.x - hexagon.width).abs() < 0.01)
+        })
+        .collect();
+    assert_eq!(corner_routes.len(), 2, "yes and no leave the two corners");
+}

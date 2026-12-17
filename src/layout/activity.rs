@@ -34,6 +34,186 @@ const LANE_HEADER_VERTICAL_PADDING: f64 = 6.0;
 const LANE_LOOP_SPACING: f64 = 25.0;
 /// Margin between a lane's nodes and its first loop, and after its last loop.
 const LANE_LOOP_MARGIN: f64 = 12.0;
+/// Vertical run of a side route between a corner and the branch it drops into. PlantUML leaves
+/// a decision from its corner, turns down by about this much, and enters a merge the same way.
+const SIDE_DROP: f64 = 20.0;
+/// Shortest level run of a side route. A branch centred nearly under its corner keeps the
+/// vertical route, which would otherwise show as a knick.
+const SIDE_MIN_RUN: f64 = 16.0;
+
+/// Shared inputs of the side-route placement for one diagram.
+struct SideCtx<'a> {
+    a: &'a Activity,
+    /// Edges whose route is not a plain single-rank drop (back edges and bypasses).
+    plain: Vec<bool>,
+    ranks: &'a [usize],
+    rows: &'a [Vec<usize>],
+    gap: f64,
+}
+
+/// The top of one row and the side routes it uses: `(edge, left)` pairs, where `left` names the
+/// corner of the decision (exits) or merge (entries) the edge uses.
+#[derive(Default)]
+struct SideRow {
+    top: f64,
+    exits: Vec<(usize, bool)>,
+    entries: Vec<(usize, bool)>,
+}
+
+impl SideCtx<'_> {
+    /// Places `row_index` no lower than its side routes need, and falls back to `default_top`
+    /// for any node without one. `boxes` holds the x of this row and the y of the row above.
+    fn row(&self, row_index: usize, boxes: &[Bounds], default_top: f64) -> SideRow {
+        let mut out = SideRow {
+            top: default_top,
+            ..SideRow::default()
+        };
+        if row_index == 0 {
+            return out;
+        }
+        let row = &self.rows[row_index];
+        let prev = &self.rows[row_index - 1];
+        let is_prev = |id: usize| prev.contains(&id);
+        let mut top = f64::NEG_INFINITY;
+        for &c in row {
+            let incoming: Vec<usize> = (0..self.a.edges.len())
+                .filter(|&i| {
+                    self.plain[i] && self.a.edges[i].to == c && is_prev(self.a.edges[i].from)
+                })
+                .collect();
+            let cb = boxes[c];
+            let mut cand = default_top;
+            match incoming[..] {
+                [e] if matches!(self.a.nodes[self.a.edges[e].from].kind, Kind::Decision(_)) => {
+                    let d = self.a.edges[e].from;
+                    if let Some(cand_top) = self.decision_branch(row_index, d, c, boxes) {
+                        cand = cand_top;
+                        out.exits
+                            .push((e, boxes[c].x + boxes[c].width / 2.0 < boxes[d].x));
+                    }
+                }
+                _ if matches!(self.a.nodes[c].kind, Kind::Merge) && row.len() == 1 => {
+                    if let Some((top_merge, routes)) = self.merge_inputs(row_index, c, boxes) {
+                        cand = top_merge;
+                        out.entries.extend(routes);
+                    }
+                }
+                _ => {}
+            }
+            // Any previous-row node above this one keeps its gap, except the decision it leaves.
+            for &b in prev {
+                let is_source = incoming.iter().any(|&e| self.a.edges[e].from == b);
+                let bb = boxes[b];
+                let overlaps = bb.x < cb.x + cb.width && cb.x < bb.x + bb.width;
+                if overlaps && !is_source {
+                    cand = cand.max(bb.y + bb.height + self.gap);
+                }
+            }
+            top = top.max(cand);
+        }
+        if top.is_finite() {
+            out.top = top;
+        }
+        out
+    }
+
+    /// The top y of branch `c` when decision `d` (on the row above) sends its branches out of
+    /// its left and right corners. `None` when the decision's branches do not split cleanly.
+    fn decision_branch(
+        &self,
+        row_index: usize,
+        d: usize,
+        c: usize,
+        boxes: &[Bounds],
+    ) -> Option<f64> {
+        let db = boxes[d];
+        let mid = db.y + db.height / 2.0;
+        let outs: Vec<usize> = (0..self.a.edges.len())
+            .filter(|&i| self.plain[i] && self.a.edges[i].from == d)
+            .collect();
+        if !(1..=2).contains(&outs.len()) {
+            return None;
+        }
+        let mut sides = Vec::with_capacity(outs.len());
+        for &e in &outs {
+            let t = boxes.get(self.a.edges[e].to)?;
+            if self.ranks[self.a.edges[e].to] != row_index {
+                return None;
+            }
+            let cx = t.x + t.width / 2.0;
+            sides.push(if cx < db.x {
+                true
+            } else if cx > db.x + db.width {
+                false
+            } else {
+                return None;
+            });
+        }
+        if sides.len() == 2 && sides[0] == sides[1] {
+            return None;
+        }
+        let cb = boxes[c];
+        let cx = cb.x + cb.width / 2.0;
+        let corner = if cx < db.x { db.x } else { db.x + db.width };
+        // The horizontal run at the decision's middle must not meet another node of its row.
+        let (lo, hi) = (corner.min(cx), corner.max(cx));
+        if hi - lo < SIDE_MIN_RUN {
+            return None;
+        }
+        let blocked = self.rows[row_index - 1].iter().any(|&b| {
+            b != d && {
+                let bb = boxes[b];
+                bb.x < hi && lo < bb.x + bb.width
+            }
+        });
+        (!blocked).then_some(mid + SIDE_DROP)
+    }
+
+    /// The top of a merge that takes its two inputs at its left and right corners, and the
+    /// routes of those inputs. `None` unless the inputs are the bottom-most nodes of the row above.
+    fn merge_inputs(
+        &self,
+        row_index: usize,
+        m: usize,
+        boxes: &[Bounds],
+    ) -> Option<(f64, Vec<(usize, bool)>)> {
+        let mb = boxes[m];
+        let mcx = mb.x + mb.width / 2.0;
+        let inputs: Vec<usize> = (0..self.a.edges.len())
+            .filter(|&i| self.plain[i] && self.a.edges[i].to == m)
+            .collect();
+        let [first, second] = inputs[..] else {
+            return None;
+        };
+        let mut routes = Vec::with_capacity(2);
+        let mut bottom = f64::NEG_INFINITY;
+        let mut lowest = f64::INFINITY;
+        for e in [first, second] {
+            let src = self.a.edges[e].from;
+            if self.ranks[src] + 1 != row_index
+                || matches!(self.a.nodes[src].kind, Kind::Decision(_))
+            {
+                return None;
+            }
+            let sb = boxes[src];
+            let scx = sb.x + sb.width / 2.0;
+            routes.push((e, scx < mcx));
+            bottom = bottom.max(sb.y + sb.height);
+            lowest = lowest.min(sb.y + sb.height);
+        }
+        if routes[0].1 == routes[1].1 {
+            return None;
+        }
+        // The horizontal run at the merge's middle must lie below every other node of the row above.
+        let below_all = self.rows[row_index - 1]
+            .iter()
+            .all(|&b| boxes[b].y + boxes[b].height <= lowest + 1e-9);
+        if !below_all {
+            return None;
+        }
+        Some((bottom + SIDE_DROP - mb.height / 2.0, routes))
+    }
+}
 
 pub(crate) fn layout(
     a: &Activity,
@@ -231,38 +411,66 @@ pub(crate) fn layout(
     let mut boxes = vec![Bounds::default(); n];
     let mut row_tops = vec![0.0; rows.len()];
     let mut row_bottoms = vec![0.0; rows.len()];
+    let side_ctx = SideCtx {
+        a,
+        plain: (0..a.edges.len())
+            .map(|i| !a.edges[i].back_edge && !bypass[i])
+            .collect(),
+        ranks: &ranks,
+        rows: &rows,
+        gap: vertical_gap,
+    };
+    // Side routes leave decisions from their corners and enter merges at theirs. They only apply
+    // without swimlanes, whose columns a horizontal run could cross.
+    let mut exit_side: Vec<Option<bool>> = vec![None; a.edges.len()];
+    let mut entry_side: Vec<Option<bool>> = vec![None; a.edges.len()];
     for (row_index, row) in rows.iter().enumerate() {
-        row_tops[row_index] = y;
         let h = row
             .iter()
             .map(|id| f64::max(sizes[*id].1, note_height[*id]))
             .fold(0.0, f64::max);
-        if laned {
-            for &id in row {
-                let lane = lane_of[id];
-                let block = sizes[id].0 + left_pad[id] + right_pad[id];
-                boxes[id] = Bounds {
-                    x: lane_left[lane] + (lane_base[lane] - block) / 2.0 + left_pad[id],
-                    y: y + (h - sizes[id].1) / 2.0,
-                    width: sizes[id].0,
-                    height: sizes[id].1,
-                };
-            }
+        let top = if laned {
+            y
         } else {
             let mut x = left_margin + (total - widths[row_index]) / 2.0;
             for &id in row {
                 x += left_pad[id];
                 boxes[id] = Bounds {
                     x,
-                    y: y + (h - sizes[id].1) / 2.0,
+                    y: 0.0,
                     width: sizes[id].0,
                     height: sizes[id].1,
                 };
                 x += sizes[id].0 + right_pad[id] + gap;
             }
+            let plan = side_ctx.row(row_index, &boxes, y);
+            for &(e, left) in &plan.exits {
+                exit_side[e] = Some(left);
+            }
+            for &(e, left) in &plan.entries {
+                entry_side[e] = Some(left);
+            }
+            plan.top
+        };
+        row_tops[row_index] = top;
+        if laned {
+            for &id in row {
+                let lane = lane_of[id];
+                let block = sizes[id].0 + left_pad[id] + right_pad[id];
+                boxes[id] = Bounds {
+                    x: lane_left[lane] + (lane_base[lane] - block) / 2.0 + left_pad[id],
+                    y: top + (h - sizes[id].1) / 2.0,
+                    width: sizes[id].0,
+                    height: sizes[id].1,
+                };
+            }
+        } else {
+            for &id in row {
+                boxes[id].y = top + (h - sizes[id].1) / 2.0;
+            }
         }
-        row_bottoms[row_index] = y + h;
-        y += h + vertical_gap;
+        row_bottoms[row_index] = top + h;
+        y = top + h + vertical_gap;
     }
     if laned {
         let bottom = row_bottoms.last().copied().unwrap_or(header_top);
@@ -366,6 +574,23 @@ pub(crate) fn layout(
                 pt(to.x + to.width / 2.0, above),
                 pt(to.x + to.width / 2.0, to.y),
             ]
+        } else if let Some(left) = exit_side[edge_index] {
+            // A branch leaves its decision from the corner at mid-height, runs level to the
+            // branch's centre, and drops into the branch.
+            let corner = pt(
+                if left { from.x } else { from.x + from.width },
+                from.y + from.height / 2.0,
+            );
+            let cx = to.x + to.width / 2.0;
+            vec![corner, pt(cx, corner.y), pt(cx, to.y)]
+        } else if let Some(left) = entry_side[edge_index] {
+            // A merge input drops from its source and enters the merge at its corner.
+            let cx = from.x + from.width / 2.0;
+            let corner = pt(
+                if left { to.x } else { to.x + to.width },
+                to.y + to.height / 2.0,
+            );
+            vec![pt(cx, from.y + from.height), pt(cx, corner.y), corner]
         } else {
             // A bar with one edge on a side lets that edge drop straight from its partner's centre
             // when the partner is within the bar's span and the bar end margin of the bar centre.
@@ -405,6 +630,9 @@ pub(crate) fn layout(
             let (w, h) = text::dimensions(&branch, &e.label)?;
             let xx = if e.back_edge {
                 points[2].x + 8.0
+            } else if exit_side[edge_index].is_some() {
+                // Above the level run, centred between the corner and the branch's centre.
+                (points[0].x + points[1].x - w) / 2.0
             } else if bypass[edge_index] {
                 points[2].x - w - 8.0
             } else if (points[2].x - points[1].x).abs() > 1.0 {
@@ -414,6 +642,8 @@ pub(crate) fn layout(
             };
             let label_y = if bypass[edge_index] {
                 ((points[2].y + points[3].y - h) / 2.0).max(5.0)
+            } else if exit_side[edge_index].is_some() {
+                (points[1].y - h - 3.0).max(5.0)
             } else {
                 (points[1].y - h - 5.0).max(5.0)
             };
