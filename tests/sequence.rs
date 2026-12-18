@@ -767,3 +767,14 @@ mod participant_box {
         );
     }
 }
+
+#[test]
+fn class_kind_keywords_as_participants_keep_message_meaning() {
+    for source in ["enum -> B: x", "annotation --> B: x", "abstract -> B: x"] {
+        let p = parse(source).unwrap_or_else(|e| panic!("{source}: {}", e.message));
+        assert!(
+            matches!(p.diagrams()[0].model, Diagram::Sequence(_)),
+            "{source} left sequence family"
+        );
+    }
+}
