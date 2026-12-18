@@ -1,6 +1,6 @@
 # Family completion slices (sequence, class, object, use case, state, component, activity, mind map, C4)
 
-Status: plan only. No slice has been started. Each slice is one subagent session that ends with the full gate below. Slices run in the listed order unless a slice states a dependency.
+Status: 28 of 29 slices done, verified 2026-12-18 against commits and CLI probes. Slice 09 is partial (see its entry). Each slice's entry names its commit.
 
 ## Scope and verified baseline
 
@@ -49,41 +49,43 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ## Slice index
 
-| Id | Family | Title |
-| --- | --- | --- |
-| 01 | shared | Byte-identity snapshot harness |
-| 02 | sequence | Double-head arrows and `return` |
-| 03 | sequence | Fragments: opt, break, critical, par, group |
-| 04 | sequence | Side notes and multi-participant notes |
-| 05 | sequence | Participant kinds (database, entity, control, boundary, queue, collections) |
-| 06 | sequence | Dividers, delays and `ref over` |
-| 07 | shared | Skinparam subset: ArrowColor, NodeBackgroundColor |
-| 08 | class, object, component | Stereotype captions |
-| 09 | class | `abstract class`, `enum`, `annotation`, dotted association |
-| 10 | use case | Colon actors and dotted links |
-| 11 | object | Map objects |
-| 12 | state | Choice, fork, join and end pseudostates (flat) |
-| 13 | activity | Branch-label and terminator forms: `if (c) then`, `elseif`, `detach`, `kill`, `end` |
-| 14 | mind map | Left and right sides |
-| 15 | mind map | Unboxed nodes and node fill colors |
-| 16 | C4 | Person/System captions and positional relation description |
-| 17 | activity | `repeat` loops |
-| 18 | activity | Notes attached to the previous action |
-| 19 | class, state, component, object, use case | Left-to-right direction |
-| 20 | class, state, component, object, use case | Notes on named nodes |
-| 21 | component | Interfaces and lollipop declarations |
-| 22 | sequence | `create` and `destroy` lifelines |
-| 23 | class | Packages and namespaces (compound container) |
-| 24 | use case, component | System boundaries and packages (compound container) |
-| 25 | state | One-level composite states |
-| 26 | state | Nested composites and per-composite pseudostates |
-| 27 | activity | `fork` / `fork again` / `end fork` |
-| 28 | activity | Swimlanes: lane model and columns |
-| 29 | activity | Swimlanes: cross-lane routing and loops |
+| Id | Family | Title | Status |
+| --- | --- | --- | --- |
+| 01 | shared | Byte-identity snapshot harness | done |
+| 02 | sequence | Double-head arrows and `return` | done |
+| 03 | sequence | Fragments: opt, break, critical, par, group | done |
+| 04 | sequence | Side notes and multi-participant notes | done |
+| 05 | sequence | Participant kinds (database, entity, control, boundary, queue, collections) | done |
+| 06 | sequence | Dividers, delays and `ref over` | done |
+| 07 | shared | Skinparam subset: ArrowColor, NodeBackgroundColor | done |
+| 08 | class, object, component | Stereotype captions | done |
+| 09 | class | `abstract class`, `enum`, `annotation`, dotted association | partial |
+| 10 | use case | Colon actors and dotted links | done |
+| 11 | object | Map objects | done |
+| 12 | state | Choice, fork, join and end pseudostates (flat) | done |
+| 13 | activity | Branch-label and terminator forms: `if (c) then`, `elseif`, `detach`, `kill`, `end` | done |
+| 14 | mind map | Left and right sides | done |
+| 15 | mind map | Unboxed nodes and node fill colors | done |
+| 16 | C4 | Person/System captions and positional relation description | done |
+| 17 | activity | `repeat` loops | done |
+| 18 | activity | Notes attached to the previous action | done |
+| 19 | class, state, component, object, use case | Left-to-right direction | done |
+| 20 | class, state, component, object, use case | Notes on named nodes | done |
+| 21 | component | Interfaces and lollipop declarations | done |
+| 22 | sequence | `create` and `destroy` lifelines | done |
+| 23 | class | Packages and namespaces (compound container) | done |
+| 24 | use case, component | System boundaries and packages (compound container) | done |
+| 25 | state | One-level composite states | done |
+| 26 | state | Nested composites and per-composite pseudostates | done |
+| 27 | activity | `fork` / `fork again` / `end fork` | done |
+| 28 | activity | Swimlanes: lane model and columns | done |
+| 29 | activity | Swimlanes: cross-lane routing and loops | done |
 
 ## Slices
 
 ### 01 gate-snapshot: byte-identity harness (shared, tooling only)
+
+- Status: done (`08154e4`, `tools: add SVG byte-identity snapshot script`).
 
 - Current: no committed way to prove "byte-identical unless intended"; `tools/` holds Python benchmark tools only.
 - Scope: add `tools/svg_snapshot.sh <cli-binary> <out-dir>`. It renders every `examples/diagrams/*.puml` and `tests/reference/**/*.puml` through the release CLI (check current CLI arguments with `--help` first) and writes a sorted `sha256sum` manifest. Running it twice on the same binary must give identical manifests.
@@ -94,6 +96,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: the manifest from the pre-slice HEAD binary is saved in the scratchpad (not the repository) and is the baseline for every later slice; `git diff --check` clean.
 
 ### 02 seq-arrows-return: double-head arrows and `return`
+
+- Status: done (`9460eec`, `feat: add sequence double-head arrows and return`).
 
 - Current: `A ->> B` fails in relation parsing (`>` is taken as an identifier); `return` falls through to `UnsupportedFeature`.
 - In scope: `A ->> B : m` (same direction as `->`, standard arrowhead; D1), `A -->> B : m` (dashed); `return [label]` is a dashed reply from the receiver of the most recent unanswered message back to its sender. Under `autonumber`, a reply is numbered.
@@ -107,6 +111,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 03 seq-fragments: opt, break, critical, par, group
 
+- Status: done (`58b6c29`, `feat: add sequence opt, break, critical, par and group fragments`).
+
 - Current: fragment starts accept only `alt` and `loop` (`sequence.rs`, filter `"alt" | "loop"`); `else` is valid only when the open fragment is `alt` (`validate`).
 - In scope: `opt <label>`, `break <label>`, `critical <label>`, `par <label>`, `group <label>` as fragments (nesting uses the existing budget). `else [label]` is valid in `alt`, `par`, `critical` and `group`.
 - Out: `else` inside `opt`, `loop` or `break` is `Syntax`; `ref` is slice 06; `end` mismatch stays `Syntax`.
@@ -118,6 +124,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: existing `alt`/`loop` output byte-identical (snapshot).
 
 ### 04 seq-notes: side notes and multi-participant notes
+
+- Status: done (`d7c1be8`, `feat: add sequence side notes and span notes`).
 
 - Current: `note over A` only (`sequence.rs`); `note left of`, `note right of` and `note over A, B` fall to `UnsupportedFeature`; `layout/sequence.rs:215` centers every note on one lifeline.
 - In scope: `note left of A : text`, `note right of A : text`, `note over A, B : text` (spans from the first to the last named participant; D3); each form also as a block closed by `end note`; `\n` decodes once (shared decoder).
@@ -131,6 +139,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 05 seq-participant-kinds: database, entity, control, boundary, queue, collections
 
+- Status: done (`c7d70ae`, `feat: add sequence participant kinds`).
+
 - Current: only `participant` and `actor` prefixes (`sequence.rs`); other keywords fall to `UnsupportedFeature`.
 - In scope: `database|entity|control|boundary|queue|collections Name` and `... "Display" as Alias`, same identifier rules as `participant`.
 - Out: `participant X order N`, `box ... end box` grouping, `participant X #color`, `$` variables.
@@ -143,6 +153,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 06 seq-dividers-delay-ref: dividers, delays and `ref over`
 
+- Status: done (`36599f2`, `feat: add sequence dividers, delays and ref over`).
+
 - Current: `== x ==`, `...`, `...x...` and `ref over` fall to `UnsupportedFeature` (no arrow).
 - In scope: `== text ==` (full-width divider with label); `...` and `...text...` (vertical gap, centered text when given); `ref over A[, B] : text` (box spanning the named participants, like SpanNote).
 - Out: `|||` spacers and their numbers, `ref ... end ref` block form, `== text` without the closing `==` (`Syntax`).
@@ -154,6 +166,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: existing sequence examples byte-identical.
 
 ### 07 skinparam-subset: ArrowColor and NodeBackgroundColor
+
+- Status: done (`47a2897`, `feat: add skinparam ArrowColor and NodeBackgroundColor`).
 
 - Current: `src/frontend/presentation.rs:72-85` accepts `defaultFontSize`, `defaultFontColor`, `backgroundColor`; all others are `UnsupportedFeature`.
 - In scope: `skinparam ArrowColor <color>` sets `Presentation.line_color`; `skinparam NodeBackgroundColor <color>` sets `Presentation.node_fill`. Colors use the existing validator. Key match stays case-insensitive.
@@ -168,6 +182,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 08 stereotype-captions: class, object, component
 
+- Status: done (`cae479d`, `feat: add stereotype captions for class, object and component`).
+
 - Current: `class A <<x>>`, `object A <<x>>`, `component A <<x>>` fail in declaration parsing (`classes.rs`, `object.rs:94`, `component.rs:108`).
 - In scope: exactly one trailing `<<name>>` after the alias and before any `{`; drawn as `«name»` centered above the name in the header. `interface` keeps its existing `«interface»` caption (`src/layout/graph.rs:15`); a stereotype is added below it.
 - Out: several stereotypes, stereotypes on links, states or use cases, `#color` in stereotypes, `<<` inside member bodies (stays literal).
@@ -179,6 +195,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: all examples without stereotypes byte-identical.
 
 ### 09 class-kinds-and-dashed: abstract, enum, annotation, dotted association
+
+- Status: partial. Abstract, enum and annotation declarations work when the block also has a `class` line. A block whose only declaration is `abstract class`, `enum` or `annotation` is dispatched to sequence and fails with `UnsupportedFeature` (`src/frontend/dispatch.rs`, `markers`). Remaining: add those keywords as class markers. (`e4a5060`, `feat: add class kinds and dotted association`)
 
 - Current: `abstract class`, `enum`, `annotation` and `A .. B` fall to `UnsupportedFeature` (`classes.rs` relation table has no `..` undirected entry).
 - In scope: `abstract class X [{...}]`, `enum X [{...}]` (members are literal lines), `annotation X [{...}]`; `A .. B` (undirected, dashed), with optional label and quoted cardinalities. `annotation` uses the stereotype field from slice 08 with value `annotation`; `enum` draws members only (D7).
@@ -192,6 +210,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 10 usecase-colon-actors-dashed: colon actors and dotted links
 
+- Status: done (`c5efebb`, `feat: add use-case colon actors and dotted links`).
+
 - Current: `:Name:` in a use-case block is classified as activity (`dispatch.rs` markers: any line starting with `:`), causing `AmbiguousFamily`; `A .. B` is missing from `usecase.rs:13`.
 - In scope: `:Name:` (a line that starts and ends with `:`, no trailing `;`) is a use-case actor when the block has a use-case marker; otherwise it keeps its existing activity meaning. `A .. B` is an undirected dashed link with an optional label.
 - Out: `:Name:` without the closing colon; `:text;` actions in use-case blocks (stays `AmbiguousFamily`); business actors `actor/`; `<<include>>`/`<<extend>>` semantics (labels stay literal).
@@ -203,6 +223,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: activity examples and `examples/diagrams/usecases.svg` byte-identical.
 
 ### 11 object-maps: map objects
+
+- Status: done (`07047a7`, `feat: add object map tables with key => value rows`).
 
 - Current: `map X {` is not recognized; the block parses as a sequence and fails (`dispatch.rs`).
 - In scope: `map Id {` and `map "Name" as Id {` with `key => value` rows (literal text, blank lines kept), closed by `}`; `map Id {}` empty. Links to maps use the existing object link rules.
@@ -216,6 +238,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 12 state-pseudostates: choice, fork, join, end (flat)
 
+- Status: done (`9cdbf08`, `feat: add state choice, fork, join and end pseudostates`).
+
 - Current: `state X <<choice>>` and the other stereotypes are `UnsupportedFeature` (`state.rs` declare, stereotype check).
 - In scope: `state Id <<choice>>` (diamond), `<<fork>>` and `<<join>>` (horizontal bar, 80 x 8), `<<end>>` (same ring as `[*]` final, not a second final). Transitions attach as for simple states.
 - Out: `<<entry>>`, `<<exit>>`, `<<sdlreceive>>`, `<<sdlsend>>`, `<<history>>`, `[H]`, `[H*]`, descriptions on pseudostates (`UnsupportedFeature`). Fork and join degrees are not validated; the docs state this explicitly.
@@ -227,6 +251,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: `examples/diagrams/state.svg` byte-identical.
 
 ### 13 activity-branch-terminators: branch labels, elseif, detach, kill, end
+
+- Status: done (`1dd0465`, `feat: add activity branch labels, elseif, detach, kill and end`).
 
 - Current: `if (c) then` (no branch label), `elseif`, `detach`, `kill`, `end` are `UnsupportedFeature` (`activity.rs` catch-all; `condition()` needs `) then (`).
 - In scope: `if (c) then` (empty branch label); `elseif (c) then [(label)]`, lowered to a decision inside the previous decision's else branch (one `endif` merge; chains are iterative); `detach` ends the path without a node; `kill` and `end` draw the existing stop node (D15).
@@ -240,6 +266,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 14 mindmap-sides: left and right sides
 
+- Status: done (`44d1b62`, `feat: add mind map left and right sides`).
+
 - Current: `+`/`-` markers are `UnsupportedFeature` (`mindmap.rs`, depth 0); `src/layout/tree.rs` places all children to the right.
 - In scope: `*` root and `**` children keep the current meaning and place to the right by default. `+`/`++` mark right-side nodes and `-`/`--` mark left-side nodes (D12). A descendant inherits the side of its depth-1 ancestor. Marker kind is fixed for a whole tree: mixing `*` depth markers with `+`/`-` in one tree is `Syntax`.
 - Out: multiple roots, side changes below depth 1, mixed markers (see above), Markdown, icons.
@@ -251,6 +279,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: `examples/diagrams/mindmap.svg` byte-identical.
 
 ### 15 mindmap-unboxed-and-fill: unboxed nodes and fill colors
+
+- Status: done (`f5bc3c1`, `feat: add mind map unboxed and filled nodes`).
 
 - Current: `**_ label` and `**[` styles are `UnsupportedFeature` (`mindmap.rs`).
 - In scope: `_` unboxed node (text only, no rectangle); `[#color]` fill validated by the existing color grammar. `_` and `[#color]` on one node is `Syntax`.
@@ -264,6 +294,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 16 c4-captions-and-relation-descr: captions and positional description
 
+- Status: done (`a3d6e5a`, `feat: add C4 person/system captions and relation description`).
+
 - Current: Person and System captions are not drawn (`docs/c4.md`, probe `c4-probe-stereotype`); a fifth positional argument to `Rel` is outside the signature (`src/frontend/c4.rs` `RELATION`, supported = 4).
 - In scope: `«person»` caption on `Person` and `Person_Ext`; `«system»` caption on `System`, `System_Ext`, `SystemDb`, `SystemQueue` and `_Ext` variants (match the Java probe labels; if the Java reference is not available, follow `docs/c4.md`, and mark it unverified); positional `descr` as the fifth argument of `Rel`, `Rel_*` and `BiRel_*`, drawn as a second relation-label line.
 - Out: `$descr` keyword on relations and boundaries (remains `UnsupportedFeature`, as documented), `$sprite`, `$tags`, `$link`, deployment, dynamic and sequence libraries.
@@ -275,6 +307,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: all non-C4 examples byte-identical; C4 examples changed only in the new caption/description lines (recorded in the slice report).
 
 ### 17 activity-repeat: repeat loops
+
+- Status: done (`d3467f7`, `feat: add activity repeat loops`).
 
 - Current: `repeat` is `UnsupportedFeature`.
 - In scope: `repeat ... repeat while (c)`, `repeat ... repeat while (c) is (label)`; the back edge returns to the loop entry node; exit uses the existing empty-label convention.
@@ -288,6 +322,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 18 activity-notes: notes attached to the previous action
 
+- Status: done (`c6b88c4`, `feat: add activity notes attached to actions and decisions`).
+
 - Current: `note` is `UnsupportedFeature` in activity.
 - In scope: `note left: text` / `note right: text` and `note left` ... `end note` block form, attached to the most recent action or decision; drawn as a note box beside that node with a dashed connector.
 - Out: `floating note`, notes on edges or swimlanes, `note top/bottom`, colors.
@@ -299,6 +335,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: existing activity examples byte-identical.
 
 ### 19 graph-direction: left to right
+
+- Status: done (`4a72cb8`, `feat: add left to right direction for graph families`).
 
 - Current: no direction syntax in any graph family (`docs/graph-families.md` remaining gaps).
 - In scope: `left to right direction` and `top to bottom direction` (default), at most one per block, in class, state, component, object and use-case blocks. Ranks run along x.
@@ -312,6 +350,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 20 graph-notes: notes on named nodes
 
+- Status: done (`d12807e`, `feat: add notes on named nodes for graph families`).
+
 - Current: no notes in class, object, state, component or use-case blocks (`UnsupportedFeature` via the fallthrough).
 - In scope: `note left|right|top|bottom of Id : text` and the block form closed by `end note`, for declared or implicit nodes of the five graph families.
 - Out: notes on links, floating notes, `note "x" as N`, colors, `hnote`/`rnote`.
@@ -323,6 +363,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: examples without notes byte-identical.
 
 ### 21 component-interfaces: interfaces and lollipops
+
+- Status: done (`33a6b5a`, `feat: add interfaces and lollipops to component diagrams`).
 
 - Current: `interface X` in component blocks is `UnsupportedFeature` (`component.rs:171`); `()` is not parsed.
 - In scope: `interface Id`, `interface "Name" as Id`, `() "Name" as Id`, `() Id`; drawn as a small circle (diameter 24) with the label; links use the existing component operators (`--`, `..`, `-->`, `<--`, `..>`, `<..`). Interfaces count in the element budget.
@@ -336,6 +378,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 22 sequence-create-destroy: lifelines
 
+- Status: done (`176772c`, `feat: add sequence create and destroy lifelines`).
+
 - Current: `create` and `destroy` are `UnsupportedFeature` (`sequence.rs`).
 - In scope: `create X` (header drawn at the creation event's y; lifeline starts there); `destroy X` (lifeline ends at that event with an X mark). A message to a participant before its `create` is `Syntax`; any event after `destroy` is `Syntax`; a second `create` is `Syntax`.
 - Out: `create` combined with `participant` kinds beyond slice 05 defaults is allowed; parallel `&` messages.
@@ -347,6 +391,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: sequence examples without lifecycle events byte-identical.
 
 ### 23 class-packages: packages and namespaces (compound container)
+
+- Status: done (`33f1bb8`, `feat: add class packages and namespaces`).
 
 - Current: `package` and `namespace` are `UnsupportedFeature` (`classes.rs`). `layout::graph_groups::layout_grouped` is available (C4 only today).
 - In scope: `package Name {` / `namespace Name {` ... `}` and `package "Display" as Alias {`, nested up to the existing group depth budget; classes declared inside belong to the innermost package; relations cross package frames.
@@ -360,6 +406,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 24 usecase-and-component-packages: system boundaries and packages
 
+- Status: done (`2fb0cdc`, `feat: add use-case boundaries and component packages`).
+
 - Current: `rectangle` in use-case blocks and `package` in component blocks are `UnsupportedFeature`.
 - In scope: use case `rectangle Name {` / `rectangle "Name" as Id {` as a system boundary containing use cases; component `package Name {` containing components and interfaces. Relations cross boundaries. Same grouping engine as slice 23.
 - Out: actors inside a boundary (`UnsupportedFeature`; actors stay outside), `node`, `folder`, `frame`, `cloud`, `database` containers, `rectangle` outside use-case blocks.
@@ -371,6 +419,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: `usecases.svg`, `components.svg` byte-identical.
 
 ### 25 state-composites-one-level: composite states
+
+- Status: done (`57b0cd5`, `feat: add one-level composite states`).
 
 - Current: `state X {` is `UnsupportedFeature` (`state.rs` declare, brace check).
 - In scope: `state Id {` ... `}` containing simple states and transitions among its children; transitions may cross the composite border; composite sized from its children through `layout_grouped`; pseudostates inside a composite are `UnsupportedFeature` in this slice.
@@ -384,6 +434,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 26 state-composite-nesting-pseudostates: nesting and per-composite pseudostates
 
+- Status: done (`5e45cb6`, `feat: add nested composite states and per-composite pseudostates`).
+
 - Current: depth 1 only (slice 25 rule).
 - In scope: nested composites to depth 16 (budget and iterative traversal); `[*]` inside a composite is that composite's initial or final node, with the same validation as the block-level rule, once per composite; transitions may cross any number of borders.
 - Out: history `[H]`, `[H*]`, regions, composite stereotypes.
@@ -395,6 +447,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: slice 25 fixtures unchanged.
 
 ### 27 activity-fork: parallel branches
+
+- Status: done (`63cedd1`, `feat: add activity fork, fork again and end fork`).
 
 - Current: `fork`, `fork again`, `end fork` are `UnsupportedFeature`.
 - In scope: `fork` ... (`fork again` ...)* `end fork`, at least two branches; each branch ends with a non-empty frontier that joins at the bar; `fork` nests inside `if`/`while` (existing depth budget).
@@ -408,6 +462,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 28 activity-swimlanes-model-layout: lanes and columns
 
+- Status: done (`9cdd5e3`, `feat: add activity swimlane model and column layout`).
+
 - Current: `|Lane|` is `UnsupportedFeature`.
 - In scope: `|Name|` declares or selects a lane (lanes ordered by first appearance); actions, decisions and pseudostates after it belong to that lane; each lane is a column with a header; nodes are centered in their lane.
 - Out: lane colors (`|#red|`), `end lane`, lane-spanning actions, lanes inside fork branches (`UnsupportedFeature`).
@@ -419,6 +475,8 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 - Acceptance: all non-lane activity examples byte-identical.
 
 ### 29 activity-swimlanes-routing: cross-lane edges and loops
+
+- Status: done (`00cdc16`, `feat: route activity swimlane edges and loops per lane`).
 
 - Current: none (depends on 28).
 - In scope: edges between lanes route through the gaps without entering nodes; while, repeat and if loops inside lanes keep their back edges; labels stay outside node envelopes.
