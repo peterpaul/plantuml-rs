@@ -1,6 +1,6 @@
 # Family completion slices (sequence, class, object, use case, state, component, activity, mind map, C4)
 
-Status: 28 of 29 slices done, verified 2026-12-18 against commits and CLI probes. Slice 09 is partial (see its entry). Each slice's entry names its commit.
+Status: all 29 slices done, verified 2026-12-18 against commits and CLI probes. Slice 09 was completed after that check and is uncommitted pending review. Each slice's entry names its commit.
 
 ## Scope and verified baseline
 
@@ -59,7 +59,7 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 | 06 | sequence | Dividers, delays and `ref over` | done |
 | 07 | shared | Skinparam subset: ArrowColor, NodeBackgroundColor | done |
 | 08 | class, object, component | Stereotype captions | done |
-| 09 | class | `abstract class`, `enum`, `annotation`, dotted association | partial |
+| 09 | class | `abstract class`, `enum`, `annotation`, dotted association | done |
 | 10 | use case | Colon actors and dotted links | done |
 | 11 | object | Map objects | done |
 | 12 | state | Choice, fork, join and end pseudostates (flat) | done |
@@ -196,7 +196,7 @@ Do not commit or push unless the user asks. Java/JDK comparisons are optional de
 
 ### 09 class-kinds-and-dashed: abstract, enum, annotation, dotted association
 
-- Status: partial. Abstract, enum and annotation declarations work when the block also has a `class` line. A block whose only declaration is `abstract class`, `enum` or `annotation` is dispatched to sequence and fails with `UnsupportedFeature` (`src/frontend/dispatch.rs`, `markers`). Remaining: add those keywords as class markers. (`e4a5060`, `feat: add class kinds and dotted association`)
+- Status: done (uncommitted, pending review). Lone `abstract class`, `enum` and `annotation` declarations now dispatch to the class family (`src/frontend/dispatch.rs`, `markers`). Tests: `lone_class_kind_declarations_select_the_class_family` (tests/classes.rs) and `class_kind_keywords_as_participants_keep_message_meaning` (tests/sequence.rs).
 
 - Current: `abstract class`, `enum`, `annotation` and `A .. B` fall to `UnsupportedFeature` (`classes.rs` relation table has no `..` undirected entry).
 - In scope: `abstract class X [{...}]`, `enum X [{...}]` (members are literal lines), `annotation X [{...}]`; `A .. B` (undirected, dashed), with optional label and quoted cardinalities. `annotation` uses the stereotype field from slice 08 with value `annotation`; `enum` draws members only (D7).
