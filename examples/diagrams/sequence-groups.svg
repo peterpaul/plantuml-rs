@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="396.06" height="392.22" viewBox="0 0 396.06 392.22" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="136.19" y="40.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Participant groups</text>
+<rect x="55.00" y="103.28" width="65.34" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="62.00" y="122.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Browser</text>
+<polyline fill="none" points="87.67,132.92 87.67,368.22 " stroke-dasharray="6 4"/>
+<rect x="153.67" y="103.28" width="38.91" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="160.67" y="122.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">App</text>
+<polyline fill="none" points="173.12,132.92 173.12,368.22 " stroke-dasharray="6 4"/>
+<rect x="232.33" y="103.28" width="36.57" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="239.33" y="122.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">API</text>
+<polyline fill="none" points="250.62,132.92 250.62,368.22 " stroke-dasharray="6 4"/>
+<rect x="288.13" y="103.28" width="73.93" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="295.13" y="122.96" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Database</text>
+<polyline fill="none" points="325.10,132.92 325.10,368.22 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="87.67,199.10 173.12,199.10 "/>
+<polygon fill="#334155" points="173.12,199.10 164.12,203.60 164.12,194.60 "/>
+<text x="99.67" y="194.35" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">open page</text>
+<polyline fill="none" points="173.12,226.93 250.62,226.93 "/>
+<polygon fill="#334155" points="250.62,226.93 241.62,231.43 241.62,222.43 "/>
+<text x="185.12" y="222.18" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">load data</text>
+<polyline fill="none" points="250.62,254.75 325.10,254.75 "/>
+<polygon fill="#334155" points="325.10,254.75 316.10,259.25 316.10,250.25 "/>
+<text x="262.62" y="250.00" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">query</text>
+<polyline fill="none" points="325.10,282.58 250.62,282.58 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="250.62,282.58 259.62,278.08 259.62,287.08 "/>
+<text x="262.62" y="277.83" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">rows</text>
+<polyline fill="none" points="250.62,310.40 173.12,310.40 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="173.12,310.40 182.12,305.90 182.12,314.90 "/>
+<text x="185.12" y="305.65" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">json</text>
+<polyline fill="none" points="173.12,338.22 87.67,338.22 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="87.67,338.22 96.67,333.72 96.67,342.72 "/>
+<text x="99.67" y="333.47" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">html</text>
+<rect x="45.00" y="67.64" width="157.58" height="300.58" fill="none" stroke-width="0.5" data-role="participant-group"/>
+<text x="95.77" y="84.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Frontend</text>
+<rect x="222.33" y="67.64" width="149.73" height="300.58" fill="none" stroke-width="0.5" data-role="participant-group"/>
+<text x="269.96" y="84.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Backend</text>
+</g>
+</svg>
