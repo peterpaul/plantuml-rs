@@ -1,0 +1,13 @@
+@startuml
+title Spacers separate the phases of a request
+participant Client
+participant Server
+participant Cache
+Client -> Server: request
+Server -> Cache: lookup
+Cache --> Server: miss
+|||
+Server -> Server: compute
+|||
+Server --> Client: response
+@enduml

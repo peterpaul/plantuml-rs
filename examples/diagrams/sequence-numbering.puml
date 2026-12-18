@@ -1,0 +1,15 @@
+@startuml
+title Autonumber stop and resume
+autonumber
+participant Client
+participant Server
+Client -> Server: login
+Server --> Client: token
+autonumber stop
+Client -> Server: heartbeat
+Server --> Client: ok
+note over Client: not numbered while paused
+autonumber resume
+Client -> Server: fetch
+return data
+@enduml

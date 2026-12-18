@@ -35,6 +35,8 @@ const ZERO_BASELINE: &[&str] = &[
     "sequence-extended",
     "sequence-dark",
     "sequence-notes",
+    "sequence-numbering",
+    "sequence-spacers",
     "state",
     "usecases",
 ];
