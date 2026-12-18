@@ -7,6 +7,9 @@ pub struct Presentation {
     pub node_fill: String,
     pub line_color: String,
     pub background_color: String,
+    pub note_fill: String,
+    pub activation_fill: String,
+    pub frame_fill: String,
 }
 impl Default for Presentation {
     fn default() -> Self {
@@ -16,6 +19,9 @@ impl Default for Presentation {
             node_fill: "#eff6ff".into(),
             line_color: "#334155".into(),
             background_color: "white".into(),
+            note_fill: "#fef9c3".into(),
+            activation_fill: "#dbeafe".into(),
+            frame_fill: "#ffffff".into(),
         }
     }
 }
@@ -32,6 +38,9 @@ impl Presentation {
             &self.node_fill,
             &self.line_color,
             &self.background_color,
+            &self.note_fill,
+            &self.activation_fill,
+            &self.frame_fill,
         ] {
             if !valid_color(color) {
                 return Err(Diagnostic::new(

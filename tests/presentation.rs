@@ -151,3 +151,76 @@ fn invalid_arrow_and_node_colors_are_syntax_errors() {
         assert_eq!(error.code, DiagnosticCode::Syntax);
     }
 }
+
+#[test]
+fn note_activation_and_ref_fills_follow_the_presentation() {
+    let presentation = Presentation {
+        note_fill: "#1e293b".into(),
+        activation_fill: "#334155".into(),
+        frame_fill: "#0b1120".into(),
+        ..Presentation::default()
+    };
+    let source = "@startuml\nAlice -> Bob: hi\nactivate Bob\nnote over Alice: n\nref over Alice, Bob: r\n@enduml";
+    let svg = render_svg(
+        source,
+        &Options {
+            presentation,
+            ..Options::default()
+        },
+    )
+    .unwrap();
+    let xml = std::str::from_utf8(&svg[0].bytes).unwrap();
+    for fill in ["#1e293b", "#334155", "#0b1120"] {
+        assert!(xml.contains(fill), "missing {fill} in {xml}");
+    }
+    for default in ["#fef9c3", "#dbeafe", "#ffffff\" stroke"] {
+        assert!(
+            !xml.contains(default),
+            "default {default} leaked into {xml}"
+        );
+    }
+}
+
+#[test]
+fn dark_palette_skinparams_reach_notes_activations_and_refs() {
+    let source = "@startuml\nskinparam backgroundColor #0f172a\nskinparam defaultFontColor #e2e8f0\nskinparam NoteBackgroundColor #1e293b\nskinparam SequenceLifeLineBackgroundColor #334155\nskinparam SequenceReferenceBackgroundColor #0b1120\nAlice -> Bob: hi\nactivate Bob\nnote over Alice: n\nref over Alice, Bob: r\n@enduml";
+    let p = scene(source, Options::default());
+    let presentation = p.scenes()[0].presentation();
+    assert_eq!(presentation.note_fill, "#1e293b");
+    assert_eq!(presentation.activation_fill, "#334155");
+    assert_eq!(presentation.frame_fill, "#0b1120");
+    let svg = render_svg(source, &Options::default()).unwrap();
+    let xml = String::from_utf8_lossy(&svg[0].bytes);
+    for fill in ["#1e293b", "#334155", "#0b1120", "#0f172a"] {
+        assert!(xml.contains(fill), "missing {fill} in {xml}");
+    }
+    for default in ["#fef9c3", "#dbeafe"] {
+        assert!(
+            !xml.contains(default),
+            "default {default} leaked into {xml}"
+        );
+    }
+}
+
+#[test]
+fn invalid_note_skinparam_color_is_a_syntax_error() {
+    let error = render_svg(
+        "@startuml\nskinparam NoteBackgroundColor url(evil)\nAlice -> Bob\n@enduml",
+        &Options::default(),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn invalid_note_fill_is_rejected() {
+    let options = Options {
+        presentation: Presentation {
+            note_fill: "rebeccapurple".into(),
+            ..Presentation::default()
+        },
+        ..Options::default()
+    };
+    let source = "@startuml\nAlice -> Bob\n@enduml";
+    assert!(render_svg(source, &options).is_err());
+}
