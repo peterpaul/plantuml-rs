@@ -1,0 +1,10 @@
+@startuml
+title Parallel messages share a row
+participant Client
+participant Cache
+participant Worker
+participant Store
+Client -> Cache: lookup
+&Worker -> Store: flush
+Cache --> Client: miss
+@enduml

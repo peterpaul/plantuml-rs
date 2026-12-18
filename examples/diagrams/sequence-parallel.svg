@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320.01" height="245.29" viewBox="0 0 320.01 245.29" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="58.44" y="40.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Parallel messages share a row</text>
+<rect x="55.00" y="67.64" width="49.79" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="62.00" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Client</text>
+<polyline fill="none" points="79.90,97.28 79.90,221.29 " stroke-dasharray="6 4"/>
+<rect x="114.97" y="67.64" width="54.47" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="121.97" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Cache</text>
+<polyline fill="none" points="142.20,97.28 142.20,221.29 " stroke-dasharray="6 4"/>
+<rect x="179.44" y="67.64" width="59.11" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="186.44" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Worker</text>
+<polyline fill="none" points="208.99,97.28 208.99,221.29 " stroke-dasharray="6 4"/>
+<rect x="248.55" y="67.64" width="47.46" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="255.55" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Store</text>
+<polyline fill="none" points="272.28,97.28 272.28,221.29 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="79.90,163.46 142.20,163.46 "/>
+<polygon fill="#334155" points="142.20,163.46 133.20,167.96 133.20,158.96 "/>
+<text x="91.90" y="158.71" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">lookup</text>
+<polyline fill="none" points="208.99,163.46 272.28,163.46 "/>
+<polygon fill="#334155" points="272.28,163.46 263.28,167.96 263.28,158.96 "/>
+<text x="220.99" y="158.71" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">flush</text>
+<polyline fill="none" points="142.20,191.29 79.90,191.29 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="79.90,191.29 88.90,186.79 88.90,195.79 "/>
+<text x="91.90" y="186.54" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">miss</text>
+</g>
+</svg>
