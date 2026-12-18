@@ -259,6 +259,8 @@ pub(crate) fn layout(
             | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
             // A created header and the space below it before the next row.
             Event::Create(_) => header_height + 12.0,
+            // `|||` is one plain row of space.
+            Event::Spacer => 24.0,
             Event::Delay(label) if label.is_empty() => 40.0,
             Event::Delay(label) => text::dimensions(m, label)?.1 + 40.0,
             _ => 24.0,
@@ -561,6 +563,8 @@ pub(crate) fn layout(
                     })?;
                 }
             }
+            // Drawn as empty space; the row height above reserves it.
+            Event::Spacer => {}
             Event::Ref { first, last, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
                 let lo = x[*first].min(x[*last]);

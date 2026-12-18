@@ -181,6 +181,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut events = Vec::new();
     let mut title = None;
     let mut numbering: Option<(u64, u64)> = None;
+    // Numbering suspended by `autonumber stop`, restored by `autonumber resume`.
+    let mut paused: Option<(u64, u64)> = None;
     // Unanswered messages as (caller, callee), most recent last; `return` pops one.
     let mut pending: Vec<(usize, usize)> = Vec::new();
     let mut note: Option<(NoteTarget, Vec<String>, super::blocks::SourceLine)> = None;
@@ -205,6 +207,32 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         let parsed = (|| -> Result<(), Diagnostic> {
             if text == "autonumber" || text.starts_with("autonumber ") {
                 let values: Vec<_> = text.split_whitespace().skip(1).collect();
+                match values.as_slice() {
+                    ["stop"] => {
+                        if let Some(active) = numbering.take() {
+                            paused = Some(active);
+                        }
+                        return Ok(());
+                    }
+                    ["resume"] => {
+                        if numbering.is_none() {
+                            numbering = Some(paused.take().ok_or_else(|| {
+                                Diagnostic::new(
+                                    DiagnosticCode::Syntax,
+                                    "autonumber resume without a stopped numbering",
+                                )
+                            })?);
+                        }
+                        return Ok(());
+                    }
+                    ["stop", ..] | ["resume", ..] => {
+                        return Err(Diagnostic::new(
+                            DiagnosticCode::UnsupportedFeature,
+                            "autonumber stop and resume take no arguments",
+                        ));
+                    }
+                    _ => {}
+                }
                 let parse_number = |s: &str| {
                     s.parse::<u64>().map_err(|_| {
                         Diagnostic::new(
@@ -231,6 +259,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     ));
                 }
                 numbering = Some((start, increment));
+                paused = None;
                 return Ok(());
             }
             if let Some(label) = text.strip_prefix("title ") {
@@ -328,6 +357,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         Diagnostic::new(DiagnosticCode::Syntax, "divider requires closing ==")
                     })?;
                 Event::Divider(label.trim().into())
+            } else if text == "|||" {
+                Event::Spacer
             } else if text.starts_with("...") {
                 let label = if text == "..." {
                     ""

@@ -95,6 +95,8 @@ pub enum SequenceEventKind {
     Divider(String),
     /// `...` or `...text...`: a vertical gap with optional centered text.
     Delay(String),
+    /// `|||`: a fixed vertical space between rows, with no text.
+    Spacer,
     /// `ref over A[, B] : text`: a box spanning the named participants.
     Ref {
         first: usize,
