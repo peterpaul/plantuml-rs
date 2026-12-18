@@ -171,14 +171,114 @@ fn ensure_participant(
     Ok(id)
 }
 
+/// Splits a trailing ` order N` clause from a participant declaration. An `order` inside a
+/// quoted label, or a clause that is not a plain number, stays part of the declaration.
+fn split_order(rest: &str) -> Result<(&str, Option<u64>), Diagnostic> {
+    const CLAUSE: &str = " order ";
+    let Some(index) = rest.rfind(CLAUSE) else {
+        return Ok((rest, None));
+    };
+    let head = &rest[..index];
+    let value = rest[index + CLAUSE.len()..].trim();
+    if value.is_empty()
+        || !value.bytes().all(|b| b.is_ascii_digit())
+        || head.matches('"').count() % 2 == 1
+    {
+        return Ok((rest, None));
+    }
+    let order = value.parse::<u64>().map_err(|_| {
+        Diagnostic::new(
+            DiagnosticCode::Syntax,
+            "participant order must be an unsigned integer",
+        )
+    })?;
+    Ok((head, Some(order)))
+}
+
+/// Redirects one participant index in an event to its display position.
+fn remap_event(kind: &mut Event, position: &[usize]) {
+    match kind {
+        Event::Message { from, to, .. } => {
+            *from = position[*from];
+            *to = position[*to];
+        }
+        Event::Create(id) | Event::Destroy(id) | Event::Activate(id) | Event::Deactivate(id) => {
+            *id = position[*id];
+        }
+        Event::Note { over, .. } | Event::SideNote { over, .. } => *over = position[*over],
+        Event::SpanNote { first, last, .. } | Event::Ref { first, last, .. } => {
+            *first = position[*first];
+            *last = position[*last];
+        }
+        _ => {}
+    }
+}
+
+/// Reorders participants by `order`, then by declaration. Participants without an `order` count
+/// as 0, so they come first. Every participant index in events and groups is remapped to its
+/// display position. A box must stay contiguous after reordering.
+/// Participants, events and groups after ordering.
+type Ordered = (
+    Vec<Participant>,
+    Vec<SequenceEvent>,
+    Vec<crate::ParticipantGroup>,
+);
+
+fn apply_order(
+    participants: Vec<Participant>,
+    mut events: Vec<SequenceEvent>,
+    mut groups: Vec<crate::ParticipantGroup>,
+    orders: &BTreeMap<usize, u64>,
+) -> Result<Ordered, Diagnostic> {
+    if orders.is_empty() {
+        return Ok((participants, events, groups));
+    }
+    let n = participants.len();
+    let mut display: Vec<usize> = (0..n).collect();
+    display.sort_by_key(|&id| (orders.get(&id).copied().unwrap_or(0), id));
+    let mut position = vec![0; n];
+    for (new, &old) in display.iter().enumerate() {
+        position[old] = new;
+    }
+    for group in &mut groups {
+        // Box members were declared as one run, so the span of positions is never empty.
+        let members: Vec<usize> = (group.first..=group.last).map(|id| position[id]).collect();
+        let lo = members.iter().copied().min().unwrap_or(group.first);
+        let hi = members.iter().copied().max().unwrap_or(group.last);
+        if hi - lo + 1 != members.len() {
+            return Err(Diagnostic::new(
+                DiagnosticCode::Syntax,
+                "box participants must stay contiguous when ordered",
+            ));
+        }
+        group.first = lo;
+        group.last = hi;
+    }
+    for event in &mut events {
+        remap_event(&mut event.kind, &position);
+    }
+    let mut slots: Vec<Option<Participant>> = participants.into_iter().map(Some).collect();
+    let reordered = display
+        .iter()
+        .map(|&old| {
+            slots[old]
+                .take()
+                .unwrap_or_else(|| unreachable!("each participant moves once"))
+        })
+        .collect();
+    Ok((reordered, events, groups))
+}
+
 /// Declares a participant with an explicit kind keyword; a duplicate alias is an error.
 fn declare_participant(
     aliases: &mut BTreeMap<String, usize>,
     participants: &mut Vec<Participant>,
     budget: &mut syntax::ModelBudget,
+    orders: &mut BTreeMap<usize, u64>,
     rest: &str,
     kind: ParticipantKind,
 ) -> Result<usize, Diagnostic> {
+    let (rest, order) = split_order(rest)?;
     let (alias, label) = syntax::declaration(rest)?;
     if aliases.contains_key(&alias) {
         return Err(Diagnostic::new(
@@ -188,6 +288,9 @@ fn declare_participant(
     }
     let id = participants.len();
     aliases.insert(alias.clone(), id);
+    if let Some(order) = order {
+        orders.insert(id, order);
+    }
     budget.charge()?;
     participants.push(Participant {
         alias,
@@ -225,6 +328,8 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     let mut note: Option<(NoteTarget, Vec<String>, super::blocks::SourceLine)> = None;
     // `box` groups: finished groups, and the open box as (title, first participant, origin).
     let mut groups: Vec<crate::ParticipantGroup> = Vec::new();
+    // Declared `order` values by participant index; see `apply_order`.
+    let mut orders: BTreeMap<usize, u64> = BTreeMap::new();
     let mut open_box: Option<(String, usize, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
@@ -377,7 +482,14 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             }
             for (prefix, kind) in PARTICIPANT_KEYWORDS {
                 if let Some(rest) = text.strip_prefix(prefix) {
-                    declare_participant(&mut aliases, &mut participants, &mut budget, rest, *kind)?;
+                    declare_participant(
+                        &mut aliases,
+                        &mut participants,
+                        &mut budget,
+                        &mut orders,
+                        rest,
+                        *kind,
+                    )?;
                     return Ok(());
                 }
             }
@@ -390,6 +502,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                         &mut aliases,
                         &mut participants,
                         &mut budget,
+                        &mut orders,
                         &rest[prefix.len()..],
                         *kind,
                     )?,
@@ -580,6 +693,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             "sequence requires participants or messages",
         ));
     }
+    let (participants, events, groups) = apply_order(participants, events, groups, &orders)?;
     Ok(CompiledDiagram {
         presentation: crate::Presentation::default(),
         name: block.name,

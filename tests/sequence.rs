@@ -526,9 +526,8 @@ fn participant_kinds_keep_actor_flag_consistent() {
 }
 
 #[test]
-fn participant_order_clause_is_unsupported() {
-    let error = parse("participant X order 2\nX -> X: x").unwrap_err();
-    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+fn participant_order_clause_is_accepted() {
+    assert!(parse("participant X order 2\nX -> X: x").is_ok());
 }
 
 #[test]
