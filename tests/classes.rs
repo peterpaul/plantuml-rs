@@ -805,6 +805,21 @@ fn annotation_sets_kind_and_annotation_caption() {
 }
 
 #[test]
+fn lone_class_kind_declarations_select_the_class_family() {
+    for (source, kind) in [
+        ("abstract class A", ClassKind::AbstractClass),
+        ("enum E {\nX\n}", ClassKind::Enum),
+        ("annotation A", ClassKind::Annotation),
+    ] {
+        let p = parse(source).unwrap_or_else(|e| panic!("{source}: {}", e.message));
+        let Diagram::Class(c) = &p.diagrams()[0].model else {
+            panic!("wrong family for {source}")
+        };
+        assert_eq!(c.nodes[0].kind, kind, "{source}");
+    }
+}
+
+#[test]
 fn dotted_association_is_undirected_and_dashed() {
     let source = "class A\nclass B\n A \"1\" .. \"*\" B : owns";
     let p = parse(source).unwrap();

@@ -57,6 +57,15 @@ pub struct Participant {
 pub struct Sequence {
     pub participants: Vec<Participant>,
     pub events: Vec<SequenceEvent>,
+    /// `box ... end box` groups in declaration order; their participants are contiguous.
+    pub groups: Vec<ParticipantGroup>,
+}
+/// A `box "Title" ... end box` around participants `first..=last`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParticipantGroup {
+    pub title: String,
+    pub first: usize,
+    pub last: usize,
 }
 #[derive(Debug)]
 pub struct SequenceEvent {
@@ -72,6 +81,8 @@ pub enum SequenceEventKind {
         dashed: bool,
         label: String,
         number: Option<u64>,
+        /// `&` prefix: drawn on the row of the preceding message.
+        parallel: bool,
     },
     Activate(usize),
     Deactivate(usize),
@@ -95,6 +106,8 @@ pub enum SequenceEventKind {
     Divider(String),
     /// `...` or `...text...`: a vertical gap with optional centered text.
     Delay(String),
+    /// `|||`: a fixed vertical space between rows, with no text.
+    Spacer,
     /// `ref over A[, B] : text`: a box spanning the named participants.
     Ref {
         first: usize,

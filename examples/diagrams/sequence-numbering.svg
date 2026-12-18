@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="339.95" height="403.10" viewBox="0 0 339.95 403.10" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="70.41" y="40.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Autonumber stop and resume</text>
+<rect x="127.96" y="67.64" width="49.79" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="134.96" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Client</text>
+<polyline fill="none" points="152.86,97.28 152.86,379.10 " stroke-dasharray="6 4"/>
+<rect x="260.72" y="67.64" width="55.23" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="267.72" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Server</text>
+<polyline fill="none" points="288.34,97.28 288.34,379.10 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="152.86,163.46 288.34,163.46 "/>
+<polygon fill="#334155" points="288.34,163.46 279.34,167.96 279.34,158.96 "/>
+<text x="164.86" y="158.71" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">1. login</text>
+<polyline fill="none" points="288.34,191.29 152.86,191.29 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="152.86,191.29 161.86,186.79 161.86,195.79 "/>
+<text x="164.86" y="186.54" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">2. token</text>
+<polyline fill="none" points="152.86,219.11 288.34,219.11 "/>
+<polygon fill="#334155" points="288.34,219.11 279.34,223.61 279.34,214.61 "/>
+<text x="164.86" y="214.36" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">heartbeat</text>
+<polyline fill="none" points="288.34,246.93 152.86,246.93 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="152.86,246.93 161.86,242.43 161.86,251.43 "/>
+<text x="164.86" y="242.18" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">ok</text>
+<path d="M61.00,254.93 L234.72,254.93 L244.72,264.93 L244.72,289.46 L61.00,289.46 Z" fill="#fef9c3" stroke-width="0.5" data-role="note"/>
+<path d="M234.72,254.93 L234.72,264.93 L244.72,264.93 Z" fill="#fef9c3" stroke-width="0.5"/>
+<text x="73.00" y="274.70" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">not numbered while paused</text>
+<polyline fill="none" points="152.86,321.28 288.34,321.28 "/>
+<polygon fill="#334155" points="288.34,321.28 279.34,325.78 279.34,316.78 "/>
+<text x="164.86" y="316.53" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">3. fetch</text>
+<polyline fill="none" points="288.34,349.10 152.86,349.10 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="152.86,349.10 161.86,344.60 161.86,353.60 "/>
+<text x="164.86" y="344.35" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">4. data</text>
+</g>
+</svg>

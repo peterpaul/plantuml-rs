@@ -1,0 +1,10 @@
+@startuml
+title Participants displayed by order
+participant Database order 30
+participant Browser order 10
+participant Server order 20
+Browser -> Server: request
+Server -> Database: query
+Database --> Server: rows
+Server --> Browser: response
+@enduml

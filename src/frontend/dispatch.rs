@@ -78,6 +78,11 @@ fn markers(text: &str) -> Marker {
     if text.starts_with("interface ") {
         return Marker::Interface;
     }
+    // Class-kind declarations; `enum -> B` and other arrow statements stay messages.
+    if text.starts_with("abstract class ") || declares(text, "enum") || declares(text, "annotation")
+    {
+        return Marker::One(Family::Class);
+    }
     // `() Name` declares a lollipop interface, which only component blocks accept.
     if let Some(rest) = text.strip_prefix("()")
         && rest.starts_with(char::is_whitespace)

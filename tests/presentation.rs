@@ -182,21 +182,8 @@ fn note_activation_and_ref_fills_follow_the_presentation() {
 }
 
 #[test]
-fn invalid_note_fill_is_rejected() {
-    let options = Options {
-        presentation: Presentation {
-            note_fill: "rebeccapurple".into(),
-            ..Presentation::default()
-        },
-        ..Options::default()
-    };
-    let source = "@startuml\nAlice -> Bob\n@enduml";
-    assert!(render_svg(source, &options).is_err());
-}
-
-#[test]
-fn fill_skinparams_reach_notes_activations_and_refs() {
-    let source = "@startuml\nskinparam backgroundColor #0f172a\nskinparam NoteBackgroundColor #1e293b\nskinparam SequenceLifeLineBackgroundColor #334155\nskinparam SequenceReferenceBackgroundColor #0b1120\nAlice -> Bob: hi\nactivate Bob\nnote over Alice: n\nref over Alice, Bob: r\n@enduml";
+fn dark_palette_skinparams_reach_notes_activations_and_refs() {
+    let source = "@startuml\nskinparam backgroundColor #0f172a\nskinparam defaultFontColor #e2e8f0\nskinparam NoteBackgroundColor #1e293b\nskinparam SequenceLifeLineBackgroundColor #334155\nskinparam SequenceReferenceBackgroundColor #0b1120\nAlice -> Bob: hi\nactivate Bob\nnote over Alice: n\nref over Alice, Bob: r\n@enduml";
     let p = scene(source, Options::default());
     let presentation = p.scenes()[0].presentation();
     assert_eq!(presentation.note_fill, "#1e293b");
@@ -223,4 +210,17 @@ fn invalid_note_skinparam_color_is_a_syntax_error() {
     )
     .unwrap_err();
     assert_eq!(error.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn invalid_note_fill_is_rejected() {
+    let options = Options {
+        presentation: Presentation {
+            note_fill: "rebeccapurple".into(),
+            ..Presentation::default()
+        },
+        ..Options::default()
+    };
+    let source = "@startuml\nAlice -> Bob\n@enduml";
+    assert!(render_svg(source, &options).is_err());
 }

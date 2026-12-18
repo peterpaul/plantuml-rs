@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="251.63" height="347.81" viewBox="0 0 251.63 347.81" role="img">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<g stroke="#94a3b8" stroke-width="1.0" stroke-linejoin="round">
+<rect x="86.96" y="28.00" width="44.34" height="29.64" fill="#1e293b" stroke-width="0.5" data-role="participant"/>
+<text x="93.96" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#e2e8f0" stroke="none" xml:space="preserve">Alice</text>
+<polyline fill="none" points="109.14,57.64 109.14,323.81 " stroke-dasharray="6 4"/>
+<rect x="188.72" y="28.00" width="38.91" height="29.64" fill="#1e293b" stroke-width="0.5" data-role="participant"/>
+<text x="195.72" y="47.67" font-family="Liberation Sans" font-size="14.00" fill="#e2e8f0" stroke="none" xml:space="preserve">Bob</text>
+<polyline fill="none" points="208.17,57.64 208.17,323.81 " stroke-dasharray="6 4"/>
+<rect x="203.17" y="131.82" width="10.00" height="153.99" fill="#334155" stroke-width="0.5" data-role="activation"/>
+<polyline fill="none" points="109.14,123.82 208.17,123.82 "/>
+<polygon fill="#94a3b8" points="208.17,123.82 199.17,128.32 199.17,119.32 "/>
+<text x="121.14" y="119.07" font-family="Liberation Sans" font-size="13.00" fill="#e2e8f0" stroke="none" xml:space="preserve">hi</text>
+<path d="M61.00,155.82 L147.27,155.82 L157.27,165.82 L157.27,190.35 L61.00,190.35 Z" fill="#334155" stroke-width="0.5" data-role="note"/>
+<path d="M147.27,155.82 L147.27,165.82 L157.27,165.82 Z" fill="#334155" stroke-width="0.5"/>
+<text x="73.00" y="175.59" font-family="Liberation Sans" font-size="13.00" fill="#e2e8f0" stroke="none" xml:space="preserve">note on dark</text>
+<rect x="97.14" y="202.35" width="123.03" height="35.64" fill="#0b1120" stroke-width="0.5" data-role="ref"/>
+<text x="105.14" y="223.02" font-family="Liberation Sans" font-size="14.00" fill="#e2e8f0" stroke="none" xml:space="preserve">ref</text>
+<text x="129.48" y="223.02" font-family="Liberation Sans" font-size="14.00" fill="#e2e8f0" stroke="none" xml:space="preserve">shared ref</text>
+<polyline fill="none" points="203.17,269.81 109.14,269.81 " stroke-dasharray="6 4"/>
+<polygon fill="#94a3b8" points="109.14,269.81 118.14,265.31 118.14,274.31 "/>
+<text x="121.14" y="265.06" font-family="Liberation Sans" font-size="13.00" fill="#e2e8f0" stroke="none" xml:space="preserve">reply</text>
+</g>
+</svg>

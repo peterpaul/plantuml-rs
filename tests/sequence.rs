@@ -526,9 +526,8 @@ fn participant_kinds_keep_actor_flag_consistent() {
 }
 
 #[test]
-fn participant_order_clause_is_unsupported() {
-    let error = parse("participant X order 2\nX -> X: x").unwrap_err();
-    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+fn participant_order_clause_is_accepted() {
+    assert!(parse("participant X order 2\nX -> X: x").is_ok());
 }
 
 #[test]
@@ -765,5 +764,96 @@ mod participant_box {
             "label ends at {:.3}, lifeline B at {middle:.3}",
             label.x + label.width
         );
+    }
+}
+
+#[test]
+fn class_kind_keywords_as_participants_keep_message_meaning() {
+    for source in ["enum -> B: x", "annotation --> B: x", "abstract -> B: x"] {
+        let p = parse(source).unwrap_or_else(|e| panic!("{source}: {}", e.message));
+        assert!(
+            matches!(p.diagrams()[0].model, Diagram::Sequence(_)),
+            "{source} left sequence family"
+        );
+    }
+}
+
+fn svg_height(source: &str) -> f64 {
+    let svg = render_svg(source, &Options::default()).unwrap();
+    let xml = String::from_utf8_lossy(&svg[0].bytes).into_owned();
+    let start = xml.find("height=\"").unwrap() + "height=\"".len();
+    let end = start + xml[start..].find('"').unwrap();
+    xml[start..end].parse().unwrap()
+}
+
+#[test]
+fn spacer_adds_vertical_space_between_rows() {
+    let plain = "@startuml\nA -> B: one\nA -> B: two\n@enduml";
+    let spaced = "@startuml\nA -> B: one\n|||\nA -> B: two\n@enduml";
+    assert!(parse("A -> B: one\n|||\nA -> B: two").is_ok());
+    assert!(svg_height(spaced) > svg_height(plain));
+}
+
+#[test]
+fn spacer_must_be_exactly_three_bars() {
+    for text in [
+        "A -> B: one\n||\nA -> B: two",
+        "A -> B: one\n|||x\nA -> B: two",
+        "A -> B: one\n||||\nA -> B: two",
+    ] {
+        assert!(parse(text).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn autonumber_stop_pauses_and_resume_continues_the_count() {
+    let p = parse(
+        "autonumber\nA -> B: one\nautonumber stop\nA -> B: hidden\nautonumber resume\nA -> B: two",
+    )
+    .unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let numbers: Vec<_> = s
+        .events
+        .iter()
+        .filter_map(|e| match &e.kind {
+            SequenceEventKind::Message { number, .. } => Some(*number),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(numbers, vec![Some(1), None, Some(2)]);
+}
+
+#[test]
+fn autonumber_stop_leaves_returns_unnumbered() {
+    let p = parse("autonumber\nA -> B: call\nautonumber stop\nreturn done").unwrap();
+    let Diagram::Sequence(s) = &p.diagrams()[0].model else {
+        panic!("wrong family")
+    };
+    let last = s.events.last().unwrap();
+    assert!(matches!(
+        &last.kind,
+        SequenceEventKind::Message {
+            number: None,
+            dashed: true,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn autonumber_resume_without_numbering_is_syntax() {
+    let err = parse("autonumber resume\nA -> B: x").unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::Syntax);
+}
+
+#[test]
+fn autonumber_stop_and_resume_reject_arguments() {
+    for text in [
+        "autonumber stop 5\nA -> B: x",
+        "autonumber\nautonumber resume 5\nA -> B: x",
+    ] {
+        assert!(parse(text).is_err(), "{text}");
     }
 }

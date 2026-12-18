@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300.70" height="300.93" viewBox="0 0 300.70 300.93" role="img">
+<rect width="100%" height="100%" fill="white"/>
+<g stroke="#334155" stroke-width="1.0" stroke-linejoin="round">
+<text x="46.09" y="40.67" font-family="Liberation Sans" font-size="14.00" font-weight="bold" fill="#0f172a" stroke="none" xml:space="preserve">Participants displayed by order</text>
+<rect x="55.00" y="67.64" width="65.34" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="62.00" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Browser</text>
+<polyline fill="none" points="87.67,97.28 87.67,276.93 " stroke-dasharray="6 4"/>
+<rect x="137.53" y="67.64" width="55.23" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="144.53" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Server</text>
+<polyline fill="none" points="165.15,97.28 165.15,276.93 " stroke-dasharray="6 4"/>
+<rect x="202.77" y="67.64" width="73.93" height="29.64" fill="#eff6ff" stroke-width="0.5" data-role="participant"/>
+<text x="209.77" y="87.31" font-family="Liberation Sans" font-size="14.00" fill="#0f172a" stroke="none" xml:space="preserve">Database</text>
+<polyline fill="none" points="239.73,97.28 239.73,276.93 " stroke-dasharray="6 4"/>
+<polyline fill="none" points="87.67,163.46 165.15,163.46 "/>
+<polygon fill="#334155" points="165.15,163.46 156.15,167.96 156.15,158.96 "/>
+<text x="99.67" y="158.71" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">request</text>
+<polyline fill="none" points="165.15,191.29 239.73,191.29 "/>
+<polygon fill="#334155" points="239.73,191.29 230.73,195.79 230.73,186.79 "/>
+<text x="177.15" y="186.54" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">query</text>
+<polyline fill="none" points="239.73,219.11 165.15,219.11 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="165.15,219.11 174.15,214.61 174.15,223.61 "/>
+<text x="177.15" y="214.36" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">rows</text>
+<polyline fill="none" points="165.15,246.93 87.67,246.93 " stroke-dasharray="6 4"/>
+<polygon fill="#334155" points="87.67,246.93 96.67,242.43 96.67,251.43 "/>
+<text x="99.67" y="242.18" font-family="Liberation Sans" font-size="13.00" fill="#0f172a" stroke="none" xml:space="preserve">response</text>
+</g>
+</svg>

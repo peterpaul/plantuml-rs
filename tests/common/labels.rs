@@ -3,7 +3,8 @@
 //! Owned scenes (the rules of [`scene_label_report`], used by every example measurement): each
 //! text carries the scene owner recorded by layout (`Scene::owners`, see
 //! `docs/superpowers/plans/2026-12-16-label-owners.md`).
-//! - `Title` texts are titles; `Node`, `Group`, `Note` and `Legend` texts are containers. Both are
+//! - `Title` texts are titles; `Node`, `Group`, `ParticipantGroup`, `Note` and `Legend` texts are
+//!   containers. Both are
 //!   skipped and counted.
 //! - Texts owned by `EdgeLabel(i)` or `EndpointLabel { .. }` are labels. All texts with one owner
 //!   form one label: one rectangle (union) and one adjacency value, ordered by first primitive.
@@ -460,9 +461,13 @@ pub fn owned_label_report(prims: &[Primitive], owners: &[Option<Owner>]) -> Labe
         match owner_at(i) {
             None => report.unowned += 1,
             Some(Owner::Title) => report.titles += 1,
-            Some(Owner::Node(_) | Owner::Group(_) | Owner::Note(_) | Owner::Legend) => {
-                report.containers += 1
-            }
+            Some(
+                Owner::Node(_)
+                | Owner::Group(_)
+                | Owner::ParticipantGroup(_)
+                | Owner::Note(_)
+                | Owner::Legend,
+            ) => report.containers += 1,
             Some(owner @ (Owner::EdgeLabel(_) | Owner::EndpointLabel { .. })) => {
                 match slot.get(&owner) {
                     Some(&k) => {

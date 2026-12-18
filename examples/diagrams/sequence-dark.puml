@@ -1,0 +1,15 @@
+@startuml
+skinparam backgroundColor #0f172a
+skinparam defaultFontColor #e2e8f0
+skinparam ArrowColor #94a3b8
+skinparam NodeBackgroundColor #1e293b
+skinparam NoteBackgroundColor #334155
+skinparam SequenceLifeLineBackgroundColor #334155
+skinparam SequenceReferenceBackgroundColor #0b1120
+Alice -> Bob: hi
+activate Bob
+note over Alice: note on dark
+ref over Alice, Bob: shared ref
+Bob --> Alice: reply
+deactivate Bob
+@enduml

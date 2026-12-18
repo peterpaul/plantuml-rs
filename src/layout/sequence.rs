@@ -1,7 +1,7 @@
 use super::{arrow, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Owner, ParticipantKind, Primitive, Scene, Sequence,
+    Bounds, Diagnostic, Limits, Owner, ParticipantKind, Primitive, Scene, Sequence, SequenceEvent,
     SequenceEventKind as Event, TextMeasurer,
 };
 
@@ -14,6 +14,10 @@ const BOX_PAD_X: f64 = 14.0;
 const BOX_PAD_Y: f64 = 10.0;
 /// Free space between two adjacent participant boxes (PlantUML 1.2026.10 measures 10).
 const BOX_GAP: f64 = 10.0;
+/// Space between a `box` frame and the participant headers it surrounds.
+const GROUP_PAD: f64 = 10.0;
+/// Vertical space reserved above the headers for a group title, around the title's height.
+const GROUP_TITLE_PAD: f64 = 16.0;
 /// Clear space between a message label's end and the next lifeline it must not touch.
 const LABEL_CLEARANCE: f64 = 24.0;
 /// Extra row height above a one-line message label, so that consecutive messages are 28.95
@@ -146,6 +150,20 @@ pub(crate) fn layout(
         }
     }
     let mut constraints = vec![Vec::new(); n];
+    // A group title must fit inside its frame: a single participant widens to the title, and a
+    // span of participants keeps its first and last lifelines apart by the title plus padding.
+    let mut group_start = vec![false; n];
+    let mut group_end = vec![false; n];
+    for g in &s.groups {
+        group_start[g.first] = true;
+        group_end[g.last] = true;
+        let (title_w, _) = text::dimensions(m, &g.title)?;
+        if g.first == g.last {
+            widths[g.first] = widths[g.first].max(title_w);
+        } else {
+            constraints[g.last].push((g.first, title_w + 2.0 * GROUP_PAD));
+        }
+    }
     // Room needed left of the first lifeline and right of the last one by side notes.
     let mut lead = 0.0_f64;
     let mut reach = 0.0_f64;
@@ -211,11 +229,14 @@ pub(crate) fn layout(
         x[i] = if i == 0 {
             (widths[i] / 2.0 + 55.0).max(lead)
         } else {
+            let frames =
+                f64::from(u8::from(group_end[i - 1]) + u8::from(group_start[i])) * GROUP_PAD;
             x[i - 1]
                 + widths[i - 1] / 2.0
                 + widths[i] / 2.0
                 + BOX_GAP
                 + max_depth[i - 1] as f64 * 5.0
+                + frames
         };
         for &(left, gap) in &constraints[i] {
             x[i] = x[i].max(x[left] + gap);
@@ -229,11 +250,20 @@ pub(crate) fn layout(
         })?;
         top += text::dimensions(m, title)?.1 + 20.0;
     }
+    // Group frames start here and run down to the bottom of the lifelines.
+    let frame_top = top;
+    if !s.groups.is_empty() {
+        let mut title_h = 0.0_f64;
+        for g in &s.groups {
+            title_h = title_h.max(text::dimensions(m, &g.title)?.1);
+        }
+        top += title_h + GROUP_TITLE_PAD;
+    }
     // The header band above the first message. Participant boxes are drawn at their own size.
     let header_height = heights.iter().copied().fold(40.0, f64::max);
     let lifeline_top = top + header_height + 12.0;
     let mut y = lifeline_top + 24.0;
-    let mut events = Vec::new();
+    let mut events: Vec<(&SequenceEvent, f64, f64)> = Vec::new();
     for e in &s.events {
         let h = match &e.kind {
             Event::Message {
@@ -259,12 +289,31 @@ pub(crate) fn layout(
             | Event::Else(label) => text::dimensions(m, label)?.1 + 28.0,
             // A created header and the space below it before the next row.
             Event::Create(_) => header_height + 12.0,
+            // `|||` is one plain row of space.
+            Event::Spacer => 24.0,
             Event::Delay(label) if label.is_empty() => 40.0,
             Event::Delay(label) => text::dimensions(m, label)?.1 + 40.0,
             _ => 24.0,
         };
-        events.push((e, y, h));
-        y += h;
+        // A parallel message shares the row of the message before it; the row is as tall as its
+        // tallest message. Without a preceding message it is an ordinary row.
+        let shared_row = match (&e.kind, events.last_mut()) {
+            (Event::Message { parallel: true, .. }, Some(prev)) => {
+                prev.2 = prev.2.max(h);
+                Some((prev.1, prev.2))
+            }
+            _ => None,
+        };
+        match shared_row {
+            Some((row_y, row_h)) => {
+                events.push((e, row_y, row_h));
+                y = row_y + row_h;
+            }
+            None => {
+                events.push((e, y, h));
+                y += h;
+            }
+        }
     }
     let bottom = y + 22.0;
     // Lifecycle rows: a created header starts at its `create` row, a destroyed lifeline ends at
@@ -415,6 +464,7 @@ pub(crate) fn layout(
                 dashed,
                 label,
                 number,
+                ..
             } => {
                 let label = message_label(label, *number);
                 let yy = y + h - 8.0 - if from == to { 18.0 } else { 0.0 };
@@ -561,6 +611,8 @@ pub(crate) fn layout(
                     })?;
                 }
             }
+            // Drawn as empty space; the row height above reserves it.
+            Event::Spacer => {}
             Event::Ref { first, last, label } => {
                 let (w, hh) = text::dimensions(m, label)?;
                 let lo = x[*first].min(x[*last]);
@@ -600,6 +652,33 @@ pub(crate) fn layout(
                 })?;
             }
         }
+    }
+    for (index, g) in s.groups.iter().enumerate() {
+        let left = x[g.first] - widths[g.first] / 2.0 - GROUP_PAD;
+        let right = x[g.last] + widths[g.last] / 2.0 + GROUP_PAD;
+        scene.with_owner(Owner::ParticipantGroup(index), |scene| {
+            scene.rect(
+                Bounds {
+                    x: left,
+                    y: frame_top,
+                    width: right - left,
+                    height: bottom - frame_top,
+                },
+                "none",
+                "participant-group",
+            )?;
+            if !g.title.is_empty() {
+                let (title_w, _) = text::dimensions(m, &g.title)?;
+                text::draw(
+                    scene,
+                    m,
+                    &g.title,
+                    (left + right) / 2.0 - title_w / 2.0,
+                    frame_top + 4.0,
+                )?;
+            }
+            Ok(())
+        })?;
     }
     Ok(scene)
 }

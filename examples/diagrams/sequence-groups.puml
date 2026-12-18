@@ -1,0 +1,17 @@
+@startuml
+title Participant groups
+box "Frontend"
+participant Browser
+participant App
+end box
+box "Backend"
+participant API
+participant Database
+end box
+Browser -> App: open page
+App -> API: load data
+API -> Database: query
+Database --> API: rows
+API --> App: json
+App --> Browser: html
+@enduml

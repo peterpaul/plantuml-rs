@@ -158,6 +158,8 @@ pub enum Owner {
     Edge(usize),
     /// The main label of an edge.
     EdgeLabel(usize),
+    /// A sequence `box` frame and its title, by group index.
+    ParticipantGroup(usize),
     /// Cardinality or role text at one end of an edge. `node` is the node attached to that end,
     /// or `None` when the end attaches to a group or border.
     EndpointLabel {
