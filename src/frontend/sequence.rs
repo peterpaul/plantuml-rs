@@ -52,6 +52,43 @@ fn return_label(text: &str) -> Option<&str> {
     Some(rest.trim())
 }
 
+/// `box [title]` opens a participant group. A participant named `box` (`box -> B: x`) is a
+/// message, so an arrow keeps the statement a message.
+fn box_title(text: &str) -> Option<&str> {
+    let rest = text.strip_prefix("box")?;
+    if !rest.is_empty() && !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    if syntax::relation(text, ARROWS).is_some() {
+        return None;
+    }
+    Some(rest.trim())
+}
+
+/// Parses the title of a `box` header: an optional quoted or bare title. Colors and anything
+/// else after the title are unsupported.
+fn box_header_title(rest: &str) -> Result<String, Diagnostic> {
+    let color = || {
+        Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "box colors are unsupported",
+        )
+    };
+    if let Some(quoted) = rest.strip_prefix('"') {
+        let close = quoted.find('"').ok_or_else(|| {
+            Diagnostic::new(DiagnosticCode::Syntax, "box title requires closing quote")
+        })?;
+        if !quoted[close + 1..].trim().is_empty() {
+            return Err(color());
+        }
+        return Ok(quoted[..close].to_owned());
+    }
+    if rest.contains('#') {
+        return Err(color());
+    }
+    Ok(rest.to_owned())
+}
+
 /// Consumes the next autonumber value, if numbering is active.
 fn take_number(numbering: &mut Option<(u64, u64)>) -> Result<Option<u64>, Diagnostic> {
     let Some((value, step)) = *numbering else {
@@ -186,6 +223,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     // Unanswered messages as (caller, callee), most recent last; `return` pops one.
     let mut pending: Vec<(usize, usize)> = Vec::new();
     let mut note: Option<(NoteTarget, Vec<String>, super::blocks::SourceLine)> = None;
+    // `box` groups: finished groups, and the open box as (title, first participant, origin).
+    let mut groups: Vec<crate::ParticipantGroup> = Vec::new();
+    let mut open_box: Option<(String, usize, super::blocks::SourceLine)> = None;
     for line in block.lines {
         let text = line.text.trim();
         if let Some((target, label, origin)) = &mut note {
@@ -205,6 +245,44 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             continue;
         }
         let parsed = (|| -> Result<(), Diagnostic> {
+            if text == "end box" {
+                let (title, first, _) = open_box.take().ok_or_else(|| {
+                    Diagnostic::new(DiagnosticCode::Syntax, "end box without box")
+                })?;
+                if participants.len() == first {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::Syntax,
+                        "box requires at least one participant",
+                    ));
+                }
+                groups.push(crate::ParticipantGroup {
+                    title,
+                    first,
+                    last: participants.len() - 1,
+                });
+                return Ok(());
+            }
+            if open_box.is_some() {
+                if box_title(text).is_some() {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "nested box is unsupported",
+                    ));
+                }
+                if !PARTICIPANT_KEYWORDS
+                    .iter()
+                    .any(|(prefix, _)| text.starts_with(prefix))
+                {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::UnsupportedFeature,
+                        "only participant declarations are allowed inside box",
+                    ));
+                }
+            } else if let Some(rest) = box_title(text) {
+                let title = box_header_title(rest)?;
+                open_box = Some((title, participants.len(), line.clone()));
+                return Ok(());
+            }
             // `&` makes a message share the row of the one before it. Only a message may follow
             // `&`, and only after another message.
             let (parallel, text) = match text.strip_prefix('&') {
@@ -493,6 +571,9 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
     if let Some((_, _, origin)) = note {
         return Err(origin.error(DiagnosticCode::Syntax, "unclosed note"));
     }
+    if let Some((_, _, origin)) = open_box {
+        return Err(origin.error(DiagnosticCode::Syntax, "unclosed box"));
+    }
     if participants.is_empty() {
         return Err(Diagnostic::new(
             DiagnosticCode::Syntax,
@@ -506,6 +587,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         model: Diagram::Sequence(Sequence {
             participants,
             events,
+            groups,
         }),
     })
 }

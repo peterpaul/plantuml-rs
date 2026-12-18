@@ -139,6 +139,9 @@ pub(crate) fn decode_labels(d: &mut CompiledDiagram) {
     }
     match &mut d.model {
         Diagram::Sequence(s) => {
+            for g in &mut s.groups {
+                g.title = decode(&g.title);
+            }
             for e in &mut s.events {
                 match &mut e.kind {
                     Event::Message { label, .. }

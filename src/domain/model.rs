@@ -57,6 +57,15 @@ pub struct Participant {
 pub struct Sequence {
     pub participants: Vec<Participant>,
     pub events: Vec<SequenceEvent>,
+    /// `box ... end box` groups in declaration order; their participants are contiguous.
+    pub groups: Vec<ParticipantGroup>,
+}
+/// A `box "Title" ... end box` around participants `first..=last`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParticipantGroup {
+    pub title: String,
+    pub first: usize,
+    pub last: usize,
 }
 #[derive(Debug)]
 pub struct SequenceEvent {
