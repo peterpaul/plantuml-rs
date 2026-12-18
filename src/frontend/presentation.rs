@@ -87,6 +87,9 @@ pub(crate) fn extract(
                 // One line color also draws node outlines (D5); see docs/compatibility.md.
                 "arrowcolor" => presentation.line_color = value.into(),
                 "nodebackgroundcolor" => presentation.node_fill = value.into(),
+                "notebackgroundcolor" => presentation.note_fill = value.into(),
+                "sequencelifelinebackgroundcolor" => presentation.activation_fill = value.into(),
+                "sequencereferencebackgroundcolor" => presentation.frame_fill = value.into(),
                 _ => {
                     return Err(line.error(
                         DiagnosticCode::UnsupportedFeature,
