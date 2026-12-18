@@ -31,6 +31,7 @@ impl<'a, M: TextMeasurer> TextLayout<'a, M> {
             presentation,
             style: TextStyle {
                 size: presentation.font_size,
+                family: presentation.font_family.clone(),
                 color: presentation.text_color.clone(),
                 ..TextStyle::default()
             },

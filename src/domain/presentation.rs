@@ -3,6 +3,9 @@ use crate::{Diagnostic, DiagnosticCode};
 #[derive(Clone, Debug)]
 pub struct Presentation {
     pub font_size: f64,
+    /// CSS font-family list for every text run in SVG output, stored as given. Measurement
+    /// still uses the bundled Liberation Sans faces (see `docs/compatibility.md`).
+    pub font_family: String,
     pub text_color: String,
     pub node_fill: String,
     pub line_color: String,
@@ -15,6 +18,7 @@ impl Default for Presentation {
     fn default() -> Self {
         Self {
             font_size: 14.0,
+            font_family: "Liberation Sans".into(),
             text_color: "#0f172a".into(),
             node_fill: "#eff6ff".into(),
             line_color: "#334155".into(),
@@ -31,6 +35,12 @@ impl Presentation {
             return Err(Diagnostic::new(
                 DiagnosticCode::Syntax,
                 "font size must be finite and between 4 and 256",
+            ));
+        }
+        if self.font_family.trim().is_empty() {
+            return Err(Diagnostic::new(
+                DiagnosticCode::Syntax,
+                "font family must not be empty",
             ));
         }
         for color in [
