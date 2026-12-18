@@ -72,6 +72,8 @@ pub enum SequenceEventKind {
         dashed: bool,
         label: String,
         number: Option<u64>,
+        /// `&` prefix: drawn on the row of the preceding message.
+        parallel: bool,
     },
     Activate(usize),
     Deactivate(usize),

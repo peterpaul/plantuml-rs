@@ -1,7 +1,7 @@
 use super::{arrow, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, Limits, Owner, ParticipantKind, Primitive, Scene, Sequence,
+    Bounds, Diagnostic, Limits, Owner, ParticipantKind, Primitive, Scene, Sequence, SequenceEvent,
     SequenceEventKind as Event, TextMeasurer,
 };
 
@@ -233,7 +233,7 @@ pub(crate) fn layout(
     let header_height = heights.iter().copied().fold(40.0, f64::max);
     let lifeline_top = top + header_height + 12.0;
     let mut y = lifeline_top + 24.0;
-    let mut events = Vec::new();
+    let mut events: Vec<(&SequenceEvent, f64, f64)> = Vec::new();
     for e in &s.events {
         let h = match &e.kind {
             Event::Message {
@@ -265,8 +265,25 @@ pub(crate) fn layout(
             Event::Delay(label) => text::dimensions(m, label)?.1 + 40.0,
             _ => 24.0,
         };
-        events.push((e, y, h));
-        y += h;
+        // A parallel message shares the row of the message before it; the row is as tall as its
+        // tallest message. Without a preceding message it is an ordinary row.
+        let shared_row = match (&e.kind, events.last_mut()) {
+            (Event::Message { parallel: true, .. }, Some(prev)) => {
+                prev.2 = prev.2.max(h);
+                Some((prev.1, prev.2))
+            }
+            _ => None,
+        };
+        match shared_row {
+            Some((row_y, row_h)) => {
+                events.push((e, row_y, row_h));
+                y = row_y + row_h;
+            }
+            None => {
+                events.push((e, y, h));
+                y += h;
+            }
+        }
     }
     let bottom = y + 22.0;
     // Lifecycle rows: a created header starts at its `create` row, a destroyed lifeline ends at
@@ -417,6 +434,7 @@ pub(crate) fn layout(
                 dashed,
                 label,
                 number,
+                ..
             } => {
                 let label = message_label(label, *number);
                 let yy = y + h - 8.0 - if from == to { 18.0 } else { 0.0 };

@@ -205,6 +205,34 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             continue;
         }
         let parsed = (|| -> Result<(), Diagnostic> {
+            // `&` makes a message share the row of the one before it. Only a message may follow
+            // `&`, and only after another message.
+            let (parallel, text) = match text.strip_prefix('&') {
+                None => (false, text),
+                Some(rest) => {
+                    let rest = rest.trim();
+                    let (head, _) = syntax::split_label(rest);
+                    if syntax::relation(head, ARROWS).is_none() {
+                        return Err(Diagnostic::new(
+                            DiagnosticCode::UnsupportedFeature,
+                            "parallel prefix applies to messages only",
+                        ));
+                    }
+                    if !matches!(
+                        events.last(),
+                        Some(SequenceEvent {
+                            kind: Event::Message { .. },
+                            ..
+                        })
+                    ) {
+                        return Err(Diagnostic::new(
+                            DiagnosticCode::Syntax,
+                            "parallel message needs a preceding message",
+                        ));
+                    }
+                    (true, rest)
+                }
+            };
             if text == "autonumber" || text.starts_with("autonumber ") {
                 let values: Vec<_> = text.split_whitespace().skip(1).collect();
                 match values.as_slice() {
@@ -420,6 +448,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     to: caller,
                     dashed: true,
                     label: label.into(),
+                    parallel: false,
                 }
             } else {
                 let (head, label) = syntax::split_label(text);
@@ -444,6 +473,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
                     to,
                     dashed: arrow.contains("--"),
                     label: label.into(),
+                    parallel,
                 }
             };
             budget.charge()?;
