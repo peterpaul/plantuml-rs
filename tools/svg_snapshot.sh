@@ -3,7 +3,8 @@
 #
 # Usage: tools/svg_snapshot.sh <cli-binary> <out-dir>
 #
-# Renders every examples/diagrams/*.puml and tests/reference/**/*.puml through the
+# Renders every examples/diagrams/*.puml and tests/reference/**/*.puml (excluding
+# tests/reference/dot-engine/, dot-engine reference material) through the
 # given plantuml-rs CLI (one process per input, `--output-dir`, default text diagnostics)
 # and writes into <out-dir>:
 #   svg/<input path without .puml>/<stem>-<n>.svg   rendered diagrams
@@ -43,7 +44,8 @@ cd -- "$root"
 export LC_ALL=C
 
 mapfile -d '' inputs < <(
-    find examples/diagrams tests/reference -type f -name '*.puml' -print0 | sort -z
+    find examples/diagrams tests/reference -type f -name '*.puml' \
+        -not -path 'tests/reference/dot-engine/*' -print0 | sort -z
 )
 if [[ ${#inputs[@]} -eq 0 ]]; then
     echo "error: no .puml inputs found under $root" >&2

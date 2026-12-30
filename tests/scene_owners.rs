@@ -10,8 +10,10 @@ use std::path::{Path, PathBuf};
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 /// Every `.puml` file under `examples/diagrams` and `tests/reference`, sorted by path.
+/// The `dot-engine` subdirectory of `tests/reference` is excluded: those fixtures are
+/// dot-engine reference material, not orthogonal quality fixtures.
 fn fixtures() -> Vec<PathBuf> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    fn walk(dir: &Path, skip_dir: Option<&str>, out: &mut Vec<PathBuf>) {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
             .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
             .map(|e| e.unwrap().path())
@@ -19,15 +21,22 @@ fn fixtures() -> Vec<PathBuf> {
         entries.sort();
         for path in entries {
             if path.is_dir() {
-                walk(&path, out);
+                let skipped = skip_dir.is_some_and(|s| path.file_name().is_some_and(|n| n == s));
+                if !skipped {
+                    walk(&path, skip_dir, out);
+                }
             } else if path.extension().is_some_and(|x| x == "puml") {
                 out.push(path);
             }
         }
     }
     let mut out = Vec::new();
-    walk(&Path::new(ROOT).join("examples/diagrams"), &mut out);
-    walk(&Path::new(ROOT).join("tests/reference"), &mut out);
+    walk(&Path::new(ROOT).join("examples/diagrams"), None, &mut out);
+    walk(
+        &Path::new(ROOT).join("tests/reference"),
+        Some("dot-engine"),
+        &mut out,
+    );
     out
 }
 

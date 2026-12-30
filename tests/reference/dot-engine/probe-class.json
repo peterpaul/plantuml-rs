@@ -1,0 +1,79 @@
+{
+  "source": "probe-class.puml",
+  "source_sha256": "d6f7b0bd997afde7a309b67cd932262e899eb341eb6c1da5f229c720f1e1c285",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "x": 8.94,
+      "y": 7.0,
+      "width": 41.579,
+      "height": 65.609
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "x": 7.0,
+      "y": 132.61,
+      "width": 45.455,
+      "height": 65.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            29.73,
+            72.96
+          ],
+          "segments": [
+            [
+              29.73,
+              91.27,
+              29.73,
+              109.14,
+              29.73,
+              127.42
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "A",
+      "x": 38.073,
+      "y": 28.729,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "hello",
+      "x": 14.94,
+      "y": 57.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 38.264,
+      "y": 154.339,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "world",
+      "x": 13.0,
+      "y": 183.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    }
+  ]
+}

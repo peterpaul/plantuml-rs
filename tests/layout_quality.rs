@@ -28,8 +28,9 @@ fn example_names() -> Vec<String> {
     names
 }
 
-/// Every `.puml` under `tests/reference`, as repository-relative paths in sorted order.
-/// The directory walk is iterative (explicit stack).
+/// Every `.puml` under `tests/reference` except the `dot-engine` subdirectory (dot-engine
+/// reference material is not an orthogonal quality fixture), as repository-relative paths in
+/// sorted order. The directory walk is iterative (explicit stack).
 fn reference_fixtures() -> Vec<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut found: Vec<PathBuf> = Vec::new();
@@ -38,7 +39,9 @@ fn reference_fixtures() -> Vec<String> {
         for entry in std::fs::read_dir(&dir).unwrap() {
             let path = entry.unwrap().path();
             if path.is_dir() {
-                stack.push(path);
+                if path.file_name().is_none_or(|n| n != "dot-engine") {
+                    stack.push(path);
+                }
             } else if path.extension().is_some_and(|x| x == "puml") {
                 found.push(path);
             }
