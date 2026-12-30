@@ -86,6 +86,15 @@ pub enum Primitive {
         points: Vec<Point>,
         dashed: bool,
     },
+    /// A cubic Bézier route. `start` is the first point; each entry in `segments` is one `C`
+    /// command's three control points.
+    ///
+    /// Added before 1.0; exhaustive matches need a new arm.
+    Bezier {
+        start: Point,
+        segments: Vec<[Point; 3]>,
+        dashed: bool,
+    },
     Polygon {
         points: Vec<Point>,
         fill: String,
@@ -109,6 +118,22 @@ impl Primitive {
                 let y = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
                 let right = points.iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
                 let bottom = points.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
+                Bounds {
+                    x,
+                    y,
+                    width: right - x,
+                    height: bottom - y,
+                }
+            }
+            Self::Bezier {
+                start, segments, ..
+            } => {
+                let hull = std::iter::once(*start)
+                    .chain(segments.iter().flat_map(|segment| segment.iter().copied()));
+                let x = hull.clone().map(|p| p.x).fold(f64::INFINITY, f64::min);
+                let y = hull.clone().map(|p| p.y).fold(f64::INFINITY, f64::min);
+                let right = hull.clone().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
+                let bottom = hull.map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
                 Bounds {
                     x,
                     y,
@@ -371,5 +396,44 @@ mod tests {
         assert!(rejected.is_err());
         assert_eq!(scene.primitives().len(), 1);
         assert_eq!(scene.owners(), &[None][..]);
+    }
+
+    #[test]
+    fn bezier_bounds_cover_control_hull() {
+        let bezier = Primitive::Bezier {
+            start: pt(2.0, 3.0),
+            segments: vec![
+                [pt(1.0, 5.0), pt(4.0, -1.0), pt(6.0, 2.0)],
+                [pt(8.0, 7.0), pt(3.0, 9.0), pt(5.0, 4.0)],
+            ],
+            dashed: false,
+        };
+        // Control hull: x spans [1, 8] and y spans [-1, 9] over start plus every segment point.
+        assert_eq!(
+            bezier.bounds(),
+            Bounds {
+                x: 1.0,
+                y: -1.0,
+                width: 7.0,
+                height: 10.0,
+            }
+        );
+    }
+
+    #[test]
+    fn bezier_beyond_primitive_limit_is_rejected() {
+        let limits = Limits {
+            primitives: 1,
+            ..Limits::default()
+        };
+        let mut scene = Scene::new(&limits, &Presentation::default());
+        scene.push(line()).unwrap();
+        let rejected = scene.push(Primitive::Bezier {
+            start: pt(0.0, 0.0),
+            segments: vec![[pt(1.0, 1.0), pt(2.0, 2.0), pt(3.0, 3.0)]],
+            dashed: false,
+        });
+        assert!(rejected.is_err());
+        assert_eq!(scene.primitives().len(), 1);
     }
 }
