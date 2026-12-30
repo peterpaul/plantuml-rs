@@ -185,8 +185,12 @@ below was verified numerically against the generated DOT/SVG; values quoted are 
   genericH) = 32 for single-line names without stereotype/generic. Verified: `Order`
   (header-only) 67.786 × 48 with empty body.
 - Stereotype blocks (`<<stereo>>`) are NOT implemented in the model/parser path; `emit`
-  returns `UnsupportedFeature` for any node with `stereotype` set. (Parser keeps
-  `stereotype = None` for `annotation`, so annotations are DOT-plain.)
+  returns `UnsupportedFeature` for any node with `stereotype` set. The parser sets
+  `stereotype = Some("annotation")` for the `annotation` keyword, so annotation diagrams
+  are rejected by this guard (annotations carry an unimplemented `«annotation»` caption).
+  *(2026-12-30 correction: an earlier revision of this record claimed the parser kept
+  `stereotype = None` for `annotation` and that annotations were DOT-plain; that was
+  factually wrong — see the Task 6 fix-round subsection below.)*
 - Members: display text strips `{method}`/`{field}` tags (case-insensitive), then
   `{static|classifier|abstract}` tags, then trims; empty → `" "`. Leading `+`/`-`/`#`/`~`
   becomes the visibility sign, stripped from display (`classAttributeIconSize = 10` default
@@ -269,10 +273,47 @@ No `splines` line in NORMAL mode. DEFAULT version behaves identically for this c
 ### Known gaps (recorded, outside the acceptance set)
 
 - URLs in member lines: only the conservative `[[...]]`-suffix strip is implemented.
-- Stereotype blocks and generics: not modeled; `emit` rejects explicit stereotypes.
+- Stereotype blocks and generics: not modeled; `emit` rejects explicit stereotypes and
+  `annotation` declarations (the parser gives annotations a `«annotation»` stereotype).
+- Non-default `defaultFontSize`: rejected with `UnsupportedFeature` (node geometry is not
+  reproducible at other sizes — see the Task 6 fix-round subsection below).
 - `length = 1` hidden links, inverted links, KAL links: absent from the model; the
   corresponding jar code paths (`printCluster1`, `lines0`, `kalWidth`) emit nothing for
   class diagrams built by this parser.
+
+### Task 6 fix round (2026-12-30): font size, class kind, annotation stereotype
+
+Three review findings were re-probed against the pinned jar (`plantuml.jar`
+`e9bc9e6b…`, JDK openjdk 21.0.13.1, `ReferenceDriver.java`) and resolved:
+
+- **Explicit non-default `defaultFontSize` is rejected (Finding 1).** Probed explicit
+  `skinparam defaultFontSize N` for N ∈ {13, 14, 15, 16, 20} on `class A / class B /
+  A --> B : hello`. Edge/cardinality label HEIGHT follows `trunc(2576/2048·N + 2)` exactly
+  (13→18, 14→19, 15→20, 16→22, 20→27), but the jar's AWT rasterization of the node name
+  deviates from the native linear width table at non-default sizes: node width for `A` was
+  38.67 px at N=13 (linear model predicts 40.67), 39.34 px at N=14 (model 41.34, and ≠ the
+  implicit default's 41.34), 47.34 px at N=20 (model 45.34); N=15/16 happened to match
+  (42.00/42.67). Node-box geometry is therefore not reproducible at non-default sizes, so
+  `emit` now returns `UnsupportedFeature` for any `font_size != 14.0` (spec: a construct
+  whose DOT cannot be reproduced must raise `UnsupportedFeature`, never a silently
+  different layout). Explicit-14 stays indistinguishable from the implicit default in the
+  resolved model and is treated as implicit — a documented, undetectable gap. Unit test:
+  `emit_rejects_non_default_font_size`.
+- **Class kind is DOT-invariant (Finding 3).** Probed `class`, `abstract class`, `enum`,
+  `interface`, and `annotation` declarations with matched members: the jar emits
+  byte-identical node geometry for all five (`width=1.139174,height=1.155816` for the probe
+  body), with no stereotype/caption block or kind-specific edge/node attribute. `emit`
+  already renders every kind as a plain `shape=rect` box; this is now pinned by
+  `emit_class_kind_is_geometry_invariant`. `annotation` remains rejected — by the parser's
+  `«annotation»` stereotype guard, not by geometry.
+- **Annotation stereotype record corrected (Finding 2).** The earlier claim that the parser
+  keeps `stereotype = None` for `annotation` was wrong: `src/frontend/classes.rs` sets
+  `stereotype = Some("annotation")`, so annotation diagrams hit the stereotype guard. The
+  record above now reflects this.
+
+Note: the reference driver does not write a svek-DOT trace for a diagram with a single
+isolated root node and no edges; kind probes therefore each carry a companion edge. This is
+a pre-existing driver quirk, unrelated to the emitter.
 
 ## Generation records
 

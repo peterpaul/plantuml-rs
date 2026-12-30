@@ -9,18 +9,27 @@
 //!
 //! Known gaps (recorded in EVIDENCE.md): member-line URLs are stripped conservatively
 //! (the full `UrlBuilder` grammar is not reproduced); guillemet normalization is
-//! identity; edge/cardinality labels use a fixed size of 13 (the jar's implicit arrow
-//! style default), which matches the pinned corpus but not explicit non-default
-//! diagram font sizes.
+//! identity; only the default diagram font size (14) is reproduced — explicit
+//! non-default sizes are rejected with `UnsupportedFeature` rather than emitted as a
+//! silently different layout (see [`DEFAULT_FONT_SIZE`]).
 
 use crate::domain::model::{ClassDiagram, ClassNode, ClassRelation, GraphDirection};
 use crate::layout::font_metrics;
 use crate::{Diagnostic, DiagnosticCode};
 
-/// Edge-label font size. The jar's arrow style carries an implicit `FontSize` default
-/// of 13 that applies while the diagram font size is the implicit default (14); a
-/// resolved model cannot distinguish explicit from implicit sizes, so 13 matches the
-/// pinned corpus and the orthogonal layout's `role(13.0)` convention.
+/// The only diagram font size this emitter reproduces, equal to the resolved default
+/// (`Presentation::default().font_size`). The native width table is linear and calibrated
+/// at 14; probed against the reference jar, its AWT rasterization deviates from that table
+/// at other explicit sizes (±2 px node width at 13/14/20), so emitting any other size would
+/// be a silently different layout. `emit` therefore rejects them (spec: a construct whose
+/// DOT cannot be reproduced must raise `UnsupportedFeature`).
+const DEFAULT_FONT_SIZE: f64 = 14.0;
+
+/// Edge-label font size. The jar's arrow style carries an implicit `FontSize` default of
+/// 13 that applies while the diagram font size is the default (14). Since `emit` rejects
+/// non-default diagram font sizes (see [`DEFAULT_FONT_SIZE`]), 13 is the only label size
+/// ever emitted; it matches the pinned corpus and the orthogonal layout's `role(13.0)`
+/// convention.
 const LABEL_SIZE: f64 = 13.0;
 
 /// Line height in font units: logical-font clamped ascent 2059 + descent 450 + hhea
@@ -113,9 +122,16 @@ struct Allocation {
 /// titles (the model carries no font size; the caller passes
 /// `Presentation::font_size`). Edge/cardinality labels use the fixed [`LABEL_SIZE`].
 ///
-/// Returns `UnsupportedFeature` for note blocks (slice 8 of the spec) and for explicit
-/// stereotype captions (not implemented in the sizing path).
+/// Returns `UnsupportedFeature` for note blocks (slice 8 of the spec), for explicit
+/// stereotype captions (not implemented in the sizing path), and for any diagram font
+/// size other than the default (see [`DEFAULT_FONT_SIZE`]).
 pub(crate) fn emit(model: &ClassDiagram, font_size: f64) -> Result<String, Diagnostic> {
+    if font_size != DEFAULT_FONT_SIZE {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "non-default diagram font sizes are not supported in dot-engine class output",
+        ));
+    }
     if !model.notes.is_empty() {
         return Err(Diagnostic::new(
             DiagnosticCode::UnsupportedFeature,
@@ -383,6 +399,11 @@ fn push_edge_line(
     out.push_str("];\n");
 }
 
+/// Node box geometry. [`ClassKind`] (class / abstract / enum / annotation) and the
+/// `interface` flag are deliberately not consulted: probed against the reference jar,
+/// every class kind yields byte-identical svek DOT geometry (a plain `shape=rect` box),
+/// so the declaration keyword does not affect emission. (`annotation` never reaches here:
+/// it carries an unimplemented `«annotation»` stereotype and is rejected by `emit`.)
 fn node_dimensions(node: &ClassNode, font_size: f64, line_h: f64) -> Dimensions {
     let header_width =
         CIRCLED_CHARACTER_WIDTH + font_metrics::measure(&node.label, font_size).width + NAME_MARGIN;
@@ -749,6 +770,61 @@ mod tests {
         model.nodes[0].stereotype = Some("interface".to_string());
         let error = emit(&model, FONT_SIZE).expect_err("stereotypes must be rejected");
         assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+    }
+
+    /// Finding 1: explicit non-default diagram font sizes cannot be reproduced with the
+    /// native linear font table (the reference jar's AWT rasterization deviates from it at
+    /// other sizes), so `emit` rejects them with `UnsupportedFeature` instead of emitting a
+    /// silently different layout. The default size (14) remains accepted.
+    #[test]
+    fn emit_rejects_non_default_font_size() {
+        let model = ClassDiagram {
+            nodes: vec![node("A", &[], None)],
+            relations: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        for font_size in [13.0, 15.0, 16.0, 20.0] {
+            let error =
+                emit(&model, font_size).expect_err("non-default font sizes must be rejected");
+            assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+        }
+        assert!(
+            emit(&model, FONT_SIZE).is_ok(),
+            "default size must be accepted"
+        );
+    }
+
+    /// Finding 3 (probe-confirmed): the reference jar produces byte-identical svek DOT
+    /// geometry for `class`, `abstract class`, `enum` and `interface` declarations with
+    /// the same label/members, so `emit` correctly ignores `ClassKind` and the
+    /// `interface` flag — every kind is a plain `shape=rect` box with no caption block.
+    #[test]
+    fn emit_class_kind_is_geometry_invariant() {
+        let build = |kind: ClassKind, interface: bool| {
+            let mut node = node("Entity", &["+id: int"], None);
+            node.kind = kind;
+            node.interface = interface;
+            ClassDiagram {
+                nodes: vec![node],
+                relations: Vec::new(),
+                direction: GraphDirection::TopToBottom,
+                notes: Vec::new(),
+                packages: Vec::new(),
+            }
+        };
+        let baseline = emit(&build(ClassKind::Class, false), FONT_SIZE).expect("emit");
+        for (kind, interface) in [
+            (ClassKind::AbstractClass, false),
+            (ClassKind::Enum, false),
+            (ClassKind::Class, true),
+        ] {
+            let dot = emit(&build(kind, interface), FONT_SIZE).expect("emit");
+            assert_eq!(dot, baseline, "kind {kind:?} must not change the DOT");
+        }
+        assert!(baseline.contains("shape=rect"));
+        assert!(!baseline.contains("label=<<TABLE"));
     }
 
     /// `getOrderedLinks` reordering: relation 2 (`B->A`) shares the unordered pair of
