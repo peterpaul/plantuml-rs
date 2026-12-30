@@ -130,6 +130,9 @@ pub(crate) fn diamond_tangent(
 pub(crate) mod activity;
 pub(crate) mod c4;
 pub(crate) mod component;
+pub(crate) mod font_metrics;
+#[cfg(test)]
+mod font_metrics_tests;
 pub(crate) mod geometry;
 pub(crate) mod graph;
 pub(crate) mod graph_core;
