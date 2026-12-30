@@ -23,4 +23,20 @@ impl Default for Limits {
 pub struct Options {
     pub presentation: crate::Presentation,
     pub limits: Limits,
+    pub layout: LayoutBackend,
+}
+/// Layout backend for graph families.
+///
+/// Added before 1.0; exhaustive matches need an arm. `GraphvizDot` requires the
+/// `dot-engine` feature; selecting it without the feature returns an
+/// `UnsupportedFeature` diagnostic instead of failing to compile, so embedders
+/// can branch on it. Struct literals of `Options` must set `layout` or use
+/// `..Options::default()` (the repo's documented pattern).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LayoutBackend {
+    /// The measured orthogonal engine in `graph_core`. The default.
+    #[default]
+    Orthogonal,
+    /// The `graphviz-pure` Graphviz engine; requires the `dot-engine` feature.
+    GraphvizDot,
 }

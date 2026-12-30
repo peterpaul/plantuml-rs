@@ -9,11 +9,13 @@ license = "MIT AND OFL-1.1"
 [features]
 default = []
 cli = ["dep:usage-rs", "dep:serde_json"]
+dot-engine = ["dep:graphviz-pure"]
 
 [dependencies]
 ttf-parser = "=0.25.1"
 usage-rs = { version = "=7.0.0", optional = true, default-features = false, features = ["spec", "help", "diagnostics"] }
 serde_json = { version = "1", optional = true }
+graphviz-pure = { version = "=1.2.0", optional = true }
 
 [dev-dependencies]
 roxmltree = "0.21"

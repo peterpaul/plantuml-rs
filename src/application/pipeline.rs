@@ -1,3 +1,5 @@
+#[cfg(not(feature = "dot-engine"))]
+use crate::LayoutBackend;
 use crate::{Diagnostic, DiagnosticCode, Options, SourceDocument};
 /// A compilation in a statically known stage. State payloads are private.
 #[derive(Debug)]
@@ -22,6 +24,13 @@ impl Pipeline<Loaded> {
             return Err(Diagnostic::new(
                 DiagnosticCode::ResourceLimit,
                 "source or dimension limit exceeded/invalid",
+            ));
+        }
+        #[cfg(not(feature = "dot-engine"))]
+        if options.layout == LayoutBackend::GraphvizDot {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout backend is not compiled in; rebuild with --features dot-engine",
             ));
         }
         Ok(Self {
