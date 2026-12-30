@@ -29,3 +29,39 @@ fn dot_backend_without_feature_is_diagnostic() {
 fn default_backend_is_orthogonal() {
     assert_eq!(Options::default().layout, LayoutBackend::Orthogonal);
 }
+#[cfg(feature = "dot-engine")]
+#[test]
+fn sequence_ignores_dot_backend() {
+    // Sequence diagrams are not graph families: the backend never reaches their layout,
+    // so both configurations must emit identical SVG bytes.
+    let source = "@startuml\nAlice -> Bob: hello\nBob --> Alice: ack\n@enduml";
+    let default = plantuml_rs::render_svg(source, &Options::default()).unwrap();
+    let options = Options {
+        layout: LayoutBackend::GraphvizDot,
+        ..Options::default()
+    };
+    let dot = plantuml_rs::render_svg(source, &options).unwrap();
+    assert_eq!(default.len(), dot.len());
+    for (a, b) in default.iter().zip(&dot) {
+        assert_eq!(a.bytes, b.bytes);
+    }
+}
+#[cfg(feature = "dot-engine")]
+#[test]
+fn dot_backend_stub_diagnostic() {
+    // With the feature compiled in, Pipeline::new accepts GraphvizDot; the graph-family
+    // layout stage reports the not-yet-implemented stub diagnostic instead.
+    let options = Options {
+        layout: LayoutBackend::GraphvizDot,
+        ..Options::default()
+    };
+    let err = plantuml_rs::render_svg("@startuml\nclass A\nclass B\nA -> B\n@enduml", &options)
+        .unwrap_err();
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+    assert!(
+        err.message
+            .contains("dot-engine layout is not yet implemented"),
+        "unexpected message: {}",
+        err.message
+    );
+}

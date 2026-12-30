@@ -150,6 +150,7 @@ impl Pipeline<Validated> {
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Activity(a) => crate::layout::activity::layout(
                     &a,
@@ -168,28 +169,36 @@ impl Pipeline<Validated> {
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::UseCase(u) => crate::layout::usecase::layout(
                     &u,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Object(o) => crate::layout::object::layout(
                     &o,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Component(c) => crate::layout::component::layout(
                     &c,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
-                crate::Diagram::C4(c) => {
-                    crate::layout::c4::layout(&c, d.title.as_deref(), &text, &self.options.limits)?
-                }
+                crate::Diagram::C4(c) => crate::layout::c4::layout(
+                    &c,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                    self.options.layout,
+                )?,
             };
             scene.centre_titles();
             scenes.push(scene);

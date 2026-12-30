@@ -1,9 +1,11 @@
+use super::geometry::{Route, from_directed};
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
 use super::graph_notes;
 use super::{diamond, head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Diagnostic, EdgeEnd, Limits, ObjectDiagram, ObjectLinkKind as Kind, Owner, Scene, TextMeasurer,
+    Diagnostic, DiagnosticCode, EdgeEnd, LayoutBackend, Limits, ObjectDiagram,
+    ObjectLinkKind as Kind, Owner, Scene, TextMeasurer,
 };
 const PAD: f64 = 14.0;
 /// Underlines sit this far below each header baseline.
@@ -21,7 +23,17 @@ pub(crate) fn layout(
     title: Option<&str>,
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
+    backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
+    match backend {
+        LayoutBackend::GraphvizDot => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout is not yet implemented for this diagram family",
+            ));
+        }
+        LayoutBackend::Orthogonal => {}
+    }
     let label_m = m.role(13.0);
     let mut sizes = Vec::with_capacity(o.nodes.len());
     let mut headers = Vec::with_capacity(o.nodes.len());
@@ -87,9 +99,16 @@ pub(crate) fn layout(
     }
     let geometry =
         layout_geometry_directed(&sizes, &specs, &policies, o.direction, pt(35.0, y), limits)?;
+    // Renderers consume the engine-neutral placement; notes keep the engine edge geometry.
+    let placed = from_directed(&geometry);
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (i, (l, route)) in o.links.iter().zip(&geometry.edges).enumerate() {
-        let points = &route.points;
+    for (i, (l, edge)) in o.links.iter().zip(&placed.edges).enumerate() {
+        let Route::Polyline(points) = &edge.route else {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "spline routes are not implemented",
+            ));
+        };
         let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedAssociation);
         scene.with_owner(Owner::Edge(i), |scene| {
             scene.line(points.clone(), dashed)?;
@@ -108,7 +127,7 @@ pub(crate) fn layout(
         for (text, rect, owner) in [
             (
                 l.from_cardinality.as_deref(),
-                route.from_label,
+                edge.from_label,
                 Owner::EndpointLabel {
                     edge: i,
                     end: EdgeEnd::Source,
@@ -117,14 +136,14 @@ pub(crate) fn layout(
             ),
             (
                 l.to_cardinality.as_deref(),
-                route.to_label,
+                edge.to_label,
                 Owner::EndpointLabel {
                     edge: i,
                     end: EdgeEnd::Target,
                     node: Some(l.to),
                 },
             ),
-            (Some(l.label.as_str()), route.label, Owner::EdgeLabel(i)),
+            (Some(l.label.as_str()), edge.label, Owner::EdgeLabel(i)),
         ] {
             if let (Some(text), Some(rect)) = (text, rect) {
                 scene.with_owner(owner, |scene| {
@@ -134,7 +153,7 @@ pub(crate) fn layout(
         }
     }
     for (id, node) in o.nodes.iter().enumerate() {
-        let b = geometry.nodes[id];
+        let b = placed.nodes[id];
         scene.with_owner(Owner::Node(id), |scene| {
             scene.node(b, "object")?;
             // Each measured header line is underlined; fields are not.
@@ -184,7 +203,7 @@ pub(crate) fn layout(
         &mut scene,
         m,
         &o.notes,
-        &geometry.nodes[o.nodes.len()..],
+        &placed.nodes[o.nodes.len()..],
         &geometry.edges[o.links.len()..],
     )?;
     Ok(scene)
