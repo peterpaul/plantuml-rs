@@ -1243,3 +1243,20 @@ pub(crate) fn measure(text: &str, size: f64) -> AnchorMetrics {
         line_gap: f64::from(REGULAR_LINE_GAP) * scale,
     }
 }
+
+/// Measures `text` with the Bold anchor face, mirroring [`measure`]. Used by the dot
+/// engine for cluster titles, which the reference jar draws bold; every other label in
+/// the anchor convention stays Regular.
+pub(crate) fn measure_bold(text: &str, size: f64) -> AnchorMetrics {
+    let scale = size / f64::from(BOLD_UPEM);
+    let width = text
+        .chars()
+        .map(|c| f64::from(advance_units(BOLD_BLOCKS, BOLD_UPEM, c)) * scale)
+        .sum();
+    AnchorMetrics {
+        width,
+        ascent: f64::from(BOLD_ASCENT) * scale,
+        descent: f64::from(BOLD_DESCENT) * scale,
+        line_gap: f64::from(BOLD_LINE_GAP) * scale,
+    }
+}

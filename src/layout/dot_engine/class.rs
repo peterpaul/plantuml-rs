@@ -1,0 +1,878 @@
+//! svek class-box DOT emission: reproduces the pinned reference jar's `svek.dot`
+//! string for class diagrams so `graphviz-pure` yields PlantUML-exact geometry.
+//!
+//! Every formula in this module was probed against the pinned jar and recorded in
+//! `tests/reference/dot-engine/EVIDENCE.md` ("Task 6 findings"). The emitter follows
+//! the jar's structure exactly: root cluster color reservation, package cluster
+//! allocation (cluster colors, direct leaves, nested packages), unpackaged root nodes,
+//! then edges in `getOrderedLinks` order with four colors each.
+//!
+//! Known gaps (recorded in EVIDENCE.md): member-line URLs are stripped conservatively
+//! (the full `UrlBuilder` grammar is not reproduced); guillemet normalization is
+//! identity; edge/cardinality labels use a fixed size of 13 (the jar's implicit arrow
+//! style default), which matches the pinned corpus but not explicit non-default
+//! diagram font sizes.
+
+use crate::domain::model::{ClassDiagram, ClassNode, ClassRelation, GraphDirection};
+use crate::layout::font_metrics;
+use crate::{Diagnostic, DiagnosticCode};
+
+/// Edge-label font size. The jar's arrow style carries an implicit `FontSize` default
+/// of 13 that applies while the diagram font size is the implicit default (14); a
+/// resolved model cannot distinguish explicit from implicit sizes, so 13 matches the
+/// pinned corpus and the orthogonal layout's `role(13.0)` convention.
+const LABEL_SIZE: f64 = 13.0;
+
+/// Line height in font units: logical-font clamped ascent 2059 + descent 450 + hhea
+/// line gap 67 (`StringBounderEmbeddedFont.LOGICAL_MIN_ASCENT`/`LOGICAL_MIN_DESCENT`).
+const LINE_HEIGHT_UNITS: f64 = 2576.0;
+const UPEM: f64 = 2048.0;
+
+/// Circled-character header block: 22-unit glyph, radius 11 (fixed `FontParam`
+/// size 17/3+6), margins left 4, top/bottom 5.
+const CIRCLED_CHARACTER_WIDTH: f64 = 26.0;
+const CIRCLED_CHARACTER_HEIGHT: f64 = 32.0;
+/// `HeaderLayout` name margin: `withMargin(name, 3, 3, 0, 0)`.
+const NAME_MARGIN: f64 = 6.0;
+/// Header height term `stereoDim + nameDim + 10` with an empty stereo block.
+const NAME_STACK_GAP: f64 = 10.0;
+/// `circledCharacterRadius + 3`, added once per compartment when any member carries a
+/// visibility sign.
+const SMALL_ICON: f64 = 14.0;
+/// `BodyEnhanced1.getMarginX() = 6` on both sides.
+const COMPARTMENT_MARGIN_X: f64 = 12.0;
+/// Per-compartment bottom padding; applies even to empty compartments.
+const COMPARTMENT_MARGIN_BOTTOM: f64 = 8.0;
+/// Empty compartment width (padding only).
+const EMPTY_COMPARTMENT_WIDTH: f64 = 12.0;
+/// `SvekEdge` label margin; 6 when the edge is a self-loop.
+const LABEL_MARGIN: f64 = 1.0;
+const SELF_LABEL_MARGIN: f64 = 6.0;
+/// Cluster title height = line height minus 5.
+const CLUSTER_TITLE_HEIGHT: f64 = 5.0;
+/// The root cluster consumes four colors (frame + note slots) but is never printed.
+const ROOT_CLUSTER_COLORS: usize = 4;
+/// Each package cluster allocates four colors: frame, title, and two note slots that
+/// are never printed for class clusters.
+const CLUSTER_COLORS: usize = 4;
+
+/// A measured box in pixels.
+#[derive(Clone, Copy)]
+struct Dimensions {
+    width: f64,
+    height: f64,
+}
+
+/// One parsed member line: the display text without its visibility sign, and whether
+/// the line carried a sign.
+struct Member {
+    display: String,
+    signed: bool,
+}
+
+/// The four colors the jar allocates per edge, in allocation order.
+struct EdgeColors {
+    line: u32,
+    label: u32,
+    tail: u32,
+    head: u32,
+}
+
+/// Per-package cluster colors (frame and title; the note slots are never printed).
+#[derive(Clone, Copy)]
+struct ClusterColors {
+    frame: u32,
+    title: u32,
+}
+
+/// Jar `ColorSequence`: starts at 1, first `value()` returns 2.
+struct ColorCounter {
+    next: u32,
+}
+
+impl ColorCounter {
+    fn value(&mut self) -> u32 {
+        self.next += 1;
+        self.next
+    }
+}
+
+/// Color allocation results, indexed by node/package for emission.
+struct Allocation {
+    /// Node colors by node index (uid derives from the color as `sh{:04}`).
+    node_colors: Vec<u32>,
+    /// Cluster colors by package index.
+    cluster_colors: Vec<ClusterColors>,
+    /// Counter state after node/cluster allocation; edges continue from here.
+    counter: ColorCounter,
+}
+
+/// Emits the svek DOT string for `model`.
+///
+/// `font_size` is the resolved class-diagram font size used for node text and cluster
+/// titles (the model carries no font size; the caller passes
+/// `Presentation::font_size`). Edge/cardinality labels use the fixed [`LABEL_SIZE`].
+///
+/// Returns `UnsupportedFeature` for note blocks (slice 8 of the spec) and for explicit
+/// stereotype captions (not implemented in the sizing path).
+pub(crate) fn emit(model: &ClassDiagram, font_size: f64) -> Result<String, Diagnostic> {
+    if !model.notes.is_empty() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "note blocks are not supported in dot-engine class output",
+        ));
+    }
+    if model.nodes.iter().any(|node| node.stereotype.is_some()) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "stereotype captions are not supported in dot-engine class output",
+        ));
+    }
+
+    let line_h = line_height(font_size);
+    let sizes: Vec<Dimensions> = model
+        .nodes
+        .iter()
+        .map(|node| node_dimensions(node, font_size, line_h))
+        .collect();
+    let mut allocation = allocate(model);
+
+    let mut out = String::new();
+    out.push_str("digraph unix {\n");
+    // nodesep = max(horizontal dzeta, 35) and ranksep = max(vertical dzeta, 60);
+    // every class link is length 2 (non-horizontal) with single-line labels, so both
+    // dzetas stay below the minimums (verified across the probe corpus).
+    out.push_str("nodesep=0.486111;\n");
+    out.push_str("ranksep=0.833333;\n");
+    out.push_str("remincross=true;\n");
+    out.push_str("searchsize=500;\n");
+    if model.direction == GraphDirection::LeftToRight {
+        out.push_str("rankdir=LR;\n");
+    }
+
+    // printCluster1 (inverted-link nodes) and lines0 (length-1 edges) are always
+    // empty for class diagrams, so printCluster2 comes first: the root's own nodes in
+    // declaration order, then top-level clusters.
+    for (index, node) in model.nodes.iter().enumerate() {
+        if node.package.is_none() {
+            push_node_line(&mut out, &sizes[index], allocation.node_colors[index]);
+        }
+    }
+    for index in 0..model.packages.len() {
+        if model.packages[index].parent.is_none() {
+            push_cluster(&mut out, index, model, &allocation, &sizes, font_size);
+        }
+    }
+
+    // lines1: edges after all clusters, in the jar's ordered-link sequence; colors are
+    // allocated per edge in that same order (four slots each, label slots included even
+    // when the text is absent).
+    for relation_index in ordered_relation_indices(&model.relations) {
+        let colors = EdgeColors {
+            line: allocation.counter.value(),
+            label: allocation.counter.value(),
+            tail: allocation.counter.value(),
+            head: allocation.counter.value(),
+        };
+        push_edge_line(
+            &mut out,
+            &model.relations[relation_index],
+            &allocation,
+            colors,
+        );
+    }
+
+    out.push('\n');
+    out.push('}');
+    Ok(out)
+}
+
+fn allocate(model: &ClassDiagram) -> Allocation {
+    let mut counter = ColorCounter { next: 1 };
+    // The root cluster consumes four colors and is never printed.
+    for _ in 0..ROOT_CLUSTER_COLORS {
+        counter.value();
+    }
+    let mut node_colors = vec![0; model.nodes.len()];
+    let mut cluster_colors = vec![ClusterColors { frame: 0, title: 0 }; model.packages.len()];
+    for index in 0..model.packages.len() {
+        if model.packages[index].parent.is_none() {
+            allocate_package(
+                model,
+                index,
+                &mut counter,
+                &mut node_colors,
+                &mut cluster_colors,
+            );
+        }
+    }
+    // Unpackaged root nodes, allocated after all clusters but printed before them.
+    for (index, node) in model.nodes.iter().enumerate() {
+        if node.package.is_none() {
+            node_colors[index] = counter.value();
+        }
+    }
+    Allocation {
+        node_colors,
+        cluster_colors,
+        counter,
+    }
+}
+
+/// One package: cluster colors, then its direct leaves, then nested packages.
+fn allocate_package(
+    model: &ClassDiagram,
+    index: usize,
+    counter: &mut ColorCounter,
+    node_colors: &mut [u32],
+    cluster_colors: &mut [ClusterColors],
+) {
+    cluster_colors[index].frame = counter.value();
+    cluster_colors[index].title = counter.value();
+    // Note slots: allocated but never printed for class clusters.
+    for _ in 2..CLUSTER_COLORS {
+        counter.value();
+    }
+    for (node_index, node) in model.nodes.iter().enumerate() {
+        if node.package == Some(index) {
+            node_colors[node_index] = counter.value();
+        }
+    }
+    for child in 0..model.packages.len() {
+        if model.packages[child].parent == Some(index) {
+            allocate_package(model, child, counter, node_colors, cluster_colors);
+        }
+    }
+}
+
+/// The jar's `getOrderedLinks`/`addLinkNew`: links sharing an unordered entity pair
+/// group together; a new link is inserted directly after the contiguous run of its
+/// group, or appended when the run reaches the end.
+fn ordered_relation_indices(relations: &[ClassRelation]) -> Vec<usize> {
+    let pair = |relation: &ClassRelation| {
+        (
+            relation.from.min(relation.to),
+            relation.from.max(relation.to),
+        )
+    };
+    let mut order: Vec<usize> = Vec::with_capacity(relations.len());
+    for (index, relation) in relations.iter().enumerate() {
+        let target = pair(relation);
+        let mut placed = false;
+        for (position, &other) in order.iter().enumerate() {
+            if pair(&relations[other]) == target {
+                let mut end = position;
+                while end < order.len() && pair(&relations[order[end]]) == target {
+                    end += 1;
+                }
+                order.insert(end, index);
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            order.push(index);
+        }
+    }
+    order
+}
+
+fn push_cluster(
+    out: &mut String,
+    index: usize,
+    model: &ClassDiagram,
+    allocation: &Allocation,
+    sizes: &[Dimensions],
+    font_size: f64,
+) {
+    let colors = allocation.cluster_colors[index];
+    out.push_str(&format!(
+        "subgraph cluster{frame}p0 {{label=\"\";subgraph cluster{frame} {{style=solid;color=\"{color}\";labeljust=\"c\";label=<<TABLE BGCOLOR=\"{title}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>;\n",
+        frame = colors.frame,
+        color = hex_color(colors.frame),
+        title = hex_color(colors.title),
+        width = trunc(font_metrics::measure_bold(&model.packages[index].label, font_size).width),
+        height = trunc(line_height(font_size) - CLUSTER_TITLE_HEIGHT),
+    ));
+    out.push_str(&format!(
+        "subgraph cluster{}p1 {{label=\"\";\n",
+        colors.frame
+    ));
+    for (node_index, node) in model.nodes.iter().enumerate() {
+        if node.package == Some(index) {
+            push_node_line(out, &sizes[node_index], allocation.node_colors[node_index]);
+        }
+    }
+    for child in 0..model.packages.len() {
+        if model.packages[child].parent == Some(index) {
+            push_cluster(out, child, model, allocation, sizes, font_size);
+        }
+    }
+    out.push_str("\n}}}\n");
+}
+
+fn push_node_line(out: &mut String, dimensions: &Dimensions, color: u32) {
+    out.push_str(&format!(
+        "{uid} [shape=rect,label=\"\",width={width},height={height},color=\"{color}\"];\n",
+        uid = uid(color),
+        width = inches(dimensions.width),
+        height = inches(dimensions.height),
+        color = hex_color(color),
+    ));
+}
+
+fn push_edge_line(
+    out: &mut String,
+    relation: &ClassRelation,
+    allocation: &Allocation,
+    colors: EdgeColors,
+) {
+    // DOT start = the written left-hand name: for a reversed arrow the model's `to`
+    // is the written left-hand name; cardinalities follow the same sides.
+    let (start, end) = if relation.reversed_arrow {
+        (relation.to, relation.from)
+    } else {
+        (relation.from, relation.to)
+    };
+    let (tail, head) = if relation.reversed_arrow {
+        (
+            relation.to_cardinality.as_deref(),
+            relation.from_cardinality.as_deref(),
+        )
+    } else {
+        (
+            relation.from_cardinality.as_deref(),
+            relation.to_cardinality.as_deref(),
+        )
+    };
+    out.push_str(&format!(
+        "{start}->{end}[arrowtail=none,arrowhead=none,minlen=1,color=\"{color}\"",
+        start = uid(allocation.node_colors[start]),
+        end = uid(allocation.node_colors[end]),
+        color = hex_color(colors.line),
+    ));
+    if !relation.label.is_empty() {
+        let margin = if start == end {
+            SELF_LABEL_MARGIN
+        } else {
+            LABEL_MARGIN
+        };
+        out.push_str(&format!(
+            ",label=<<TABLE BGCOLOR=\"{color}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>",
+            color = hex_color(colors.label),
+            width = trunc(font_metrics::measure(&relation.label, LABEL_SIZE).width + 2.0 * margin),
+            height = trunc(line_height(LABEL_SIZE) + 2.0 * margin),
+        ));
+    }
+    if let Some(text) = tail.filter(|text| !text.is_empty()) {
+        out.push_str(&format!(
+            ",taillabel=<<TABLE BGCOLOR=\"{color}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>",
+            color = hex_color(colors.tail),
+            width = trunc(font_metrics::measure(text, LABEL_SIZE).width),
+            height = trunc(line_height(LABEL_SIZE)),
+        ));
+    }
+    if let Some(text) = head.filter(|text| !text.is_empty()) {
+        out.push_str(&format!(
+            ",headlabel=<<TABLE BGCOLOR=\"{color}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>",
+            color = hex_color(colors.head),
+            width = trunc(font_metrics::measure(text, LABEL_SIZE).width),
+            height = trunc(line_height(LABEL_SIZE)),
+        ));
+    }
+    out.push_str("];\n");
+}
+
+fn node_dimensions(node: &ClassNode, font_size: f64, line_h: f64) -> Dimensions {
+    let header_width =
+        CIRCLED_CHARACTER_WIDTH + font_metrics::measure(&node.label, font_size).width + NAME_MARGIN;
+    let header_height = CIRCLED_CHARACTER_HEIGHT.max(line_h + NAME_STACK_GAP);
+    let (fields, methods) = split_members(&node.members);
+    let fields_dim = compartment_dimensions(&fields, font_size, line_h);
+    let methods_dim = compartment_dimensions(&methods, font_size, line_h);
+    let body_width = fields_dim.width.max(methods_dim.width);
+    let body_height = fields_dim.height + methods_dim.height;
+    Dimensions {
+        width: body_width.max(header_width),
+        height: body_height + header_height,
+    }
+}
+
+fn compartment_dimensions(members: &[Member], font_size: f64, line_h: f64) -> Dimensions {
+    let mut width = EMPTY_COMPARTMENT_WIDTH;
+    let mut signed = false;
+    for member in members {
+        width = width.max(font_metrics::measure(&member.display, font_size).width);
+        signed |= member.signed;
+    }
+    if signed {
+        width += SMALL_ICON;
+    }
+    width += COMPARTMENT_MARGIN_X;
+    Dimensions {
+        width,
+        height: members.len() as f64 * line_h + COMPARTMENT_MARGIN_BOTTOM,
+    }
+}
+
+fn line_height(size: f64) -> f64 {
+    LINE_HEIGHT_UNITS / UPEM * size
+}
+
+/// `SvekUtils.pixelToInches`: fixed six decimals of `pixel / 72`.
+fn inches(pixel: f64) -> String {
+    format!("{:.6}", pixel / 72.0)
+}
+
+/// Java `(int)` cast semantics: truncate toward zero.
+fn trunc(value: f64) -> i64 {
+    value as i64
+}
+
+/// `XColor.toHexRGBColor`: `#%06X` of the low 24 bits.
+fn hex_color(color: u32) -> String {
+    format!("#{:06X}", color & 0xFFFFFF)
+}
+
+fn uid(color: u32) -> String {
+    format!("sh{color:04}")
+}
+
+/// The jar's field/method split plus the `Member` display pipeline.
+fn split_members(members: &[String]) -> (Vec<Member>, Vec<Member>) {
+    let mut fields: Vec<Member> = Vec::new();
+    for raw in members {
+        if is_method(raw) {
+            continue;
+        }
+        if raw.is_empty() && fields.is_empty() {
+            continue;
+        }
+        fields.push(parse_member(raw));
+    }
+    remove_final_empty(&mut fields);
+
+    let mut methods: Vec<Member> = Vec::new();
+    for (index, raw) in members.iter().enumerate() {
+        if !is_method_at(index, members, raw) {
+            continue;
+        }
+        if raw.is_empty() && methods.is_empty() {
+            continue;
+        }
+        methods.push(parse_member(raw));
+    }
+    remove_final_empty(&mut methods);
+
+    (fields, methods)
+}
+
+/// `BodierLikeClassOrObject.isMethod(CharSequence)`: `{method}` tag wins, then
+/// `{field}`, then any parenthesis. Case-sensitive, as in the jar.
+fn is_method(raw: &str) -> bool {
+    let purged = strip_url_suffix(raw);
+    if purged.contains("{method}") {
+        return true;
+    }
+    if purged.contains("{field}") {
+        return false;
+    }
+    purged.contains('(') || purged.contains(')')
+}
+
+/// `isMethod(int, List)`: an empty line strictly between two method lines counts as a
+/// method line.
+fn is_method_at(index: usize, members: &[String], raw: &str) -> bool {
+    if index > 0
+        && index + 1 < members.len()
+        && raw.is_empty()
+        && is_method(&members[index - 1])
+        && is_method(&members[index + 1])
+    {
+        return true;
+    }
+    is_method(raw)
+}
+
+/// `removeFinalEmptyMembers`: trailing members whose display trims to empty.
+fn remove_final_empty(members: &mut Vec<Member>) {
+    while members
+        .last()
+        .is_some_and(|member| member.display.trim().is_empty())
+    {
+        members.pop();
+    }
+}
+
+/// `Member` display pipeline: strip `{method}`/`{field}` tags, strip the URL suffix,
+/// strip `{static}`/`{classifier}`/`{abstract}` tags, trim, default empty to a single
+/// space, and split the leading visibility sign.
+fn parse_member(raw: &str) -> Member {
+    let untagged = strip_tags(raw, &["method", "field"]);
+    let text = strip_url_suffix(&untagged);
+    let cleaned = strip_tags(text, &["static", "classifier", "abstract"]);
+    let cleaned = cleaned.trim();
+    let cleaned = if cleaned.is_empty() { " " } else { cleaned };
+    let mut chars = cleaned.chars();
+    match chars.next() {
+        Some('+' | '-' | '#' | '~') => Member {
+            display: chars.as_str().trim().to_string(),
+            signed: true,
+        },
+        _ => Member {
+            display: cleaned.to_string(),
+            signed: false,
+        },
+    }
+}
+
+/// `(?i)\{(method|field)\}\s*` / `(?i)\{(static|classifier|abstract)\}\s*` replaceAll:
+/// removes every occurrence of a tag (case-insensitive) plus trailing whitespace.
+fn strip_tags(text: &str, tags: &[&str]) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out: Vec<char> = Vec::with_capacity(chars.len());
+    let mut index = 0;
+    while index < chars.len() {
+        if chars[index] == '{' {
+            let mut matched = None;
+            for tag in tags {
+                let pattern: Vec<char> = format!("{{{tag}}}").chars().collect();
+                if index + pattern.len() <= chars.len()
+                    && chars[index..index + pattern.len()]
+                        .iter()
+                        .zip(pattern.iter())
+                        .all(|(a, b)| a.eq_ignore_ascii_case(b))
+                {
+                    matched = Some(pattern.len());
+                    break;
+                }
+            }
+            if let Some(length) = matched {
+                index += length;
+                while index < chars.len() && chars[index].is_whitespace() {
+                    index += 1;
+                }
+                continue;
+            }
+        }
+        out.push(chars[index]);
+        index += 1;
+    }
+    out.into_iter().collect()
+}
+
+/// Conservative URL-suffix strip: when the line ends with `]]` and contains `[[`,
+/// everything from the first `[[` is the URL (the jar's full `UrlBuilder` grammar is
+/// not reproduced; no acceptance fixture uses URLs).
+fn strip_url_suffix(text: &str) -> &str {
+    if !text.ends_with("]]") {
+        return text;
+    }
+    match text.find("[[") {
+        Some(start) => &text[..start],
+        None => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::emit;
+    use crate::DiagnosticCode;
+    use crate::domain::model::{
+        ClassDiagram, ClassKind, ClassNode, ClassPackage, ClassRelation, GraphDirection, GraphNote,
+        GraphNoteSide, RelationKind,
+    };
+    use crate::domain::source::SourceSpan;
+
+    const FONT_SIZE: f64 = 14.0;
+
+    fn node(label: &str, members: &[&str], package: Option<usize>) -> ClassNode {
+        ClassNode {
+            alias: label.to_string(),
+            label: label.to_string(),
+            interface: false,
+            stereotype: None,
+            members: members.iter().map(|m| m.to_string()).collect(),
+            kind: ClassKind::Class,
+            package,
+        }
+    }
+
+    fn relation(
+        from: usize,
+        to: usize,
+        kind: RelationKind,
+        label: &str,
+        reversed: bool,
+    ) -> ClassRelation {
+        ClassRelation {
+            from_cardinality: None,
+            to_cardinality: None,
+            from,
+            to,
+            kind,
+            label: label.to_string(),
+            reversed_arrow: reversed,
+        }
+    }
+
+    fn package(alias: &str, label: &str, parent: Option<usize>) -> ClassPackage {
+        ClassPackage {
+            alias: alias.to_string(),
+            label: label.to_string(),
+            parent,
+            span: SourceSpan {
+                source: String::new(),
+                start: 0,
+                end: 0,
+                line: 1,
+                column: 1,
+            },
+            context: Vec::new(),
+        }
+    }
+
+    /// Pinned from the reference jar for `class Alpha { +name: String } class Beta
+    /// Alpha --> Beta` (probe `testmodel1.dot`): Alpha's compartment is 105.372070 ×
+    /// 65.609375 px, Beta is header-only at 60.799824 × 48 px, colors 6/7 for nodes
+    /// and 8 for the edge line.
+    #[test]
+    fn emit_two_class_model_matches_pinned_dot() {
+        let model = ClassDiagram {
+            nodes: vec![
+                node("Alpha", &["+name: String"], None),
+                node("Beta", &[], None),
+            ],
+            relations: vec![relation(0, 1, RelationKind::Association, "", false)],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        assert_eq!(
+            dot,
+            "digraph unix {\n\
+             nodesep=0.486111;\n\
+             ranksep=0.833333;\n\
+             remincross=true;\n\
+             searchsize=500;\n\
+             sh0006 [shape=rect,label=\"\",width=1.463501,height=0.911241,color=\"#000006\"];\n\
+             sh0007 [shape=rect,label=\"\",width=0.844442,height=0.666667,color=\"#000007\"];\n\
+             sh0006->sh0007[arrowtail=none,arrowhead=none,minlen=1,color=\"#000008\"];\n\
+             \n\
+             }"
+        );
+        // The spec's negative assertions: no newrank, no arrowhead attributes, no
+        // label tables on an unlabeled edge.
+        assert!(!dot.contains("newrank"));
+        assert!(!dot.contains("arrowhead=\"") && !dot.contains("tailport"));
+        assert!(!dot.contains("label=<<TABLE"));
+    }
+
+    /// Pinned from the reference jar for `package "Core" { class User { +name: String
+    /// } }` (probe `testmodel2.dot`): cluster id/color 6, title color 7, bold "Core"
+    /// width 31, User color 10, p0/p1 protection wrappers.
+    #[test]
+    fn emit_package_emits_subgraph_cluster() {
+        let model = ClassDiagram {
+            nodes: vec![node("User", &["+name: String"], Some(0))],
+            relations: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: vec![package("core", "Core", None)],
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        assert_eq!(
+            dot,
+            "digraph unix {\n\
+             nodesep=0.486111;\n\
+             ranksep=0.833333;\n\
+             remincross=true;\n\
+             searchsize=500;\n\
+             subgraph cluster6p0 {label=\"\";subgraph cluster6 {style=solid;color=\"#000006\";labeljust=\"c\";label=<<TABLE BGCOLOR=\"#000007\" FIXEDSIZE=\"TRUE\" WIDTH=\"31\" HEIGHT=\"12\"><TR><TD></TD></TR></TABLE>>;\n\
+             subgraph cluster6p1 {label=\"\";\n\
+             sh0010 [shape=rect,label=\"\",width=1.463501,height=0.911241,color=\"#00000A\"];\n\
+             \n\
+             }}}\n\
+             \n\
+             }"
+        );
+    }
+
+    #[test]
+    fn emit_left_to_right_emits_rankdir() {
+        let model = ClassDiagram {
+            nodes: vec![node("A", &[], None), node("B", &[], None)],
+            relations: vec![relation(0, 1, RelationKind::Association, "", false)],
+            direction: GraphDirection::LeftToRight,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        assert!(dot.contains("searchsize=500;\nrankdir=LR;\n"));
+    }
+
+    #[test]
+    fn emit_note_is_unsupported() {
+        let model = ClassDiagram {
+            nodes: vec![node("A", &[], None)],
+            relations: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: vec![GraphNote {
+                target: 0,
+                side: GraphNoteSide::Right,
+                text: "a note".to_string(),
+                span: SourceSpan {
+                    source: String::new(),
+                    start: 0,
+                    end: 0,
+                    line: 1,
+                    column: 1,
+                },
+                context: Vec::new(),
+            }],
+            packages: Vec::new(),
+        };
+        let error = emit(&model, FONT_SIZE).expect_err("notes must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+    }
+
+    #[test]
+    fn emit_stereotype_is_unsupported() {
+        let mut model = ClassDiagram {
+            nodes: vec![node("A", &[], None)],
+            relations: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        model.nodes[0].stereotype = Some("interface".to_string());
+        let error = emit(&model, FONT_SIZE).expect_err("stereotypes must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+    }
+
+    /// `getOrderedLinks` reordering: relation 2 (`B->A`) shares the unordered pair of
+    /// relation 0 (`A->B`), so it is inserted directly after relation 0's contiguous
+    /// run; colors follow the emission order (line colors 9, 13, 17).
+    #[test]
+    fn emit_groups_same_connection_edges() {
+        let model = ClassDiagram {
+            nodes: vec![
+                node("A", &[], None),
+                node("B", &[], None),
+                node("C", &[], None),
+            ],
+            relations: vec![
+                relation(0, 1, RelationKind::Association, "", false),
+                relation(2, 1, RelationKind::Association, "", false),
+                relation(1, 0, RelationKind::Association, "", false),
+            ],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        let edges: Vec<&str> = dot
+            .lines()
+            .filter(|line| line.contains("arrowtail=none"))
+            .collect();
+        assert_eq!(edges.len(), 3);
+        assert!(edges[0].starts_with("sh0006->sh0007["));
+        assert!(edges[1].starts_with("sh0007->sh0006["));
+        assert!(edges[2].starts_with("sh0008->sh0007["));
+        // nodes take 6-8, so edge line colors are 9, 13, 17 in emission order
+        assert!(edges[0].contains("color=\"#000009\""));
+        assert!(edges[1].contains("color=\"#00000D\""));
+        assert!(edges[2].contains("color=\"#000011\""));
+    }
+
+    /// A self-loop label uses margin 6 (69×28 for "self check" in the routing probe);
+    /// cardinalities render without margins (7×16 for "1", 31×16 for "many"); the
+    /// reversed arrow swaps which end is the DOT start.
+    #[test]
+    fn emit_self_loop_and_cardinality_geometry() {
+        let model = ClassDiagram {
+            nodes: vec![node("A", &[], None), node("B", &[], None)],
+            relations: vec![
+                ClassRelation {
+                    from_cardinality: None,
+                    to_cardinality: None,
+                    from: 0,
+                    to: 0,
+                    kind: RelationKind::Association,
+                    label: "self check".to_string(),
+                    reversed_arrow: false,
+                },
+                ClassRelation {
+                    from_cardinality: Some("1".to_string()),
+                    to_cardinality: Some("many".to_string()),
+                    from: 0,
+                    to: 1,
+                    kind: RelationKind::Composition,
+                    label: "records".to_string(),
+                    reversed_arrow: false,
+                },
+                ClassRelation {
+                    from_cardinality: None,
+                    to_cardinality: None,
+                    from: 1,
+                    to: 0,
+                    kind: RelationKind::Inheritance,
+                    label: "".to_string(),
+                    reversed_arrow: true,
+                },
+            ],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        // Nodes take colors 6-7, so the self-loop edge line is 8 and its label 9.
+        // Self-loop margin 6 → WIDTH 69, HEIGHT 28.
+        assert!(dot.contains(
+            "sh0006->sh0006[arrowtail=none,arrowhead=none,minlen=1,color=\"#000008\",label=<<TABLE BGCOLOR=\"#000009\" FIXEDSIZE=\"TRUE\" WIDTH=\"69\" HEIGHT=\"28\">"
+        ));
+        // records edge: line 12, label 13, taillabel (from "1") 14, headlabel (to "many") 15.
+        // Label 45×18; cardinalities render without margins: "1" 7×16, "many" 31×16.
+        assert!(dot.contains("WIDTH=\"45\" HEIGHT=\"18\""));
+        assert!(dot.contains(
+            "taillabel=<<TABLE BGCOLOR=\"#00000E\" FIXEDSIZE=\"TRUE\" WIDTH=\"7\" HEIGHT=\"16\""
+        ));
+        assert!(dot.contains(
+            "headlabel=<<TABLE BGCOLOR=\"#00000F\" FIXEDSIZE=\"TRUE\" WIDTH=\"31\" HEIGHT=\"16\""
+        ));
+        // reversed inheritance: model from=B(1) to=A(0) reversed → start A(0), end B(1);
+        // no cardinalities, so the line is bare with color 16.
+        assert!(
+            dot.contains(
+                "sh0006->sh0007[arrowtail=none,arrowhead=none,minlen=1,color=\"#000010\"]"
+            )
+        );
+    }
+
+    /// Member display pipeline: `{method}`/`{field}` tags strip case-insensitively,
+    /// an empty line between two method lines counts as a method row, trailing empty
+    /// lines drop, and a signed field keeps its sign for the compartment icon.
+    #[test]
+    fn emit_member_tags_and_empty_lines() {
+        let model = ClassDiagram {
+            nodes: vec![node(
+                "M",
+                &["+a()", "", "+b()", "", "{field}+c: int", "d()"],
+                None,
+            )],
+            relations: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            packages: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        // Methods: a(), "" (empty line between two method lines), b(), d() → 4 rows;
+        // fields: "{field}+c: int" → display "c: int" (signed) → 1 row.
+        // Body = (1×17.609375+8) + (4×17.609375+8) = 104.046875; node H = 136.046875.
+        assert!(dot.contains("height=1.889540,"));
+        // Widths: fields compW = 29.565430+14+12 = 55.565430 dominates methods
+        // (17.110352+14+12 = 43.110352) and the header (43.662109).
+        assert!(dot.contains("width=0.771742,"));
+    }
+}

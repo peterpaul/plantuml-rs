@@ -130,6 +130,8 @@ pub(crate) fn diamond_tangent(
 pub(crate) mod activity;
 pub(crate) mod c4;
 pub(crate) mod component;
+#[cfg(feature = "dot-engine")]
+pub(crate) mod dot_engine;
 pub(crate) mod font_metrics;
 #[cfg(test)]
 mod font_metrics_tests;

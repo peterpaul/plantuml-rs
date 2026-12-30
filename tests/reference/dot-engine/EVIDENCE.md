@@ -152,6 +152,128 @@ Note: `docs/dependencies.md` does not yet carry the `graphviz-pure` entry the de
 requires; that is outside this task's file scope and is flagged for the task that owns
 dependency documentation.
 
+## Task 6 findings — svek class-box sizing, colors and DOT text (probed 2026-12-30)
+
+Method: source reading of the pinned jar's decompiled classes (`net.sourceforge.plantuml.*`
+under `svek/`, `cucadiagram/`, `skin/`, `klimt/`) plus live probes against `plantuml.jar`
+(`SizingProbe4`–`SizingProbe9`: dimension dumps, bounder widths, reversed-arrow entity
+mapping, link ordering) and the driver-generated DOT/SVG for the four acceptance inputs plus
+`in/ltr`, `in/selfloop`, `in/variants`, `in/mixed`, `in/reversed` probes. Every formula
+below was verified numerically against the generated DOT/SVG; values quoted are exact.
+
+### Text metrics
+
+- Widths: `font_metrics::measure` (Regular anchor face, hmtx advances × size / 2048)
+  reproduces the jar bounder bit-for-bit for every fixture string, including `+`
+  (1196 units → 8.175781 px @14) and italic interface names (jar italic metrics equal
+  regular widths; the SVG renders `font-style="italic"` with the regular `textLength`).
+- Line height: `lineH(size) = 2576/2048 × size` (17.609375 @14, 16.3515625 @13). Source:
+  `StringBounderEmbeddedFont.calculateDimensionInternal` — for logical fonts (`SansSerif`)
+  ascent/descent are clamped to `LOGICAL_MIN_ASCENT = 2059/2048` and
+  `LOGICAL_MIN_DESCENT = 450/2048`, plus hhea `lineGap = 67/2048`; sum 2576/2048.
+  This is NOT the TTF hhea sum (2355/2048) that `AnchorMetrics` verticals use; the DOT
+  emission uses the clamped constant.
+- Cluster titles are bold: `measure_bold` (BOLD table, same 2576/2048 height rule).
+  Verified: "Core Model" 76, "Billing" 42, "Storage" 52 px widths → DOT `WIDTH`.
+
+### Class box geometry (`EntityImageClass.calculateDimensionSlow`, `HeaderLayout`, `MethodsOrFieldsArea`)
+
+- Header: circled-character block is always present (26 px wide = 22 glyph + 4 left margin;
+  32 px tall = 22 + 5 top + 5 bottom margin; radius = `FontParam.CIRCLED_CHARACTER` size
+  17/3+6 = 11, fixed — not font-size dependent). Name margin `withMargin(name, 3, 3, 0, 0)`
+  → +6 width. Header W = 26 + measure(name) + 6. Header H = max(32, stereoH + nameH + 10,
+  genericH) = 32 for single-line names without stereotype/generic. Verified: `Order`
+  (header-only) 67.786 × 48 with empty body.
+- Stereotype blocks (`<<stereo>>`) are NOT implemented in the model/parser path; `emit`
+  returns `UnsupportedFeature` for any node with `stereotype` set. (Parser keeps
+  `stereotype = None` for `annotation`, so annotations are DOT-plain.)
+- Members: display text strips `{method}`/`{field}` tags (case-insensitive), then
+  `{static|classifier|abstract}` tags, then trims; empty → `" "`. Leading `+`/`-`/`#`/`~`
+  becomes the visibility sign, stripped from display (`classAttributeIconSize = 10` default
+  → sign drawn as circled icon, not text). URL suffix `[[...]]` stripped conservatively
+  (first `[[` to end when the line ends with `]]`; the full `UrlBuilder` grammar is not
+  reproduced — no fixture uses URLs).
+- Field/method split (`BodierLikeClassOrObject`): `{method}` tag → method; else `{field}`
+  tag → field; else contains `(` or `)` → method. An empty line strictly between two
+  method lines counts as a method line. Leading empty lines are skipped per compartment;
+  trailing empty displays are removed per compartment.
+- Compartment: rowW = measure(display); compW = maxRowW + (14 if any member has a sign
+  else 0) + 12; compH = rows × lineH + 8 — the +8 applies to BOTH compartments even when
+  empty. `smallIcon = circledCharacterRadius + 3 = 14`. Verified: User (1 field) 65.609,
+  Order (2F+1M) 100.828, SqlRepository (0F+1M) 65.609, header-only classes 48.
+- Body = mergeTB(fields, methods): W = max, H = sum. Node W = max(bodyW, headerW)
+  (MinimumWidth/paramSameClassWidth clamps are 0 by default; `kalWidth × 1.3` = 0 without
+  KAL links). Node H = bodyH + headerH.
+
+### Edge labels (`SvekEdge`)
+
+- Relation label: size 13, margin 1 on all sides (6 when start == end, i.e. self-loop):
+  W = (int)(measure(text, 13) + 2m), H = (int)(16.3515625 + 2m). Verified for all 22
+  routing/cyclic labels (e.g. "dispatch" 50×18, "self check" 69×28, "revise" 46×28).
+- taillabel/headlabel (cardinality): size 13, NO margin: W = (int)measure, H = 16.
+  Verified: "1" 7×16, "many" 31×16.
+- `appendTable` always emits an EMPTY `<TD></TD>` — the TABLE carries only BGCOLOR/WIDTH/
+  HEIGHT; the jar draws label text natively at the reserved geometry. Task 6/7 DOT parity
+  therefore compares geometry only, exactly as the jar's DOT does.
+- `labelShield = 0` for every relation kind in the acceptance set.
+
+### Edge line and decoration
+
+- Every probed relation kind and reversed form produces exactly
+  `shNNNN->shMMMM[arrowtail=none,arrowhead=none,minlen=1,color="#......"];` — no
+  tailport/headport/constraint/dashed/spline/style attributes on edges anywhere in the
+  probe corpus; `style=solid` appears only inside cluster subgraphs. All class links have
+  `length = 2` → `minlen=1`.
+- Endpoint mapping: DOT start = written left-hand name. For `A <op> B`: start = A, end = B.
+  In the model, `reversed_arrow = true` means `to` is the written left-hand name, so
+  start = `reversed_arrow ? to : from`; taillabel = the start-side cardinality, headlabel
+  = the end-side cardinality. Probe-verified: all reversed forms (`<--`, `<|--`, `<|..`,
+  `<..`, `--*`, `--o`) keep entity1 = written left-hand name, `inv = false`.
+- Link order (`CucaDiagramFileMakerSvek.getOrderedLinks`): links sharing an unordered
+  entity pair group together; a new link is inserted after the last contiguous member of
+  its group, else appended. Verified: cyclic [1,2,6,3,4,5,7], variants [0,4,1,2,3]
+  (source-order indices).
+- lines0/lines1 split (`Bibliotekon.addLine`): length-1 edges → lines0 (printed before
+  clusters), length-2 → lines1 (after). Class diagrams: all length 2 → all edges print
+  after clusters.
+
+### Color allocation (`Bibliotekon` sequence; `XColor.toHexRGBColor` = `#%06X`)
+
+Counter starts at 1; first `getValue()` = 2. Order: root cluster +4 (colors 2–5, never
+printed) → for each top-level package in declaration order: cluster +4 (frame color,
+title BGCOLOR, noteTop, noteBottom), then its direct leaf nodes +1 each, then nested
+packages recursively → unpackaged root nodes +1 each (allocated after all clusters, but
+PRINTED before clusters) → edges +4 each (line color, label BGCOLOR, taillabel BGCOLOR,
+headlabel BGCOLOR — only the slots for present texts). Node uid = `sh{:04}` of its color;
+cluster id = `cluster{color}`. Verified end-to-end on class-packages (nodes 10/11/16/21,
+clusters 6/12/17, edges from 22), mixed (root nodes 11/12 printed before cluster6), and
+class-routing (nodes 6–10, edges 11+).
+
+### DOT text structure (`DotStringFactory`)
+
+Header lines, each followed by newline: `digraph unix {`, `nodesep=0.486111;` (35/72),
+`ranksep=0.833333;` (60/72), `remincross=true;`, `searchsize=500;`, and `rankdir=LR;`
+only for `left to right direction`. Body: printCluster1 (inverted-link nodes — none in
+class diagrams) → lines0 edges (none) → printCluster2 (root's own nodes in declaration
+order, then child clusters recursively) → lines1 edges. Per cluster:
+`subgraph cluster{N}p0 {label="";subgraph cluster{N} {style=solid;color="#......";labeljust="c";label=<<TABLE BGCOLOR="#......" FIXEDSIZE="TRUE" WIDTH="{boldW}" HEIGHT="12"><TR><TD></TD></TR></TABLE>>;` + newline + `subgraph cluster{N}p1 {label="";` + newline + own nodes (+newline each) + child clusters + `}}}` + newline. Cluster title H = (int)lineH(14) − 5 = 12.
+File ends with a blank line then `}` with NO trailing newline. `pixelToInches` =
+`format!("{:.6}", px / 72.0)` (verified: Gateway 113.930664 px → 1.582370).
+
+### GraphvizVersion behavioral switches (not triggered)
+
+`GraphvizVersionFinder` for dot 16.x → v = 1601: `useProtection = true` (p0/p1 subgraph
+wrappers always emitted), `ignoreHorizontalLinks = false` (only v230+), `useXLabel = false`.
+No `splines` line in NORMAL mode. DEFAULT version behaves identically for this corpus.
+
+### Known gaps (recorded, outside the acceptance set)
+
+- URLs in member lines: only the conservative `[[...]]`-suffix strip is implemented.
+- Stereotype blocks and generics: not modeled; `emit` rejects explicit stereotypes.
+- `length = 1` hidden links, inverted links, KAL links: absent from the model; the
+  corresponding jar code paths (`printCluster1`, `lines0`, `kalWidth`) emit nothing for
+  class diagrams built by this parser.
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
