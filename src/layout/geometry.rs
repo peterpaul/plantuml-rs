@@ -14,9 +14,8 @@ use crate::{Bounds, Point};
 /// pair around its end point); family renderers reject it until they can draw it.
 pub(crate) enum Route {
     Polyline(Vec<Point>),
-    /// Constructed by the dot engine (a later slice); family renderers reject it until
-    /// they can draw splines, so nothing builds it yet.
-    #[allow(dead_code)]
+    /// Constructed by the dot engine; other family renderers reject it.
+    #[cfg_attr(not(feature = "dot-engine"), allow(dead_code))]
     Spline {
         start: Point,
         segments: Vec<[Point; 3]>,

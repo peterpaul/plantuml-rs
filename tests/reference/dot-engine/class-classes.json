@@ -1,0 +1,146 @@
+{
+  "source": "class-classes.puml",
+  "source_sha256": "7785eb01b4b17ec773a02f8c933ed1197d8fe28b2e4c547857f72eae49548724",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Repository",
+      "x": 11.0,
+      "y": 45.609,
+      "width": 133.145,
+      "height": 48.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Order",
+      "x": 22.17,
+      "y": 298.219,
+      "width": 110.807,
+      "height": 100.828
+    },
+    {
+      "id": "ent0003",
+      "name": "SqlRepository",
+      "x": 7.0,
+      "y": 154.609,
+      "width": 141.145,
+      "height": 65.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "extension",
+      "splines": [
+        {
+          "start": [
+            77.57,
+            112.049
+          ],
+          "segments": [
+            [
+              77.57,
+              129.359,
+              77.57,
+              135.139,
+              77.57,
+              154.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0003",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            77.57,
+            220.639
+          ],
+          "segments": [
+            [
+              77.57,
+              242.809,
+              77.57,
+              267.689,
+              77.57,
+              292.899
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Order domain",
+      "x": 32.176,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Order repository",
+      "x": 40.0,
+      "y": 67.338,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Order",
+      "x": 74.831,
+      "y": 319.948,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "id: String",
+      "x": 42.17,
+      "y": 348.753,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "total: Decimal",
+      "x": 42.17,
+      "y": 366.362,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "submit()",
+      "x": 42.17,
+      "y": 391.971,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "SqlRepository",
+      "x": 48.096,
+      "y": 176.338,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "save(order: Order)",
+      "x": 27.0,
+      "y": 213.143,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "persists",
+      "x": 78.57,
+      "y": 264.714,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

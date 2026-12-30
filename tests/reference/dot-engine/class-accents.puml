@@ -1,0 +1,9 @@
+@startuml
+title Accented labels
+class "Commande" {
++créer(): void
++montant: Decimal
+}
+class "Facture Émise"
+Commande --> "Facture Émise" : valide
+@enduml

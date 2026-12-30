@@ -13,9 +13,14 @@
 //! non-default sizes are rejected with `UnsupportedFeature` rather than emitted as a
 //! silently different layout (see [`DEFAULT_FONT_SIZE`]).
 
-use crate::domain::model::{ClassDiagram, ClassNode, ClassRelation, GraphDirection};
-use crate::layout::font_metrics;
-use crate::{Diagnostic, DiagnosticCode};
+use crate::domain::model::{ClassDiagram, ClassNode, ClassRelation, GraphDirection, RelationKind};
+use crate::domain::scene::pt;
+use crate::layout::geometry::{PlacedCluster, PlacedEdge, PlacedGraph, Route};
+use crate::layout::{font_metrics, text};
+use crate::{
+    Bounds, Diagnostic, DiagnosticCode, EdgeEnd, Limits, Owner, Point, Primitive, Scene,
+    TextMeasurer,
+};
 
 /// The only diagram font size this emitter reproduces, equal to the resolved default
 /// (`Presentation::default().font_size`). The native width table is linear and calibrated
@@ -595,6 +600,768 @@ fn strip_url_suffix(text: &str) -> &str {
     }
 }
 
+/// Top margin of the ink when a title is present (probed: the topmost ink always lands
+/// at y = 45.609 in the reference SVGs).
+const TITLED_TOP_MARGIN: f64 = 45.609;
+/// Ink margin when the minimum is achieved by a node box; 6 when a spline control point
+/// or a cluster frame achieves it (probed across all fixtures, see EVIDENCE.md).
+const NODE_INK_MARGIN: f64 = 7.0;
+const OTHER_INK_MARGIN: f64 = 6.0;
+/// Node name baseline below the node top; header compartment height.
+const NAME_BASELINE_OFFSET: f64 = 21.729;
+const HEADER_HEIGHT: f64 = 32.0;
+/// First member baseline below its compartment top.
+const MEMBER_FIRST_BASELINE_OFFSET: f64 = 18.534;
+/// Main edge label baseline below the label box centre; cardinality baseline offset.
+const LABEL_BASELINE_OFFSET: f64 = 5.495;
+const CARDINALITY_BASELINE_OFFSET: f64 = 5.5;
+/// Cluster title baseline below the frame top; header rule below the frame top.
+const CLUSTER_TITLE_BASELINE_OFFSET: f64 = 16.533;
+const CLUSTER_HEADER_HEIGHT: f64 = 23.609;
+/// Reference arrowhead geometry (probed, differs from `layout::head`/`diamond`):
+/// filled head base 9 back, half-width 4, dip 5 back; hollow head 18 back, half-width
+/// 6; diamond far vertex 12 back, sides 6 back, half-width 4.
+const FILLED_HEAD_LENGTH: f64 = 9.0;
+const FILLED_HEAD_HALF_WIDTH: f64 = 4.0;
+const FILLED_HEAD_DIP: f64 = 5.0;
+const HOLLOW_HEAD_LENGTH: f64 = 18.0;
+const HOLLOW_HEAD_HALF_WIDTH: f64 = 6.0;
+const DIAMOND_LENGTH: f64 = 12.0;
+const DIAMOND_HALF_WIDTH: f64 = 4.0;
+const DIAMOND_SIDE: f64 = 6.0;
+
+/// Lays a class diagram out with the dot engine: [`emit`] the svek DOT, run it through
+/// `graphviz-pure` (parse, `dot` layout, JSON render), then map the JSON geometry onto
+/// a [`Scene`].
+///
+/// Geometry source is `OutputFormat::Json`: it carries node positions/sizes, real
+/// cluster frames, spline control points, and label box centres/sizes, none of which
+/// `plain-ext` provides (see EVIDENCE.md). Limits: `graphviz-pure` has no limits API,
+/// so only the existing [`Limits`] fields are mapped — the model element budget is
+/// charged before emitting, and [`Scene::push`] enforces primitive/dimension limits.
+/// No new public limits field is introduced.
+pub(crate) fn layout<M: TextMeasurer>(
+    model: &ClassDiagram,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, M>,
+    limits: &Limits,
+) -> Result<Scene, Diagnostic> {
+    let element_count = model.nodes.len()
+        + model.relations.len()
+        + model.nodes.iter().map(|n| n.members.len()).sum::<usize>();
+    if element_count > limits.elements {
+        return Err(Diagnostic::new(
+            DiagnosticCode::ResourceLimit,
+            "model element limit exceeded",
+        ));
+    }
+    let font_size = m.presentation.font_size;
+    let dot = emit(model, font_size)?;
+    let mut graph = graphviz_pure::parse_dot(&dot)
+        .map_err(map_graphviz_error)?
+        .into_output();
+    let _ = graphviz_pure::layout_graph(&mut graph, graphviz_pure::LayoutEngine::Dot)
+        .map_err(map_graphviz_error)?;
+    let json_text = graphviz_pure::render_graph(&graph, graphviz_pure::OutputFormat::Json)
+        .map_err(map_graphviz_error)?
+        .into_output();
+    let value: serde_json::Value = serde_json::from_str(&json_text).map_err(|_| {
+        Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "dot layout produced unparsable geometry",
+        )
+    })?;
+    let placed = extract_placed(model, title, &value)?;
+    render_placed(model, title, m, limits, placed)
+}
+
+fn map_graphviz_error(error: graphviz_pure::GraphvizError) -> Diagnostic {
+    let code = match error.kind() {
+        graphviz_pure::GraphvizErrorKind::Syntax => DiagnosticCode::Syntax,
+        graphviz_pure::GraphvizErrorKind::Allocation => DiagnosticCode::ResourceLimit,
+        _ => DiagnosticCode::UnsupportedFeature,
+    };
+    Diagnostic::new(code, error.to_string())
+}
+
+fn geometry_error() -> Diagnostic {
+    Diagnostic::new(
+        DiagnosticCode::UnsupportedFeature,
+        "dot layout produced unexpected geometry",
+    )
+}
+
+fn parse_pair(text: &str) -> Option<(f64, f64)> {
+    let (a, b) = text.split_once(',')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+fn parse_quad(text: &str) -> Option<(f64, f64, f64, f64)> {
+    let mut parts = text.split(',');
+    Some((
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ))
+}
+
+fn table_dimensions(html: Option<&str>) -> Option<(f64, f64)> {
+    let html = html?;
+    let width = html
+        .split("WIDTH=\"")
+        .nth(1)?
+        .split('"')
+        .next()?
+        .parse()
+        .ok()?;
+    let height = html
+        .split("HEIGHT=\"")
+        .nth(1)?
+        .split('"')
+        .next()?
+        .parse()
+        .ok()?;
+    Some((width, height))
+}
+
+fn get_string<'a>(value: &'a serde_json::Value, key: &str) -> Option<&'a str> {
+    value.get(key)?.as_str()
+}
+
+fn get_number(value: &serde_json::Value, key: &str) -> Option<f64> {
+    let raw = value.get(key)?;
+    raw.as_f64()
+        .or_else(|| raw.as_str().and_then(|text| text.parse().ok()))
+}
+
+/// Extracts node bounds, cluster frames and spline edges from the graphviz JSON.
+fn extract_placed(
+    model: &ClassDiagram,
+    title: Option<&str>,
+    value: &serde_json::Value,
+) -> Result<PlacedGraph, Diagnostic> {
+    let Some((_bb_x1, bb_y1, _bb_x2, bb_y2)) = get_string(value, "bb").and_then(parse_quad) else {
+        return Err(geometry_error());
+    };
+    let Some(objects) = value.get("objects").and_then(serde_json::Value::as_array) else {
+        return Err(geometry_error());
+    };
+    let Some(json_edges) = value.get("edges").and_then(serde_json::Value::as_array) else {
+        return Err(geometry_error());
+    };
+    let allocation = allocate(model);
+    // uid (shNNNN) -> model node index; cluster frame color -> model package index.
+    let mut node_by_uid: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for (index, &color) in allocation.node_colors.iter().enumerate() {
+        node_by_uid.insert(uid(color), index);
+    }
+    let mut package_by_frame: std::collections::BTreeMap<String, usize> =
+        std::collections::BTreeMap::new();
+    for (index, colors) in allocation.cluster_colors.iter().enumerate() {
+        package_by_frame.insert(format!("cluster{}", colors.frame), index);
+    }
+
+    // Convert a dot-space point to scene coordinates under the translation, and
+    // accumulate the ink minimum (node boxes, real cluster frames, spline points)
+    // tracking whether a node box achieves each axis minimum.
+    struct Ink {
+        min_x: f64,
+        min_top: f64,
+        x_achiever: Achiever,
+        top_achiever: Achiever,
+    }
+    let mut ink: Option<Ink> = None;
+    let note = |ink: &mut Option<Ink>, x: f64, top: f64, achiever: Achiever| match ink.as_mut() {
+        None => {
+            *ink = Some(Ink {
+                min_x: x,
+                min_top: top,
+                x_achiever: achiever,
+                top_achiever: achiever,
+            })
+        }
+        Some(current) => {
+            if x < current.min_x {
+                current.min_x = x;
+                current.x_achiever = achiever;
+            }
+            if top < current.min_top {
+                current.min_top = top;
+                current.top_achiever = achiever;
+            }
+        }
+    };
+
+    let mut node_bounds: Vec<Option<Bounds>> = vec![None; model.nodes.len()];
+    let mut cluster_bounds: Vec<Option<Bounds>> = vec![None; model.packages.len()];
+    // First pass: raw dot-space extents (untranslated), then translate once the
+    // offsets are known.
+    struct RawNode {
+        center_x: f64,
+        center_y: f64,
+        width: f64,
+        height: f64,
+    }
+    let mut raw_nodes: Vec<Option<RawNode>> = std::iter::repeat_with(|| None)
+        .take(model.nodes.len())
+        .collect();
+    struct RawCluster {
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+    }
+    let mut raw_clusters: Vec<Option<RawCluster>> = std::iter::repeat_with(|| None)
+        .take(model.packages.len())
+        .collect();
+    for object in objects {
+        if let Some(name) = get_string(object, "name") {
+            if let Some(&index) = node_by_uid.get(name) {
+                let (Some((cx, cy)), Some(width), Some(height)) = (
+                    get_string(object, "pos").and_then(parse_pair),
+                    get_number(object, "width"),
+                    get_number(object, "height"),
+                ) else {
+                    return Err(geometry_error());
+                };
+                let (w, h) = (width * 72.0, height * 72.0);
+                note(
+                    &mut ink,
+                    cx - w / 2.0,
+                    bb_y2 - (cy + h / 2.0),
+                    Achiever::Node,
+                );
+                raw_nodes[index] = Some(RawNode {
+                    center_x: cx,
+                    center_y: cy,
+                    width: w,
+                    height: h,
+                });
+            } else if let Some(&index) = package_by_frame.get(name) {
+                let Some((x1, y1, x2, y2)) = get_string(object, "bb").and_then(parse_quad) else {
+                    return Err(geometry_error());
+                };
+                note(&mut ink, x1, bb_y2 - y2, Achiever::Other);
+                raw_clusters[index] = Some(RawCluster { x1, y1, x2, y2 });
+            }
+        }
+    }
+    // Spline points feed the ink minimum too; collect raw point lists first.
+    struct RawEdge {
+        relation: usize,
+        points: Vec<(f64, f64)>,
+        label: Option<Bounds>,
+        tail_label: Option<Bounds>,
+        head_label: Option<Bounds>,
+    }
+    let order = ordered_relation_indices(&model.relations);
+    let mut raw_edges: Vec<RawEdge> = Vec::with_capacity(json_edges.len());
+    for (json_index, edge) in json_edges.iter().enumerate() {
+        let Some(&relation) = order.get(json_index) else {
+            return Err(geometry_error());
+        };
+        let relation_def = &model.relations[relation];
+        let (dot_start, dot_end) = if relation_def.reversed_arrow {
+            (relation_def.to, relation_def.from)
+        } else {
+            (relation_def.from, relation_def.to)
+        };
+        let (Some(tail), Some(head)) = (
+            edge.get("tail").and_then(serde_json::Value::as_u64),
+            edge.get("head").and_then(serde_json::Value::as_u64),
+        ) else {
+            return Err(geometry_error());
+        };
+        let tail_obj = objects
+            .get(usize::try_from(tail).map_err(|_| geometry_error())?)
+            .ok_or_else(geometry_error)?;
+        let head_obj = objects
+            .get(usize::try_from(head).map_err(|_| geometry_error())?)
+            .ok_or_else(geometry_error)?;
+        let tail_name = get_string(tail_obj, "name");
+        let head_name = get_string(head_obj, "name");
+        if node_by_uid.get(tail_name.unwrap_or_default()).copied() != Some(dot_start)
+            || node_by_uid.get(head_name.unwrap_or_default()).copied() != Some(dot_end)
+        {
+            return Err(geometry_error());
+        }
+        let Some(pos_text) = get_string(edge, "pos") else {
+            return Err(geometry_error());
+        };
+        let mut points: Vec<(f64, f64)> = Vec::new();
+        for token in pos_text.split_whitespace() {
+            let Some(point) = parse_pair(token) else {
+                return Err(geometry_error());
+            };
+            note(&mut ink, point.0, bb_y2 - point.1, Achiever::Other);
+            points.push(point);
+        }
+        let label_box = |lp_key: &str, html_key: &str| -> Option<Bounds> {
+            let lp = get_string(edge, lp_key).and_then(parse_pair)?;
+            let (width, height) = table_dimensions(get_string(edge, html_key))?;
+            Some(Bounds {
+                x: lp.0 - width / 2.0,
+                y: lp.1 - height / 2.0,
+                width,
+                height,
+            })
+        };
+        raw_edges.push(RawEdge {
+            relation,
+            points,
+            label: label_box("lp", "label"),
+            tail_label: label_box("tail_lp", "taillabel"),
+            head_label: label_box("head_lp", "headlabel"),
+        });
+    }
+    let Some(ink) = ink else {
+        // No nodes, clusters or edges: an empty scene (title only).
+        return Ok(PlacedGraph {
+            nodes: Vec::new(),
+            clusters: Vec::new(),
+            edges: Vec::new(),
+        });
+    };
+    let ox = ink_margin(ink.x_achiever) - ink.min_x;
+    let oy = if title.is_some() {
+        TITLED_TOP_MARGIN - ink.min_top
+    } else {
+        ink_margin(ink.top_achiever) - ink.min_top
+    };
+    let flip = |p: (f64, f64)| pt(p.0 + ox, bb_y2 - p.1 + oy - bb_y1);
+    for (index, raw) in raw_nodes.iter().enumerate() {
+        let Some(raw) = raw else {
+            return Err(geometry_error());
+        };
+        let top_left = flip((
+            raw.center_x - raw.width / 2.0,
+            raw.center_y + raw.height / 2.0,
+        ));
+        node_bounds[index] = Some(Bounds {
+            x: top_left.x,
+            y: top_left.y,
+            width: raw.width,
+            height: raw.height,
+        });
+    }
+    for (index, raw) in raw_clusters.iter().enumerate() {
+        let Some(raw) = raw else {
+            return Err(geometry_error());
+        };
+        let top_left = flip((raw.x1, raw.y2));
+        cluster_bounds[index] = Some(Bounds {
+            x: top_left.x,
+            y: top_left.y,
+            width: raw.x2 - raw.x1,
+            height: raw.y2 - raw.y1,
+        });
+    }
+    let convert_box = |b: Bounds| Bounds {
+        x: b.x + ox,
+        y: bb_y2 - (b.y + b.height) + oy - bb_y1,
+        width: b.width,
+        height: b.height,
+    };
+    // JSON edges follow emit order (ordered_relation_indices); restore model order
+    // so render zips relations and edges correctly.
+    let mut edges: Vec<Option<PlacedEdge>> = std::iter::repeat_with(|| None)
+        .take(model.relations.len())
+        .collect();
+    for raw in raw_edges {
+        if raw.points.len() < 4 || (raw.points.len() - 1) % 3 != 0 {
+            return Err(geometry_error());
+        }
+        let converted: Vec<Point> = raw.points.iter().map(|&p| flip(p)).collect();
+        let start = converted[0];
+        let mut segments: Vec<[Point; 3]> = Vec::with_capacity(converted.len() / 3);
+        for triple in converted[1..].as_chunks::<3>().0 {
+            segments.push([triple[0], triple[1], triple[2]]);
+        }
+        let slot = edges.get_mut(raw.relation).ok_or_else(geometry_error)?;
+        if slot.is_some() {
+            return Err(geometry_error());
+        }
+        *slot = Some(PlacedEdge {
+            route: Route::Spline { start, segments },
+            label: raw.label.map(convert_box),
+            from_label: raw.tail_label.map(convert_box),
+            to_label: raw.head_label.map(convert_box),
+        });
+    }
+    let edges: Vec<PlacedEdge> = edges
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(geometry_error)?;
+    Ok(PlacedGraph {
+        nodes: node_bounds
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(geometry_error)?,
+        clusters: cluster_bounds
+            .into_iter()
+            .map(|bounds| {
+                bounds.map(|bounds| PlacedCluster {
+                    bounds,
+                    header: Bounds {
+                        x: bounds.x,
+                        y: bounds.y,
+                        width: 0.0,
+                        height: CLUSTER_HEADER_HEIGHT,
+                    },
+                })
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(geometry_error)?,
+        edges,
+    })
+}
+
+fn ink_margin(achiever: Achiever) -> f64 {
+    match achiever {
+        Achiever::Node => NODE_INK_MARGIN,
+        Achiever::Other => OTHER_INK_MARGIN,
+    }
+}
+
+/// Which kind of ink achieves an axis minimum (see [`NODE_INK_MARGIN`]).
+#[derive(Clone, Copy, PartialEq)]
+enum Achiever {
+    Node,
+    Other,
+}
+
+fn render_placed<M: TextMeasurer>(
+    model: &ClassDiagram,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, M>,
+    limits: &Limits,
+    placed: PlacedGraph,
+) -> Result<Scene, Diagnostic> {
+    let mut scene = Scene::new(limits, m.presentation);
+    if let Some(title) = title {
+        scene.with_owner(Owner::Title, |scene| {
+            text::draw_title(scene, m, title, 30.0, 35.0)
+        })?;
+    }
+    let font_size = m.presentation.font_size;
+    for (index, (package, cluster)) in model.packages.iter().zip(&placed.clusters).enumerate() {
+        let header_width = font_metrics::measure_bold(&package.label, font_size).width + 12.0;
+        let header = Bounds {
+            x: cluster.bounds.x,
+            y: cluster.bounds.y,
+            width: header_width,
+            height: CLUSTER_HEADER_HEIGHT,
+        };
+        scene.with_owner(Owner::Group(index), |scene| {
+            scene.package(cluster.bounds, header)?;
+            let bold_m = text::bold(m);
+            let baseline = cluster.bounds.y + CLUSTER_TITLE_BASELINE_OFFSET;
+            let top = baseline - text::measure(&bold_m, &package.label)?.ascent;
+            text::draw(scene, &bold_m, &package.label, cluster.bounds.x + 4.0, top)
+        })?;
+    }
+    let label_m = m.role(LABEL_SIZE);
+    for (edge_index, (relation, edge)) in model.relations.iter().zip(&placed.edges).enumerate() {
+        let Route::Spline { start, segments } = &edge.route else {
+            return Err(geometry_error());
+        };
+        if segments.is_empty() {
+            return Err(geometry_error());
+        }
+        let dashed = matches!(
+            relation.kind,
+            RelationKind::Dependency | RelationKind::Realization | RelationKind::DashedUndirected
+        );
+        let last = segments.last().unwrap();
+        let first = segments.first().unwrap();
+        let end_tip = last[2];
+        let start_tip = *start;
+        let dir_end = unit(end_tip, last[1])?;
+        let dir_start = unit(start_tip, first[0])?;
+        let mut segments = segments.clone();
+        // Trim the terminal ends by the marker geometry; markers themselves are
+        // drawn at the untrimmed dot endpoints (the tips).
+        // Trimming moves the endpoint and its adjacent control point by the same
+        // vector (the reference spline keeps the remaining curve shape).
+        let mut start = start_tip;
+        match marker_at_start(relation) {
+            Some(Marker::Diamond) => {
+                let shift = pt(-dir_start.x * DIAMOND_LENGTH, -dir_start.y * DIAMOND_LENGTH);
+                start = pt(start.x + shift.x, start.y + shift.y);
+                segments.first_mut().unwrap()[0] =
+                    pt(segments[0][0].x + shift.x, segments[0][0].y + shift.y);
+            }
+            Some(Marker::HollowHead) => {
+                let shift = pt(
+                    -dir_start.x * HOLLOW_HEAD_LENGTH,
+                    -dir_start.y * HOLLOW_HEAD_LENGTH,
+                );
+                start = pt(start.x + shift.x, start.y + shift.y);
+                segments.first_mut().unwrap()[0] =
+                    pt(segments[0][0].x + shift.x, segments[0][0].y + shift.y);
+            }
+            _ => {}
+        }
+        let mut end = end_tip;
+        match marker_at_end(relation) {
+            Some(Marker::FilledHead) => {
+                let shift = pt(-dir_end.x * FILLED_HEAD_DIP, -dir_end.y * FILLED_HEAD_DIP);
+                end = pt(end.x + shift.x, end.y + shift.y);
+                segments.last_mut().unwrap()[1] = pt(
+                    segments.last().unwrap()[1].x + shift.x,
+                    segments.last().unwrap()[1].y + shift.y,
+                );
+                segments.last_mut().unwrap()[2] = end;
+            }
+            Some(Marker::HollowHead) => {
+                let shift = pt(
+                    -dir_end.x * HOLLOW_HEAD_LENGTH,
+                    -dir_end.y * HOLLOW_HEAD_LENGTH,
+                );
+                end = pt(end.x + shift.x, end.y + shift.y);
+                segments.last_mut().unwrap()[1] = pt(
+                    segments.last().unwrap()[1].x + shift.x,
+                    segments.last().unwrap()[1].y + shift.y,
+                );
+                segments.last_mut().unwrap()[2] = end;
+            }
+            _ => {}
+        }
+        scene.with_owner(Owner::Edge(edge_index), |scene| {
+            scene.push(Primitive::Bezier {
+                start,
+                segments,
+                dashed,
+            })?;
+            if let Some(Marker::Diamond) = marker_at_start(relation) {
+                diamond_ref(scene, start_tip, dir_start, true)?;
+            }
+            if let Some(Marker::HollowHead) = marker_at_start(relation) {
+                hollow_head(scene, start_tip, dir_start)?;
+            }
+            if let Some(Marker::FilledHead) = marker_at_end(relation) {
+                filled_head(scene, end_tip, dir_end)?;
+            }
+            if let Some(Marker::HollowHead) = marker_at_end(relation) {
+                hollow_head(scene, end_tip, dir_end)?;
+            }
+            Ok(())
+        })?;
+        if let Some(rect) = edge.label {
+            let text = relation.label.as_str();
+            if !text.is_empty() {
+                let margin = if relation.from == relation.to {
+                    SELF_LABEL_MARGIN
+                } else {
+                    LABEL_MARGIN
+                };
+                scene.with_owner(Owner::EdgeLabel(edge_index), |scene| {
+                    let baseline = rect.y + rect.height / 2.0 + LABEL_BASELINE_OFFSET;
+                    let top = baseline - text::measure(&label_m, text)?.ascent;
+                    text::draw(scene, &label_m, text, rect.x + margin, top)
+                })?;
+            }
+        }
+        for (text, rect, owner) in [
+            (
+                if relation.reversed_arrow {
+                    relation.to_cardinality.as_deref()
+                } else {
+                    relation.from_cardinality.as_deref()
+                },
+                edge.from_label,
+                Owner::EndpointLabel {
+                    edge: edge_index,
+                    end: if relation.reversed_arrow {
+                        EdgeEnd::Target
+                    } else {
+                        EdgeEnd::Source
+                    },
+                    node: Some(if relation.reversed_arrow {
+                        relation.to
+                    } else {
+                        relation.from
+                    }),
+                },
+            ),
+            (
+                if relation.reversed_arrow {
+                    relation.from_cardinality.as_deref()
+                } else {
+                    relation.to_cardinality.as_deref()
+                },
+                edge.to_label,
+                Owner::EndpointLabel {
+                    edge: edge_index,
+                    end: if relation.reversed_arrow {
+                        EdgeEnd::Source
+                    } else {
+                        EdgeEnd::Target
+                    },
+                    node: Some(if relation.reversed_arrow {
+                        relation.from
+                    } else {
+                        relation.to
+                    }),
+                },
+            ),
+        ] {
+            if let (Some(text), Some(rect)) = (text, rect)
+                && !text.is_empty()
+            {
+                scene.with_owner(owner, |scene| {
+                    let baseline = rect.y + rect.height / 2.0 + CARDINALITY_BASELINE_OFFSET;
+                    let top = baseline - text::measure(&label_m, text)?.ascent;
+                    text::draw(scene, &label_m, text, rect.x + 1.0, top)
+                })?;
+            }
+        }
+    }
+    let line_h = line_height(font_size);
+    for (index, node) in model.nodes.iter().enumerate() {
+        let bounds = placed.nodes[index];
+        scene.with_owner(Owner::Node(index), |scene| {
+            scene.node(bounds, "class")?;
+            let (fields, methods) = split_members(&node.members);
+            let fields_height = fields.len() as f64 * line_h + COMPARTMENT_MARGIN_BOTTOM;
+            let header_bottom = bounds.y + HEADER_HEIGHT;
+            let fields_bottom = header_bottom + fields_height;
+            scene.line(
+                vec![
+                    pt(bounds.x, header_bottom),
+                    pt(bounds.x + bounds.width, header_bottom),
+                ],
+                false,
+            )?;
+            scene.line(
+                vec![
+                    pt(bounds.x, fields_bottom),
+                    pt(bounds.x + bounds.width, fields_bottom),
+                ],
+                false,
+            )?;
+            let header_width =
+                CIRCLED_CHARACTER_WIDTH + text::measure(m, &node.label)?.width + NAME_MARGIN;
+            let name_x = bounds.x + 0.55 * (bounds.width - header_width) + 29.0;
+            let name_baseline = bounds.y + NAME_BASELINE_OFFSET;
+            let name_top = name_baseline - text::measure(m, &node.label)?.ascent;
+            text::draw(scene, m, &node.label, name_x, name_top)?;
+            for (compartment, top) in [(&fields, header_bottom), (&methods, fields_bottom)] {
+                for (row, member) in compartment.iter().enumerate() {
+                    let baseline = top + MEMBER_FIRST_BASELINE_OFFSET + row as f64 * line_h;
+                    let member_top = baseline - text::measure(m, &member.display)?.ascent;
+                    text::draw(scene, m, &member.display, bounds.x + 20.0, member_top)?;
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(scene)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Marker {
+    FilledHead,
+    HollowHead,
+    Diamond,
+}
+
+fn marker_at_start(relation: &ClassRelation) -> Option<Marker> {
+    match relation.kind {
+        RelationKind::Composition | RelationKind::Aggregation => Some(Marker::Diamond),
+        RelationKind::Inheritance | RelationKind::Realization if relation.reversed_arrow => {
+            Some(Marker::HollowHead)
+        }
+        _ => None,
+    }
+}
+
+fn marker_at_end(relation: &ClassRelation) -> Option<Marker> {
+    match relation.kind {
+        RelationKind::Inheritance | RelationKind::Realization if !relation.reversed_arrow => {
+            Some(Marker::HollowHead)
+        }
+        RelationKind::Undirected | RelationKind::DashedUndirected => None,
+        RelationKind::Composition | RelationKind::Aggregation => None,
+        // Reversed inheritance/realization draws its hollow head at the start.
+        RelationKind::Inheritance | RelationKind::Realization => None,
+        _ => Some(Marker::FilledHead),
+    }
+}
+
+/// Unit vector from `from` to `to`; an error when the two coincide.
+fn unit(to: Point, from: Point) -> Result<Point, Diagnostic> {
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let length = (dx * dx + dy * dy).sqrt();
+    if !(length.is_finite() && length > 1e-9) {
+        return Err(geometry_error());
+    }
+    Ok(pt(dx / length, dy / length))
+}
+
+fn filled_head(scene: &mut Scene, tip: Point, dir: Point) -> Result<(), Diagnostic> {
+    let perp = pt(-dir.y, dir.x);
+    let at = |along: f64, across: f64| {
+        pt(
+            tip.x - dir.x * along + perp.x * across,
+            tip.y - dir.y * along + perp.y * across,
+        )
+    };
+    scene.push(Primitive::Polygon {
+        points: vec![
+            tip,
+            at(FILLED_HEAD_LENGTH, FILLED_HEAD_HALF_WIDTH),
+            at(FILLED_HEAD_DIP, 0.0),
+            at(FILLED_HEAD_LENGTH, -FILLED_HEAD_HALF_WIDTH),
+        ],
+        fill: scene.presentation().line_color.clone(),
+    })
+}
+
+fn hollow_head(scene: &mut Scene, tip: Point, dir: Point) -> Result<(), Diagnostic> {
+    let perp = pt(-dir.y, dir.x);
+    let at = |along: f64, across: f64| {
+        pt(
+            tip.x - dir.x * along + perp.x * across,
+            tip.y - dir.y * along + perp.y * across,
+        )
+    };
+    scene.push(Primitive::Polygon {
+        points: vec![
+            tip,
+            at(HOLLOW_HEAD_LENGTH, HOLLOW_HEAD_HALF_WIDTH),
+            at(HOLLOW_HEAD_LENGTH, -HOLLOW_HEAD_HALF_WIDTH),
+        ],
+        fill: scene.presentation().background_color.clone(),
+    })
+}
+
+fn diamond_ref(scene: &mut Scene, tip: Point, dir: Point, filled: bool) -> Result<(), Diagnostic> {
+    let perp = pt(-dir.y, dir.x);
+    let at = |along: f64, across: f64| {
+        pt(
+            tip.x - dir.x * along + perp.x * across,
+            tip.y - dir.y * along + perp.y * across,
+        )
+    };
+    scene.push(Primitive::Polygon {
+        points: vec![
+            tip,
+            at(DIAMOND_SIDE, DIAMOND_HALF_WIDTH),
+            at(DIAMOND_LENGTH, 0.0),
+            at(DIAMOND_SIDE, -DIAMOND_HALF_WIDTH),
+        ],
+        fill: if filled {
+            scene.presentation().line_color.clone()
+        } else {
+            scene.presentation().background_color.clone()
+        },
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::emit;
@@ -950,5 +1717,44 @@ mod tests {
         // Widths: fields compW = 29.565430+14+12 = 55.565430 dominates methods
         // (17.110352+14+12 = 43.110352) and the header (43.662109).
         assert!(dot.contains("width=0.771742,"));
+    }
+
+    /// Every acceptance fixture's emitted DOT, after `normalize_dot`, must be
+    /// byte-for-byte identical to the pinned reference `.dot` (which has no trailing
+    /// newline, matching `emit`).
+
+    #[test]
+    fn fixture_dot_equality() {
+        use crate::adapters::memory::DenyIncludes;
+        use crate::layout::dot_engine::normalize_dot;
+        use crate::{Diagram, Options, Pipeline, SourceDocument};
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
+        for name in [
+            "class-classes",
+            "class-class-packages",
+            "class-class-routing",
+            "class-cyclic-classes",
+            "class-accents",
+        ] {
+            let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
+            let validated =
+                Pipeline::new(vec![SourceDocument::new(name, source)], Options::default())
+                    .unwrap()
+                    .preprocess(&DenyIncludes)
+                    .unwrap()
+                    .parse()
+                    .unwrap()
+                    .validate()
+                    .unwrap();
+            let Diagram::Class(model) = &validated.diagrams()[0].model else {
+                panic!("{name} is not a class diagram");
+            };
+            let expected = std::fs::read_to_string(format!("{dir}/{name}.dot")).unwrap();
+            assert_eq!(
+                normalize_dot(&emit(model, FONT_SIZE).unwrap()),
+                normalize_dot(&expected),
+                "{name}: emitted DOT differs from reference"
+            );
+        }
     }
 }

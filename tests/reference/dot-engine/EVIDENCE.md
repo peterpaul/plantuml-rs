@@ -315,6 +315,76 @@ Note: the reference driver does not write a svek-DOT trace for a diagram with a 
 isolated root node and no edges; kind probes therefore each carry a companion edge. This is
 a pre-existing driver quirk, unrelated to the emitter.
 
+## Task 7 findings — class geometry extraction, translation and scene mapping (2026-12-30)
+
+Implemented in `src/layout/dot_engine/class.rs::layout` (wired from
+`src/layout/graph.rs` under `LayoutBackend::GraphvizDot`), with parity tests in
+`tests/dot_engine.rs` and `fixture_dot_equality` in `class.rs`.
+
+- **Geometry source: `OutputFormat::Json`.** `plain-ext` (via
+  `render_graph_named(..., OutputFormat::Plain, "plain-ext")`) carries node and edge
+  geometry only: no cluster frames, no label sizes or box centres, and no ports the
+  mapping needs. `OutputFormat::Json` carries everything: graph `bb`; node `pos`
+  (centre, y-up px) and `width`/`height` (inches, as *strings*); real-cluster `bb`;
+  edge `pos` (spline control points), `lp`/`tail_lp`/`head_lp`, and label `WIDTH`/
+  `HEIGHT` in the TABLE strings. The runtime `roxmltree` dependency added in the
+  interrupted session was therefore reverted — no SVG parsing is needed at runtime.
+  `serde_json` is now enabled by the `dot-engine` feature (it was previously
+  `cli`-only). JSON `tail`/`head` are 0-based indices into `objects`; JSON edges
+  follow emit order (`ordered_relation_indices`), so extraction restores model order.
+- **Translation (graphviz → scene).** Node scene x = `pos.x − width·36 + ox`,
+  y = `Hg − (pos.y + height·36) + oy` (Hg = graph height from `bb`). `ox`/`oy` put
+  the ink minimum (node boxes, real cluster frames, spline control points) at a
+  margin of **7 when a node box achieves the minimum, 6 when a spline point or a
+  cluster frame achieves it** — verified on all five fixtures plus two probe
+  fixtures (narrow-4, wide-2, both node-achieved → 7). With a title, the top ink
+  lands at 45.609 instead of the 6/7 margin. JSON rounds positions to 3 decimals,
+  so geometry parity is asserted to 0.02 px (one fixture node is 0.0104 px off
+  from the 3-decimal input alone).
+- **Node interiors.** Name baseline = node.y + 21.729; name x = node.x +
+  0.55·(node width − header width) + 29, header width = 26 + measure(name, 14) + 6
+  (the 0.55 factor was solved from two fixtures; 0.45 was wrong). Header separator
+  at y + 32 and a second separator at y + 32 + fields height (always both, even for
+  empty compartments). Member baseline = compartment top + 18.534 + row·17.609375
+  (line height 2576/2048·14), member x = node.x + 20; fields then methods in
+  `split_members` order, display text only (visibility signs stripped, as emitted).
+- **Clusters.** Frame from the real cluster `bb`; title text at frame.x + 4,
+  baseline frame.y + 16.533, bold 14. The `Package` tab is `bold_width + 12` wide
+  and 23.609 high (header rule position); its bbox is the frame either way.
+- **Splines and markers.** The reference spline is the dot `pos` with each marked
+  endpoint trimmed: the endpoint *and its adjacent control point* move by the same
+  vector (this preserves the remaining curve shape; trimming the endpoint alone
+  was 18 px off on `class-classes`). Filled heads (association/dependency) trim 5
+  with a 9-back, ±4 polygon whose dip is the trimmed endpoint; hollow heads
+  (inheritance/realization, at the model's `to` end) trim 18 with an 18-back, ±6
+  triangle; diamonds (composition/aggregation, at the DOT start) trim 12 with
+  sides 6 back, ±4. These differ from `layout::head`/`diamond`/`head_tangent`/
+  `diamond_tangent` (9/±4.5 and 14/±4), which are therefore left unused by this
+  backend; fills use the presentation line/background colours, not the jar's
+  `#181818`. Undirected/dashed-undirected edges carry no marker. Tangent is taken
+  from the terminal control point; a degenerate (zero-length) tangent is a
+  diagnostic, never a panic.
+- **Labels.** Main label: x = lp.x − WIDTH/2 + margin (1, or 6 for self-loops),
+  baseline = lp.y (flipped) + 5.495. Cardinalities are placed from the
+  `tail_lp`/`head_lp` boxes (x = box left + 1, baseline = box centre + 5.5) — no
+  exact rule was found (the jar positions them with its own label layout, not
+  from the DOT `lp`); observed deviation from the reference is ≤ ~9.7 px, so
+  `geometry_equality` allows 10.0 px for `1`/`many` only. Cardinality owners map
+  DOT tail/head back through `reversed_arrow` to the model's `from`/`to`.
+- **Limits.** `graphviz-pure` has no limits API, so `Options::limits` is mapped
+  manually with existing fields only: the model element budget
+  (nodes + relations + members) is charged before emitting, and `Scene::push`
+  enforces primitive/dimension limits. No new public limits field. A 10,000-node
+  graph over a 1,000-element budget is rejected with `ResourceLimit` (in fact by
+  the pipeline's parse-stage budget, before layout runs).
+- **Errors.** `GraphvizError` maps by kind: `Syntax` → `DiagnosticCode::Syntax`,
+  `Allocation` → `ResourceLimit`, everything else → `UnsupportedFeature`; malformed
+  or unexpected JSON geometry is `UnsupportedFeature` rather than a panic. The
+  six families' `Route::Spline` → `UnsupportedFeature("spline routes are not
+  implemented")` branches were already uniform and are unchanged; only the
+  `#[allow(dead_code)]` on `Route::Spline` was removed, since the dot engine now
+  constructs it.
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
@@ -329,3 +399,14 @@ a pre-existing driver quirk, unrelated to the emitter.
 - Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
 - Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `41d7e8c4c90e5f22bcf69d580204846d73ddda0f` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
 - Generated by `tools/dot_engine_reference.py` on 2026-12-30 17:41 UTC
+
+## Generation record — 2026-12-30 19:43 UTC
+
+- Inputs: tests/reference/dot-engine/class-classes.puml, tests/reference/dot-engine/class-class-packages.puml, tests/reference/dot-engine/class-class-routing.puml, tests/reference/dot-engine/class-cyclic-classes.puml, tests/reference/dot-engine/class-accents.puml
+- Input SHA-256: `class-classes.puml` = `7785eb01b4b17ec773a02f8c933ed1197d8fe28b2e4c547857f72eae49548724`, `class-class-packages.puml` = `0790d0ef5e5f49a9b1a1b3daf13afacc4c9bc369e15b4ad09a1fee6f9a6d7a46`, `class-class-routing.puml` = `1f2313d552c1be2fb5d3c7af1d8db7538646b28b375446e30214e97e7f2802b8`, `class-cyclic-classes.puml` = `73a8b664a87b7e4c5553a7eddee045d182259fa2fb3264e4478954d4e09aca1d`, `class-accents.puml` = `ebd04318fdc07070936490e41eaf18f7bd63be90d4936b104e3e3b6c1a0a4281`
+- plantuml.jar SHA-256: `e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686` (verified before run)
+- GRAPHVIZ_DOT: `/opt/homebrew/bin/dot` — dot - graphviz version 16.1.2 (20261121.0218) — SHA-256 `ec1c4d4a212fad1880bcfeef5ab0f7516cce4149d57038559e0935f75348a6ed`
+- JDK: `/opt/homebrew/opt/openjdk@21/bin/java` — openjdk version "21.0.13.1" 2026-11-17
+- Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
+- Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `919afa457abd1b210085dd6073f6ca07c9fabf4f` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
+- Generated by `tools/dot_engine_reference.py` on 2026-12-30 19:43 UTC

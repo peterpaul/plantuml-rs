@@ -1,0 +1,26 @@
+digraph unix {
+nodesep=0.486111;
+ranksep=0.833333;
+remincross=true;
+searchsize=500;
+subgraph cluster6p0 {label="";subgraph cluster6 {style=solid;color="#000006";labeljust="c";label=<<TABLE BGCOLOR="#000007" FIXEDSIZE="TRUE" WIDTH="76" HEIGHT="12"><TR><TD></TD></TR></TABLE>>;
+subgraph cluster6p1 {label="";
+sh0010 [shape=rect,label="",width=1.463501,height=0.911241,color="#00000A"];
+sh0011 [shape=rect,label="",width=0.941474,height=0.666667,color="#00000B"];
+subgraph cluster12p0 {label="";subgraph cluster12 {style=solid;color="#00000C";labeljust="c";label=<<TABLE BGCOLOR="#00000D" FIXEDSIZE="TRUE" WIDTH="42" HEIGHT="12"><TR><TD></TD></TR></TABLE>>;
+subgraph cluster12p1 {label="";
+sh0016 [shape=rect,label="",width=1.060533,height=0.666667,color="#000010"];
+
+}}}
+
+}}}
+subgraph cluster17p0 {label="";subgraph cluster17 {style=solid;color="#000011";labeljust="c";label=<<TABLE BGCOLOR="#000012" FIXEDSIZE="TRUE" WIDTH="52" HEIGHT="12"><TR><TD></TD></TR></TABLE>>;
+subgraph cluster17p1 {label="";
+sh0021 [shape=rect,label="",width=1.373847,height=0.666667,color="#000015"];
+
+}}}
+sh0010->sh0011[arrowtail=none,arrowhead=none,minlen=1,color="#000016",label=<<TABLE BGCOLOR="#000017" FIXEDSIZE="TRUE" WIDTH="39" HEIGHT="18"><TR><TD></TD></TR></TABLE>>];
+sh0011->sh0016[arrowtail=none,arrowhead=none,minlen=1,color="#00001A",label=<<TABLE BGCOLOR="#00001B" FIXEDSIZE="TRUE" WIDTH="24" HEIGHT="18"><TR><TD></TD></TR></TABLE>>];
+sh0021->sh0011[arrowtail=none,arrowhead=none,minlen=1,color="#00001E"];
+
+}

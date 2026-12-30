@@ -7,9 +7,8 @@
 //! incrementing color-index counter are the only environment/state-dependent fields,
 //! and every geometry-relevant attribute still compares exactly.
 
-// Entry points are consumed by the dot-engine layout dispatch and the slice-7 fixture
-// parity harness; the module is inert until then, mirroring the dead-code allowances
-// on the sibling dot-engine helpers (`font_metrics`, `graph_label_clear`).
+// `normalize_dot` is exercised only by the fixture parity tests; the layout entry
+// point is consumed by `layout::graph` under the `dot-engine` feature.
 #![allow(dead_code)]
 
 pub(crate) mod class;

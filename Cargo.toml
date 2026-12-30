@@ -9,7 +9,7 @@ license = "MIT AND OFL-1.1"
 [features]
 default = []
 cli = ["dep:usage-rs", "dep:serde_json"]
-dot-engine = ["dep:graphviz-pure"]
+dot-engine = ["dep:graphviz-pure", "dep:serde_json"]
 
 [dependencies]
 ttf-parser = "=0.25.1"

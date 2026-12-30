@@ -1,0 +1,93 @@
+{
+  "source": "class-accents.puml",
+  "source_sha256": "ebd04318fdc07070936490e41eaf18f7bd63be90d4936b104e3e3b6c1a0a4281",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Commande",
+      "x": 7.0,
+      "y": 45.609,
+      "width": 134.931,
+      "height": 83.219
+    },
+    {
+      "id": "ent0002",
+      "name": "Facture .mise",
+      "x": 13.34,
+      "y": 206.829,
+      "width": 122.248,
+      "height": 48.0
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            74.47,
+            129.179
+          ],
+          "segments": [
+            [
+              74.47,
+              154.339,
+              74.47,
+              180.649,
+              74.47,
+              201.609
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Accented labels",
+      "x": 21.666,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Commande",
+      "x": 52.811,
+      "y": 67.338,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "montant: Decimal",
+      "x": 27.0,
+      "y": 96.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "créer(): void",
+      "x": 27.0,
+      "y": 121.752,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Facture Émise",
+      "x": 42.34,
+      "y": 228.558,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "valide",
+      "x": 75.47,
+      "y": 173.324,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    }
+  ]
+}
