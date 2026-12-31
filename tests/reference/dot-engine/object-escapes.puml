@@ -1,0 +1,6 @@
+@startuml
+object "a & <b>" as A
+object B
+A : x < y & z
+A --> B : uses & <needs>
+@enduml

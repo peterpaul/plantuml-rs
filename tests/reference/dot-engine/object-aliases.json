@@ -1,0 +1,117 @@
+{
+  "source": "object-aliases.puml",
+  "source_sha256": "3b17b93f24f123f189b97a102fd93bc3d7a141a9be20477055aba8f5fbb1900b",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 143.924,
+      "height": 37.609
+    },
+    {
+      "id": "ent0002",
+      "name": "Order",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 54.07,
+      "y": 122.61,
+      "width": 49.786,
+      "height": 37.609
+    },
+    {
+      "id": "ent0003",
+      "name": "Line",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 45.9,
+      "y": 221.22,
+      "width": 66.131,
+      "height": 37.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            78.96,
+            45.06
+          ],
+          "segments": [
+            [
+              78.96,
+              66.26,
+              78.96,
+              96.03,
+              78.96,
+              117.21
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            78.96,
+            160.59
+          ],
+          "segments": [
+            [
+              78.96,
+              177.86,
+              78.96,
+              198.69,
+              78.96,
+              215.94
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "customer : Customer",
+      "x": 14.0,
+      "y": 23.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Order",
+      "x": 61.07,
+      "y": 139.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "line item",
+      "x": 52.9,
+      "y": 237.753,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "places",
+      "x": 79.96,
+      "y": 89.105,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    }
+  ]
+}

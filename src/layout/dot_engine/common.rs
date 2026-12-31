@@ -138,6 +138,18 @@ pub(crate) const TITLE_BASELINE: f64 = 24.533;
 /// or a cluster frame achieves it (probed across all fixtures, see EVIDENCE.md).
 const NODE_INK_MARGIN: f64 = 7.0;
 const OTHER_INK_MARGIN: f64 = 6.0;
+/// The graphviz JSON rounds node geometry and `bb` to five significant figures. Because
+/// `bb` tightly encloses the drawn ink, the true distance from the `bb` top to the
+/// topmost tracked ink is zero, but the rounding can turn that measured distance into a
+/// small nonzero value (up to ~0.01 px at diagram scales; probed ≤ 0.006 across the
+/// fixture set, see EVIDENCE.md). That artifact shifts every scene y coordinate, and the
+/// tight 0.01 tolerance on cardinality anchors cannot absorb it once output rounding is
+/// added. Clamp sub-epsilon top distances to zero. The x axis is deliberately left as
+/// measured: its parity tolerance is looser (0.02) and `bb_x1` is legitimately negative
+/// when splines reach left of the origin (probed: class-class-routing pins at x = -13.27),
+/// so zeroing it would be wrong in general. Cluster fixtures achieve `min_top` at 8.0 from
+/// edge-label ink the extractor does not track; that value is preserved (8.0 ≫ epsilon).
+const INK_TOP_ROUNDING_EPSILON: f64 = 0.02;
 /// Cluster header band height and the cluster title baseline below the frame top.
 const CLUSTER_HEADER_HEIGHT: f64 = 23.609;
 const CLUSTER_TITLE_BASELINE_OFFSET: f64 = 16.533;
@@ -498,7 +510,14 @@ pub(crate) fn extract_placed(
         });
     };
     let ox = ink_margin(ink.x_achiever) - ink.min_x;
-    let oy = ink_margin(ink.top_achiever) - ink.min_top
+    // See [`INK_TOP_ROUNDING_EPSILON`]: the five-significant-figure JSON can leave a
+    // small nonzero top distance that is zero in exact arithmetic; clamp it away.
+    let min_top = if ink.min_top.abs() < INK_TOP_ROUNDING_EPSILON {
+        0.0
+    } else {
+        ink.min_top
+    };
+    let oy = ink_margin(ink.top_achiever) - min_top
         + if title.is_some() {
             TITLE_BLOCK_HEIGHT
         } else {
@@ -658,11 +677,15 @@ pub(crate) fn resolve_cardinality_origin(block: Bounds, nodes: &[Bounds]) -> Poi
 
 /// A reference arrowhead/diamond marker at one end of a spline. The family selects which
 /// marker (if any) sits at each end from its relation kinds; the geometry is shared.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Marker {
     FilledHead,
     HollowHead,
+    /// Filled diamond (composition owner end).
     Diamond,
+    /// Hollow diamond (aggregation owner end); same geometry as [`Marker::Diamond`],
+    /// filled with the background colour. Added with the object slice.
+    HollowDiamond,
 }
 
 /// Unit vector from `from` to `to`; an error when the two coincide.
@@ -695,7 +718,7 @@ pub(crate) fn trim_spline(
 ) -> Point {
     let mut start = start;
     let start_len = match start_marker {
-        Some(Marker::Diamond) => Some(DIAMOND_LENGTH),
+        Some(Marker::Diamond) | Some(Marker::HollowDiamond) => Some(DIAMOND_LENGTH),
         Some(Marker::HollowHead) => Some(HOLLOW_HEAD_LENGTH),
         // Component reversed arrows carry a filled head at the DOT start, trimmed
         // by its dip like a filled head at the end.
@@ -710,7 +733,10 @@ pub(crate) fn trim_spline(
     let end_len = match end_marker {
         Some(Marker::FilledHead) => Some(FILLED_HEAD_DIP),
         Some(Marker::HollowHead) => Some(HOLLOW_HEAD_LENGTH),
-        _ => None,
+        // Object diagrams write the DOT edge from the written left-hand name, so an
+        // owner-side diamond on a reversed arrow (`A --* B`) lands at the DOT end.
+        Some(Marker::Diamond) | Some(Marker::HollowDiamond) => Some(DIAMOND_LENGTH),
+        None => None,
     };
     if let Some(length) = end_len {
         let mut end = segments.last().expect("non-empty segments")[2];
@@ -808,6 +834,12 @@ pub(crate) enum FamilyStyle {
     /// `component-labels`, whose two-line label steps one line height per line
     /// with each line centred in the label box.
     Component,
+    /// Object: object diagrams never carry clusters (the emitter prints no
+    /// subgraphs), so the cluster arm is unreachable; edge labels are drawn per
+    /// line exactly like [`FamilyStyle::State`] — probed on a three-line object
+    /// label (per-line centring, first baseline at box top + margin +
+    /// `STATE_LABEL_BASELINE`, one line height per line).
+    Object,
 }
 
 /// A placed edge's family-supplied inputs: the shared renderer draws the spline, the
@@ -880,9 +912,12 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                     let top = baseline - text::measure(&bold_m, info.label)?.ascent;
                     text::draw(scene, &bold_m, info.label, cluster.bounds.x + 4.0, top)
                 }
-                FamilyStyle::State => {
-                    // Full-width composite: a header band (rounded top corners, node fill),
-                    // the frame outline, the separator rule, and a centred regular title.
+                FamilyStyle::State | FamilyStyle::Object => {
+                    // Object diagrams never carry clusters (the emitter prints no
+                    // subgraphs), so this arm only ever runs for state composites.
+                    // Full-width composite: a header band (rounded top corners, node
+                    // fill), the frame outline, the separator rule, and a centred
+                    // regular title.
                     let band = Bounds {
                         x: cluster.bounds.x,
                         y: cluster.bounds.y,
@@ -950,6 +985,9 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
             if let Some(Marker::Diamond) = info.start_marker {
                 diamond_ref(scene, start_tip, dir_start, true)?;
             }
+            if let Some(Marker::HollowDiamond) = info.start_marker {
+                diamond_ref(scene, start_tip, dir_start, false)?;
+            }
             if let Some(Marker::HollowHead) = info.start_marker {
                 hollow_head(scene, start_tip, dir_start)?;
             }
@@ -961,6 +999,12 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
             }
             if let Some(Marker::HollowHead) = info.end_marker {
                 hollow_head(scene, end_tip, dir_end)?;
+            }
+            if let Some(Marker::Diamond) = info.end_marker {
+                diamond_ref(scene, end_tip, dir_end, true)?;
+            }
+            if let Some(Marker::HollowDiamond) = info.end_marker {
+                diamond_ref(scene, end_tip, dir_end, false)?;
             }
             Ok(())
         })?;
@@ -979,7 +1023,7 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                             let top = baseline - text::measure(&label_m, text)?.ascent;
                             text::draw(scene, &label_m, text, rect.x + margin, top)
                         }
-                        FamilyStyle::State | FamilyStyle::Component => {
+                        FamilyStyle::State | FamilyStyle::Component | FamilyStyle::Object => {
                             // Probed against the pinned jar (see EVIDENCE.md): every line is
                             // centred in the float label box (`max line width + 2·margin`),
                             // and the first baseline sits `margin + this` below the box top,

@@ -1,0 +1,16 @@
+@startuml
+title Order objects
+object "customer : Customer" as Customer {
+  name = "Ada"
+  active = true
+}
+object "order : Order" as Order
+Order : total = 42
+object "line\nitem" as Line {
+  qty = 2
+}
+Customer "1" o-- "many" Order : places
+Order "1" *-- "1..*" Line : contains
+Order --> Order : revises
+Line ..> Customer : ships to
+@enduml

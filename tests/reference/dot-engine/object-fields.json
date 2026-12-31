@@ -1,0 +1,104 @@
+{
+  "source": "object-fields.puml",
+  "source_sha256": "d3eb9e1f11237864d3c6645a4cf4a0c868297a980efe3289d59182bd800750db",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Order",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 106.391,
+      "height": 64.828
+    },
+    {
+      "id": "ent0002",
+      "name": "Item",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 24.43,
+      "y": 149.83,
+      "width": 71.527,
+      "height": 64.828
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            60.2,
+            72.02
+          ],
+          "segments": [
+            [
+              60.2,
+              95.22,
+              60.2,
+              121.58,
+              60.2,
+              144.75
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "order : Order",
+      "x": 20.126,
+      "y": 23.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "id = 42",
+      "x": 13.0,
+      "y": 47.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "status = \"open\"",
+      "x": 13.0,
+      "y": 64.752,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Item",
+      "x": 46.58,
+      "y": 166.363,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "sku = A-1",
+      "x": 30.43,
+      "y": 189.973,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "qty = 2",
+      "x": 30.43,
+      "y": 207.582,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "contains",
+      "x": 61.2,
+      "y": 116.325,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    }
+  ]
+}

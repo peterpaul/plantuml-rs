@@ -1,0 +1,8 @@
+@startuml
+object Node
+object Peer
+Node --> Node : self
+Node --> Peer : first
+Node --> Peer : second
+Peer --> Node : reply
+@enduml

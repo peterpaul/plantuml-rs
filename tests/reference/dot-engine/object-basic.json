@@ -1,0 +1,272 @@
+{
+  "source": "object-basic.puml",
+  "source_sha256": "b4ca6c417ba68782fdab8691e283c2f732c3b2c533c5369dc7069edfc0a57681",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 123.11,
+      "y": 45.609,
+      "width": 143.924,
+      "height": 64.828
+    },
+    {
+      "id": "ent0002",
+      "name": "Order",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 188.439,
+      "width": 94.138,
+      "height": 47.219
+    },
+    {
+      "id": "ent0003",
+      "name": "Line",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 120.86,
+      "y": 313.659,
+      "width": 54.417,
+      "height": 64.828
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "aggregation",
+      "splines": [
+        {
+          "start": [
+            152.54,
+            118.851
+          ],
+          "segments": [
+            [
+              127.12,
+              142.651,
+              101.62,
+              166.529,
+              78.74,
+              187.959
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "composition",
+      "splines": [
+        {
+          "start": [
+            77.403,
+            245.823
+          ],
+          "segments": [
+            [
+              92.663,
+              267.243,
+              108.57,
+              289.609,
+              125.55,
+              313.439
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            101.3,
+            200.379
+          ],
+          "segments": [
+            [
+              120.24,
+              199.729,
+              136.14,
+              203.609,
+              136.14,
+              212.049
+            ],
+            [
+              136.14,
+              220.489,
+              125.237,
+              224.554,
+              106.297,
+              223.894
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            163.49,
+            313.369
+          ],
+          "segments": [
+            [
+              173.08,
+              291.969,
+              184.59,
+              262.789,
+              190.07,
+              235.659
+            ],
+            [
+              198.66,
+              193.119,
+              198.691,
+              147.785,
+              197.341,
+              115.885
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Order objects",
+      "x": 91.503,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "customer : Customer",
+      "x": 130.11,
+      "y": 62.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "name = \"Ada\"",
+      "x": 129.11,
+      "y": 85.752,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "active = true",
+      "x": 129.11,
+      "y": 103.361,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "order : Order",
+      "x": 14.0,
+      "y": 204.973,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "total = 42",
+      "x": 13.0,
+      "y": 228.582,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "line",
+      "x": 137.172,
+      "y": 330.193,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "item",
+      "x": 134.844,
+      "y": 347.802,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "qty = 2",
+      "x": 126.86,
+      "y": 371.411,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "places",
+      "x": 129.8,
+      "y": 154.934,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "1",
+      "x": 147.217,
+      "y": 131.922,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "many",
+      "x": 50.072,
+      "y": 177.676,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "contains",
+      "x": 104.89,
+      "y": 280.154,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "1",
+      "x": 66.443,
+      "y": 256.985,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "1..*",
+      "x": 99.999,
+      "y": 302.59,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "revises",
+      "x": 142.14,
+      "y": 217.544,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "ships to",
+      "x": 197.08,
+      "y": 217.544,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    }
+  ]
+}

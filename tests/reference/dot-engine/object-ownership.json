@@ -1,0 +1,239 @@
+{
+  "source": "object-ownership.puml",
+  "source_sha256": "72de93fb4605a998ea69bb134b309802ddee6d465fd95aeba5f72a6b0355503c",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Car",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 17.52,
+      "y": 122.61,
+      "width": 36.559,
+      "height": 37.609
+    },
+    {
+      "id": "ent0002",
+      "name": "Engine",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 353.83,
+      "width": 57.593,
+      "height": 37.609
+    },
+    {
+      "id": "ent0003",
+      "name": "Wheel",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 84.96,
+      "y": 238.22,
+      "width": 53.683,
+      "height": 37.609
+    },
+    {
+      "id": "ent0004",
+      "name": "Driver",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 10.13,
+      "y": 7.0,
+      "width": 51.331,
+      "height": 37.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "composition",
+      "splines": [
+        {
+          "start": [
+            30.837,
+            172.374
+          ],
+          "segments": [
+            [
+              26.807,
+              198.014,
+              22.43,
+              234.53,
+              24.8,
+              275.83
+            ],
+            [
+              26.36,
+              303.08,
+              30.39,
+              334.47,
+              33.11,
+              353.68
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "aggregation",
+      "splines": [
+        {
+          "start": [
+            54.682,
+            170.644
+          ],
+          "segments": [
+            [
+              68.862,
+              191.844,
+              85.45,
+              216.64,
+              99.62,
+              237.82
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0004",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            35.8,
+            45.06
+          ],
+          "segments": [
+            [
+              35.8,
+              66.26,
+              35.8,
+              96.03,
+              35.8,
+              117.21
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0003",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            99.59,
+            276.28
+          ],
+          "segments": [
+            [
+              85.4,
+              297.48,
+              64.93,
+              328.094,
+              50.76,
+              349.274
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Car",
+      "x": 24.52,
+      "y": 139.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Engine",
+      "x": 14.0,
+      "y": 370.363,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Wheel",
+      "x": 91.96,
+      "y": 254.753,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Driver",
+      "x": 17.13,
+      "y": 23.533,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "powers",
+      "x": 25.8,
+      "y": 262.525,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "1",
+      "x": 23.876,
+      "y": 181.688,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "1",
+      "x": 24.251,
+      "y": 342.974,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "rolls",
+      "x": 79.35,
+      "y": 204.715,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "1",
+      "x": 43.492,
+      "y": 181.88,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "4",
+      "x": 88.047,
+      "y": 227.375,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "drives",
+      "x": 36.8,
+      "y": 89.105,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "spins",
+      "x": 79.35,
+      "y": 320.325,
+      "font_size": 13.0,
+      "owner": "lnk8"
+    }
+  ]
+}

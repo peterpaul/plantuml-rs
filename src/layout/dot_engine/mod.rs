@@ -15,6 +15,7 @@
 pub(crate) mod class;
 pub(crate) mod common;
 pub(crate) mod component;
+pub(crate) mod object;
 pub(crate) mod state;
 
 /// Canonical digraph name recorded by the reference probe.

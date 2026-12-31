@@ -1,0 +1,7 @@
+@startuml
+object "customer : Customer" as Customer
+object Order
+object "line item" as Line
+Customer --> Order : places
+Order --> Line
+@enduml

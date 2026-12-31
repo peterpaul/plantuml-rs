@@ -26,10 +26,16 @@ pub(crate) fn layout(
     backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
     match backend {
+        #[cfg(feature = "dot-engine")]
+        LayoutBackend::GraphvizDot => {
+            return crate::layout::dot_engine::object::layout(o, title, m, limits);
+        }
+        // Unreachable: `Pipeline::new` rejects `GraphvizDot` without the feature.
+        #[cfg(not(feature = "dot-engine"))]
         LayoutBackend::GraphvizDot => {
             return Err(Diagnostic::new(
                 DiagnosticCode::UnsupportedFeature,
-                "dot-engine layout is not yet implemented for this diagram family",
+                "dot-engine layout backend is not compiled in; rebuild with --features dot-engine",
             ));
         }
         LayoutBackend::Orthogonal => {}

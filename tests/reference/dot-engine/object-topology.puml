@@ -1,0 +1,10 @@
+@startuml
+object North
+object East
+object South
+object Island
+North --> East : ne
+East --> South : es
+South --> North : sn
+North .. South : near
+@enduml

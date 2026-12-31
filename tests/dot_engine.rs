@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 19] = [
+const FIXTURES: [&str; 26] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -23,6 +23,13 @@ const FIXTURES: [&str; 19] = [
     "component-labels",
     "component-reverse",
     "component-self-parallel",
+    "object-basic",
+    "object-fields",
+    "object-ownership",
+    "object-self-parallel",
+    "object-topology",
+    "object-aliases",
+    "object-escapes",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
@@ -607,6 +614,7 @@ fn assert_geometry(name: &str) {
     let theirs = doc(&theirs_bytes);
     let state = is_state(name);
     let is_component = name.starts_with("component-");
+    let is_object = name.starts_with("object-");
     assert_rects_equal(
         &our_rects(
             &ours,
@@ -614,6 +622,8 @@ fn assert_geometry(name: &str) {
                 "state"
             } else if is_component {
                 "component"
+            } else if is_object {
+                "object"
             } else {
                 "class"
             },
@@ -715,7 +725,11 @@ fn assert_geometry(name: &str) {
         "{name}: label count ours {ours_labels:?} theirs {theirs_labels:?}"
     );
     for t in theirs_labels.drain(..) {
-        let is_cardinality = t.size == 13.0 && (t.text == "1" || t.text == "many");
+        // Cardinality anchors (quoted endpoint cardinalities such as "1", "many",
+        // "1..*" and "4") are placed by the precise `resolve_cardinality_origin`
+        // rule and hold the tight 0.01 tolerance; other edge labels use 0.02.
+        let is_cardinality = t.size == 13.0
+            && (t.text == "1" || t.text == "many" || t.text == "1..*" || t.text == "4");
         let tol = if is_cardinality { 0.01 } else { 0.02 };
         let pos = ours_labels.iter().position(|o| {
             o.text == t.text
