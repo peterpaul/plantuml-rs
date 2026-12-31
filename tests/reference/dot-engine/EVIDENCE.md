@@ -441,6 +441,8 @@ plus ad-hoc probes (`p1-arrow`, `p2`/`p3`/`p10` link ordering) run through
 below was verified numerically against the generated `.dot`/`.svg` files; the
 emitter in `src/layout/dot_engine/state.rs` reproduces them, and
 `fixture_dot_equality` pins all six fixtures byte-for-byte after `normalize_dot`.
+A seventh fixture, `state-declaration-order`, was added in fix round 1 (see
+"Two-pass node order" below) and is pinned the same way.
 
 ### Header and node shapes
 
@@ -486,7 +488,7 @@ Every transition draws a filled head at its end (9 back, ±4, dip 5).
 
 Counter starts at 1; first `value()` = 2. Order: root cluster +4 (never printed)
 → composites in pre-order DFS (frame, title, two reserved colors, then direct
-nodes in model order) → block-level nodes in model order → edges +4 each (line,
+nodes in two-pass order) → block-level nodes in two-pass order → edges +4 each (line,
 label, tail, head slots, allocated unconditionally). Edge colors follow the
 global `getOrderedLinks` order over **all** transitions (unordered-pair grouping,
 new link inserted after the contiguous run of its group), even though printing
@@ -514,11 +516,25 @@ Composite clusters use the class `p0`/`p1` protection wrappers:
   the class fixtures' 45.609. Title baseline is 24.533 in every titled
   reference, asserted at 0.01.
 
+### Two-pass node order (fix round 1, probed 2026-12-31)
+
+Node allocation and printing follow the jar's two passes: explicit declarations
+first, in declaration-statement order, then implicit nodes in first-mention
+(model index) order. An explicit declaration is a `state ...` line, a
+`<<choice>>`/`<<fork>>`/`<<join>>`/`<<end>>` declaration, or an
+`Id : description` statement (probes `p-order2`: `A --> D / state D <<choice>> /
+A --> B / B : a description / state C` emits D, B, C, then implicit A;
+`p-order5`: `state C / A --> B / state D / B : desc` emits C, D, B, then A).
+`[*]` pseudostates are always implicit (`p-order1d` emits declared A, B, then
+initial, then final). The frontend records the first explicit statement per node
+as `StateNode::declaration`; `dot_engine::state::emit`/`allocate` sort by it.
+Pinned by the `state-declaration-order` fixture (`[*] --> A / A --> B / state C /
+state D / B : a description / D --> B / A --> C` → C, D, B, initial, A) and the
+`emit_two_pass_declaration_order` unit test. Direct nodes inside composites use
+the same two-pass sort within their cluster.
+
 ### Known gaps
 
-- The jar's two-pass node order (explicit declarations first, then implicit
-  nodes) is not reproduced; emission uses model index order, which matches all
-  six acceptance fixtures.
 - Graph notes and non-default diagram font sizes return `UnsupportedFeature`
   in dot mode (same convention as class).
 - Region syntax, history pseudostates and entry/exit stereotypes are rejected

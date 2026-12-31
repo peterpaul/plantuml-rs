@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 11] = [
+const FIXTURES: [&str; 12] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -15,6 +15,7 @@ const FIXTURES: [&str; 11] = [
     "state-labels",
     "state-pseudostates",
     "state-composites",
+    "state-declaration-order",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a

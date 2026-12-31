@@ -10,11 +10,14 @@
 //! `minlen=0`) before the node block and `-->` (lines1, `minlen=1`) after the
 //! clusters.
 //!
-//! Known gaps (recorded in EVIDENCE.md): the jar's two-pass node order (explicit
-//! declarations first, then implicit ones — probes p10/p12) is not reproduced; nodes
-//! are emitted in model index order, which matches every acceptance fixture. Only
-//! the default diagram font size (14) is reproduced; other sizes are rejected with
-//! `UnsupportedFeature` (same convention as the class backend).
+//! Node order follows the jar's two-pass rule (probes p-order1–p-order5, recorded
+//! in EVIDENCE.md): explicit declarations — `state ...`, `<<choice>>`/`<<fork>>`/
+//! `<<join>>`/`<<end>>` declarations and `Id : description` statements — first, in
+//! declaration-statement order (`StateNode::declaration`); implicit nodes (first
+//! mentioned by a transition, including `[*]` pseudostates) after, in first-mention
+//! (model index) order. Only the default diagram font size (14) is reproduced;
+//! other sizes are rejected with `UnsupportedFeature` (same convention as the
+//! class backend).
 //!
 //! The family-agnostic half of the pipeline — graphviz JSON extraction, ink origin/flip,
 //! spline trimming, marker/label geometry, and the shared scene rendering of
@@ -184,12 +187,15 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
         );
     }
 
-    // Block-level nodes in model index order (the jar's two-pass declaration order is
-    // a known gap; model order matches every acceptance fixture).
-    for (index, node) in model.nodes.iter().enumerate() {
-        if node.composite.is_none() {
-            push_node_line(&mut out, node, &sizes[index], allocation.node_colors[index]);
-        }
+    // Block-level nodes in the jar's two-pass order (explicit declarations
+    // first, then implicit nodes in first-mention order).
+    for index in two_pass_order(&block_level_indices(model), model) {
+        push_node_line(
+            &mut out,
+            &model.nodes[index],
+            &sizes[index],
+            allocation.node_colors[index],
+        );
     }
     let (children, direct_nodes) = composite_indices(model);
     push_clusters(
@@ -220,8 +226,9 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
 }
 
 /// Allocates node and cluster colors: root reservation, then composite clusters in
-/// pre-order DFS (frame, title, two reserved colors, direct nodes in index order),
-/// then block-level nodes in model order. Edges continue from [`Allocation::counter`].
+/// pre-order DFS (frame, title, two reserved colors, direct nodes in two-pass
+/// order), then block-level nodes in two-pass order. Edges continue from
+/// [`Allocation::counter`].
 fn allocate(model: &StateDiagram) -> Allocation {
     let mut counter = ColorCounter::new();
     for _ in 0..ROOT_CLUSTER_COLORS {
@@ -252,12 +259,11 @@ fn allocate(model: &StateDiagram) -> Allocation {
         }
         stack.extend(children[index].iter().copied().rev());
     }
-    // Block-level nodes, allocated after all clusters (probed: state-composites
-    // colors — clusters 6..0x76, block nodes 0x77..0x7D, edges from 0x7E).
-    for (index, node) in model.nodes.iter().enumerate() {
-        if node.composite.is_none() {
-            node_colors[index] = counter.value();
-        }
+    // Block-level nodes, allocated after all clusters in two-pass order
+    // (probed: state-composites colors — clusters 6..0x76, block nodes
+    // 0x77..0x7D, edges from 0x7E).
+    for index in two_pass_order(&block_level_indices(model), model) {
+        node_colors[index] = counter.value();
     }
     Allocation {
         node_colors,
@@ -266,8 +272,9 @@ fn allocate(model: &StateDiagram) -> Allocation {
     }
 }
 
-/// Composite→children index and composite→direct-node index, both in declaration
-/// order (mirrors the class backend's `package_indices`).
+/// Composite→children index (declaration order) and composite→direct-node index
+/// in the jar's two-pass order (explicit declarations first, then implicit
+/// nodes in first-mention order; mirrors the class backend's `package_indices`).
 fn composite_indices(model: &StateDiagram) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
     let mut children = vec![Vec::new(); model.composites.len()];
     for (index, composite) in model.composites.iter().enumerate() {
@@ -281,7 +288,41 @@ fn composite_indices(model: &StateDiagram) -> (Vec<Vec<usize>>, Vec<Vec<usize>>)
             direct_nodes[composite].push(index);
         }
     }
+    for nodes in &mut direct_nodes {
+        *nodes = two_pass_order(nodes, model);
+    }
     (children, direct_nodes)
+}
+
+/// Indices of the block-level nodes (no enclosing composite), in model order.
+fn block_level_indices(model: &StateDiagram) -> Vec<usize> {
+    model
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.composite.is_none())
+        .map(|(index, _)| index)
+        .collect()
+}
+
+/// The jar's two-pass node order over `indices`: explicit declarations first,
+/// in declaration-statement order (`StateNode::declaration`), then implicit
+/// nodes in their given (first-mention) order. Nodes whose `declaration` is
+/// `None` — transition-only mentions and `[*]` pseudostates — are implicit.
+fn two_pass_order(indices: &[usize], model: &StateDiagram) -> Vec<usize> {
+    let mut explicit: Vec<usize> = indices
+        .iter()
+        .copied()
+        .filter(|&index| model.nodes[index].declaration.is_some())
+        .collect();
+    explicit.sort_by_key(|&index| model.nodes[index].declaration.unwrap_or(usize::MAX));
+    explicit.extend(
+        indices
+            .iter()
+            .copied()
+            .filter(|&index| model.nodes[index].declaration.is_none()),
+    );
+    explicit
 }
 
 /// The jar's `getOrderedLinks`/`addLinkNew` order over the transitions (shared
@@ -736,6 +777,7 @@ mod tests {
                     .collect(),
             },
             composite,
+            declaration: None,
             span: span(),
             context: Vec::new(),
         }
@@ -746,6 +788,7 @@ mod tests {
             alias: None,
             kind,
             composite: None,
+            declaration: None,
             span: span(),
             context: Vec::new(),
         }
@@ -811,6 +854,58 @@ mod tests {
         let pos_standard = dot.find("minlen=1").expect("lines1");
         assert!(pos_direct < pos_nodes && pos_nodes < pos_standard, "{dot}");
         assert!(dot.ends_with("\n\n}"), "{dot}");
+    }
+
+    /// The jar's two-pass order (probed: p-order1c/p-order5, pinned by the
+    /// `state-declaration-order` fixture): explicit declarations first, in
+    /// declaration-statement order — including a node made explicit only by
+    /// an `Id : description` — then implicit nodes in first-mention order.
+    /// Model index order alone would emit the initial pseudostate first.
+    #[test]
+    fn emit_two_pass_declaration_order() {
+        let mut initial = pseudo(StateNodeKind::Initial);
+        initial.declaration = None;
+        let mut a = simple("A", &[], None);
+        a.declaration = None;
+        let mut b = simple("B", &["a description"], None);
+        b.declaration = Some(2);
+        let mut c = simple("C", &[], None);
+        c.declaration = Some(0);
+        let mut d = simple("D", &[], None);
+        d.declaration = Some(1);
+        let model = StateDiagram {
+            // First-mention (model) order: initial, A, B, C, D — the order the
+            // frontend inserts nodes for `[*] --> A`, `A --> B`, `state C`, …
+            nodes: vec![initial, a, b, c, d],
+            transitions: vec![
+                transition(0, 1, StateArrow::Standard, ""),
+                transition(1, 2, StateArrow::Standard, ""),
+                transition(3, 2, StateArrow::Standard, ""),
+                transition(1, 3, StateArrow::Standard, ""),
+            ],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        let positions: Vec<usize> = ["sh0006", "sh0007", "sh0008", "sh0009", "sh0010"]
+            .iter()
+            .map(|uid| dot.find(&format!("{uid} [")).expect(uid))
+            .collect();
+        assert!(
+            positions.windows(2).all(|w| w[0] < w[1]),
+            "node lines must print C, D, B, initial, A (two-pass), got:\n{dot}"
+        );
+        // C takes color 6, D 7, B 8 (height from its description), initial 9,
+        // A 10 — the same allocation as the reference DOT.
+        assert!(dot.contains("sh0008 [shape=rect,style=rounded,label=\"\",width=1.380263,height=0.766927,color=\"#000008\"];"), "{dot}");
+        assert!(
+            dot.contains(
+                "sh0009 [shape=circle,label=\"\",width=0.277778,height=0.277778,color=\"#000009\"];"
+            ),
+            "{dot}"
+        );
+        assert!(dot.contains("sh0010 [shape=rect,style=rounded,label=\"\",width=0.694444,height=0.694444,color=\"#00000A\"];"), "{dot}");
     }
 
     /// Mirrors the `state-pseudostates` fixture: `->` edges print before the node
@@ -938,6 +1033,7 @@ mod tests {
             "state-labels",
             "state-pseudostates",
             "state-composites",
+            "state-declaration-order",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

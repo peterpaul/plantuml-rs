@@ -48,6 +48,8 @@ struct Builder {
     /// Open composites, outermost first, with the error reported if the block ends before
     /// their `}`.
     open: Vec<(usize, Diagnostic)>,
+    /// Next [`StateNode::declaration`] sequence number to hand out.
+    next_declaration: usize,
 }
 impl Builder {
     /// The innermost composite whose braces are open, if any.
@@ -75,6 +77,7 @@ impl Builder {
             alias,
             kind,
             composite: self.current(),
+            declaration: None,
             span: line.span.clone(),
             context: line.context.clone(),
         });
@@ -101,6 +104,15 @@ impl Builder {
             Some(_) => Err(unsupported(
                 "a state cannot be shared between composite states",
             )),
+        }
+    }
+    /// Marks `id` explicit with the next declaration sequence number, unless it
+    /// already has one: the jar's first pass follows declaration-statement
+    /// order, so the first explicit statement wins.
+    fn mark_explicit(&mut self, id: usize) {
+        if self.nodes[id].declaration.is_none() {
+            self.nodes[id].declaration = Some(self.next_declaration);
+            self.next_declaration += 1;
         }
     }
     fn state(&mut self, alias: &str, line: &SourceLine) -> Result<usize, Diagnostic> {
@@ -257,16 +269,17 @@ impl Builder {
             }
             return self.declare_pseudo(alias, kind, line);
         }
-        match self.aliases.get_mut(&alias) {
+        match self.aliases.get(&alias).copied() {
             Some((_, true)) => Err(Diagnostic::new(
                 DiagnosticCode::DuplicateAlias,
                 format!("duplicate state {alias}"),
             )),
-            Some((id, explicit)) => {
-                *explicit = true;
-                if let StateNodeKind::Simple { label: old, .. } = &mut self.nodes[*id].kind {
+            Some((id, false)) => {
+                if let StateNodeKind::Simple { label: old, .. } = &mut self.nodes[id].kind {
                     *old = label;
                 }
+                self.mark_explicit(id);
+                self.aliases.insert(alias, (id, true));
                 Ok(())
             }
             None => {
@@ -275,6 +288,7 @@ impl Builder {
                     descriptions: Vec::new(),
                 };
                 let id = self.insert(Some(alias.clone()), kind, line)?;
+                self.mark_explicit(id);
                 self.aliases.insert(alias, (id, true));
                 Ok(())
             }
@@ -291,6 +305,7 @@ impl Builder {
         match self.aliases.get(&alias).copied() {
             None => {
                 let id = self.insert(Some(alias.clone()), kind, line)?;
+                self.mark_explicit(id);
                 self.aliases.insert(alias, (id, true));
             }
             Some((id, false)) => {
@@ -306,6 +321,7 @@ impl Builder {
                     ));
                 }
                 self.nodes[id].kind = kind;
+                self.mark_explicit(id);
                 self.aliases.insert(alias, (id, true));
             }
             Some((_, true)) => {
@@ -403,17 +419,22 @@ impl Builder {
             }
             let id = self.state(alias, line)?;
             self.budget.charge()?;
-            let StateNodeKind::Simple { descriptions, .. } = &mut self.nodes[id].kind else {
-                return Err(unsupported(
+            // A description makes a transition-only node explicit, in
+            // declaration-statement order (probed: p-order2/p-order5).
+            self.mark_explicit(id);
+            return match &mut self.nodes[id].kind {
+                StateNodeKind::Simple { descriptions, .. } => {
+                    descriptions.push(StateDescription {
+                        text: label.into(),
+                        span: line.span.clone(),
+                        context: line.context.clone(),
+                    });
+                    Ok(())
+                }
+                _ => Err(unsupported(
                     "descriptions on pseudostates are not supported",
-                ));
+                )),
             };
-            descriptions.push(StateDescription {
-                text: label.into(),
-                span: line.span.clone(),
-                context: line.context.clone(),
-            });
-            return Ok(());
         }
         Err(unsupported(format!("unsupported state statement: {text}")))
     }
@@ -430,6 +451,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         composites: Vec::new(),
         composite_aliases: BTreeSet::new(),
         open: Vec::new(),
+        next_declaration: 0,
     };
     let mut title = None;
     let mut direction = None;
@@ -552,6 +574,7 @@ mod tests {
             alias: None,
             kind,
             composite: None,
+            declaration: None,
             span: span(),
             context: Vec::new(),
         }

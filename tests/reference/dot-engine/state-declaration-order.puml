@@ -1,0 +1,10 @@
+@startuml
+title Declaration order
+[*] --> A
+A --> B
+state C
+state D
+B : a description
+D --> B
+A --> C
+@enduml

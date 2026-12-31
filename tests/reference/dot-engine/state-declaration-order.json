@@ -1,0 +1,199 @@
+{
+  "source": "state-declaration-order.puml",
+  "source_sha256": "ef5f6513f5f85880fd94f6d4b679d054f1afb579cdaa2a5a97808914905a14c7",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "C",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 141.69,
+      "y": 237.219,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0002",
+      "name": "D",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 31.69,
+      "y": 124.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0003",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 234.609,
+      "width": 99.379,
+      "height": 55.219
+    },
+    {
+      "id": "ent0004",
+      "name": ".start.",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 143.69,
+      "y": 44.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0005",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 128.69,
+      "y": 124.609,
+      "width": 50.0,
+      "height": 50.0
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk6",
+      "from": "ent0004",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            153.69,
+            64.869
+          ],
+          "segments": [
+            [
+              153.69,
+              78.559,
+              153.69,
+              99.679,
+              153.69,
+              119.129
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0005",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            132.4,
+            174.879
+          ],
+          "segments": [
+            [
+              117.01,
+              192.439,
+              99.506,
+              212.389,
+              83.606,
+              230.529
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            56.69,
+            174.879
+          ],
+          "segments": [
+            [
+              56.69,
+              192.439,
+              56.69,
+              211.149,
+              56.69,
+              229.289
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0005",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            156.54,
+            174.879
+          ],
+          "segments": [
+            [
+              158.71,
+              193.329,
+              161.098,
+              213.613,
+              163.258,
+              232.033
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Declaration order",
+      "x": 41.883,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "C",
+      "x": 161.635,
+      "y": 256.753,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "D",
+      "x": 51.635,
+      "y": 144.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "B",
+      "x": 52.021,
+      "y": 254.143,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "a description",
+      "x": 12.0,
+      "y": 281.752,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "A",
+      "x": 149.021,
+      "y": 144.143,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    }
+  ]
+}

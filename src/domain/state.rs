@@ -33,6 +33,15 @@ pub struct StateNode {
     /// Index into [`StateDiagram::composites`] of the enclosing composite; `None` at block level.
     /// Only simple states belong to a composite in this version.
     pub composite: Option<usize>,
+    /// Sequence number of the explicit declaration (`state ...`, a `<<choice>>` /
+    /// `<<fork>>` / `<<join>>` / `<<end>>` declaration, or an `Id : description`)
+    /// that made this node explicit, in declaration-statement order. `None` when
+    /// the node was only ever mentioned by a transition — `[*]` pseudostates are
+    /// always `None`. The dot-engine emitter uses it for the jar's two-pass node
+    /// order (explicit declarations first, then implicit nodes in first-mention
+    /// order); the orthogonal layout ignores it, so it does not affect
+    /// default-mode output.
+    pub declaration: Option<usize>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }
