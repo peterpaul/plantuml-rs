@@ -739,6 +739,44 @@ against the 0.01 cardinality tolerance. Root cause, traced across all 26 fixture
 After the clamp, `object-basic`'s true cardinality Δy falls to ~0.001 (parsed Δ0.002)
 and every other fixture's geometry moves toward (never away from) the reference.
 
+## Object visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
+
+Method: built `cargo build --release --features cli,dot-engine`, rendered all
+seven acceptance fixtures with `--layout dot`, rasterised ours and the pinned
+references with `rsvg-convert` 2.63.5 at native size, composited both onto white
+(ours carries an opaque white background, the references rasterise on a
+transparent one), cropped our rasters to the reference size (our canvas is ~10 px
+larger per dimension), and compared ink pixels — a composited pixel counts as ink
+when its minimum channel is below 250, which captures the dark strokes/text and
+both light box fills (`#eff6ff` ours vs `#F1F1F1` reference). Ink IoU
+(intersection over union of ink pixels):
+
+| Fixture | Ours (px) | Reference (px) | Ink IoU |
+| --- | --- | --- | --- |
+| object-basic | 292 × 403 | 281 × 393 | 96.86% |
+| object-fields | 138 × 239 | 128 × 229 | 99.79% |
+| object-ownership | 163 × 416 | 152 × 405 | 98.70% |
+| object-self-parallel | 193 × 185 | 189 × 174 | 99.26% |
+| object-topology | 254 × 300 | 243 × 289 | 97.46% |
+| object-aliases | 175 × 283 | 164 × 272 | 99.62% |
+| object-escapes | 159 × 194 | 150 × 183 | 99.48% |
+
+- The ink bounding boxes are **identical** on every fixture (e.g. `object-basic`
+  ours and reference both `(6, 14, 267, 378)`), and the ink pixel counts agree to
+  within 1% (`object-basic` ours 20882 vs reference 20817), so the drawn content
+  occupies the same pixel region; the residual IoU gap is anti-aliasing and
+  stroke/fill colour at the edges, not placement.
+- SVG element inventory matches: identical `<text>`, `<path>` (spline edges) and
+  `<polygon>` (arrowhead/diamond) counts on all seven; the reference draws the
+  name-block underlines as `<line>` where we emit `<polyline>` (same count, same
+  ink), and our single extra `<rect>` is the opaque white background.
+- Residual differences are presentation, not geometry: box fill colour
+  (`#eff6ff` vs `#F1F1F1`), stroke colour (`#334155` vs `#181818`), background
+  (opaque white vs transparent), and anti-aliased glyph/stroke edges. Geometry
+  itself is proven by `geometry_equality` (node rects, spline control points,
+  label and cardinality anchors, diamonds/arrowheads against the reference
+  SVGs); this tier does not claim pixel parity.
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
