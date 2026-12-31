@@ -1,0 +1,214 @@
+{
+  "source": "state-pseudostates.puml",
+  "source_sha256": "747b480f25c6a496b0ba454eaf3416460d102580b7a1b2632bcac4b15188f55a",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": ".start.",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 40.56,
+      "y": 6.0,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Ready",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 98.33,
+      "y": 87.0,
+      "width": 60.469,
+      "height": 50.0
+    },
+    {
+      "id": "ent0004",
+      "name": "Busy",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 215.0,
+      "width": 51.124,
+      "height": 50.0
+    },
+    {
+      "id": "ent0007",
+      "name": ".end.",
+      "kind": "end_entity",
+      "shape": "ellipse",
+      "x": 69.56,
+      "y": 326.0,
+      "width": 22.0,
+      "height": 22.0
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            56.68,
+            24.38
+          ],
+          "segments": [
+            [
+              67.67,
+              37.62,
+              88.008,
+              62.121,
+              105.158,
+              82.801
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            49.81,
+            26.26
+          ],
+          "segments": [
+            [
+              47.2,
+              58.42,
+              38.884,
+              161.056,
+              34.934,
+              209.736
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            109.44,
+            137.39
+          ],
+          "segments": [
+            [
+              102.24,
+              146.64,
+              93.99,
+              157.28,
+              86.56,
+              167.0
+            ],
+            [
+              74.52,
+              182.77,
+              64.12,
+              196.602,
+              53.69,
+              210.582
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0004",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            44.92,
+            265.46
+          ],
+          "segments": [
+            [
+              55.03,
+              285.48,
+              66.526,
+              308.217,
+              73.626,
+              322.277
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0002",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            123.33,
+            137.29
+          ],
+          "segments": [
+            [
+              112.89,
+              185.83,
+              90.872,
+              288.112,
+              83.752,
+              321.192
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Ready",
+      "x": 108.33,
+      "y": 106.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Busy",
+      "x": 17.0,
+      "y": 234.533,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "direct",
+      "x": 45.87,
+      "y": 117.495,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "go",
+      "x": 87.56,
+      "y": 181.495,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "cancel",
+      "x": 107.56,
+      "y": 245.495,
+      "font_size": 13.0,
+      "owner": "lnk9"
+    }
+  ]
+}

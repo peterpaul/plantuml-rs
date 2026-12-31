@@ -1,8 +1,9 @@
 //! svek DOT emission for the dot-engine layout path.
 //!
 //! [`class::emit`] reproduces the pinned reference jar's `svek.dot` string for class
-//! diagrams so `graphviz-pure` produces PlantUML-exact geometry (see
-//! `tests/reference/dot-engine/EVIDENCE.md`, "Task 6 findings"). [`normalize_dot`]
+//! diagrams and [`state::emit`] for state diagrams, so `graphviz-pure` produces
+//! PlantUML-exact geometry (see `tests/reference/dot-engine/EVIDENCE.md`, "Task 6
+//! findings" and "State-diagram probes"). [`normalize_dot`]
 //! implements the design spec's DOT-equality allowlist: the `digraph` name and the
 //! incrementing color-index counter are the only environment/state-dependent fields,
 //! and every geometry-relevant attribute still compares exactly.
@@ -13,6 +14,7 @@
 
 pub(crate) mod class;
 pub(crate) mod common;
+pub(crate) mod state;
 
 /// Canonical digraph name recorded by the reference probe.
 const CANONICAL_GRAPH_NAME: &str = "unix";

@@ -3,13 +3,25 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 5] = [
+const FIXTURES: [&str; 11] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
     "class-cyclic-classes",
     "class-accents",
+    "state-basic",
+    "state-topology",
+    "state-self-parallel",
+    "state-labels",
+    "state-pseudostates",
+    "state-composites",
 ];
+
+/// State fixtures use the state draw conventions (rounded-rect node boxes with a
+/// `state` role, rect cluster frames, pseudostate glyphs); everything else is class.
+fn is_state(name: &str) -> bool {
+    name.starts_with("state-")
+}
 
 fn fixture_dir() -> std::path::PathBuf {
     std::path::PathBuf::from(concat!(
@@ -207,12 +219,12 @@ impl Rect {
     }
 }
 
-fn our_rects(d: &Document) -> Vec<Rect> {
+fn our_rects(d: &Document, role: &str) -> Vec<Rect> {
     let mut out = Vec::new();
     for node in d.descendants() {
         if node.node_type() == NodeType::Element
             && local_name(node.tag_name().name()) == "rect"
-            && attr(node, "data-role") == Some("class")
+            && attr(node, "data-role") == Some(role)
         {
             out.push(Rect {
                 x: f(node, "x"),
@@ -250,21 +262,39 @@ fn ref_rects(d: &Document) -> Vec<Rect> {
     out
 }
 
-fn our_clusters(d: &Document) -> Vec<Rect> {
+fn our_clusters(d: &Document, state: bool) -> Vec<Rect> {
     let mut out = Vec::new();
     for node in d.descendants() {
-        if node.node_type() == NodeType::Element
-            && local_name(node.tag_name().name()) == "path"
-            && attr(node, "data-role") == Some("package")
-        {
-            let (x, y, w, h) = parse_path_bbox(attr(node, "d").unwrap());
-            out.push(Rect { x, y, w, h });
+        if node.node_type() != NodeType::Element {
+            continue;
         }
+        let name = local_name(node.tag_name().name());
+        let (x, y, w, h) = if state {
+            // State composite frames are rounded rects (`state-composite` role);
+            // the header band is a separate rect with its own role.
+            if name == "rect" && attr(node, "data-role") == Some("state-composite") {
+                (
+                    f(node, "x"),
+                    f(node, "y"),
+                    f(node, "width"),
+                    f(node, "height"),
+                )
+            } else {
+                continue;
+            }
+        } else {
+            if name == "path" && attr(node, "data-role") == Some("package") {
+                parse_path_bbox(attr(node, "d").unwrap())
+            } else {
+                continue;
+            }
+        };
+        out.push(Rect { x, y, w, h });
     }
     out
 }
 
-fn ref_clusters(d: &Document) -> Vec<Rect> {
+fn ref_clusters(d: &Document, state: bool) -> Vec<Rect> {
     let mut out = Vec::new();
     for g in d.descendants() {
         if g.node_type() == NodeType::Element
@@ -272,9 +302,22 @@ fn ref_clusters(d: &Document) -> Vec<Rect> {
             && attr(g, "class") == Some("cluster")
         {
             for child in g.children() {
-                if child.node_type() == NodeType::Element
-                    && local_name(child.tag_name().name()) == "path"
-                {
+                if child.node_type() != NodeType::Element {
+                    continue;
+                }
+                let name = local_name(child.tag_name().name());
+                // State clusters carry the frame as a rect child (explicit x/y/width/
+                // height); class clusters as the first path child's bbox.
+                if state && name == "rect" {
+                    out.push(Rect {
+                        x: f(child, "x"),
+                        y: f(child, "y"),
+                        w: f(child, "width"),
+                        h: f(child, "height"),
+                    });
+                    break;
+                }
+                if !state && name == "path" {
                     let (x, y, w, h) = parse_path_bbox(attr(child, "d").unwrap());
                     out.push(Rect { x, y, w, h });
                     break;
@@ -355,12 +398,18 @@ fn our_polygons(d: &Document) -> Vec<Vec<(f64, f64)>> {
     out
 }
 
-fn ref_polygons(d: &Document) -> Vec<Vec<(f64, f64)>> {
+fn ref_polygons(d: &Document, state: bool) -> Vec<Vec<(f64, f64)>> {
+    // Link markers in both families; state adds entity glyphs (choice diamonds).
+    let classes: &[&str] = if state {
+        &["link", "entity"]
+    } else {
+        &["link"]
+    };
     let mut out = Vec::new();
     for g in d.descendants() {
         if g.node_type() == NodeType::Element
             && local_name(g.tag_name().name()) == "g"
-            && attr(g, "class") == Some("link")
+            && attr(g, "class").is_some_and(|c| classes.contains(&c))
         {
             for child in g.children() {
                 if child.node_type() == NodeType::Element
@@ -411,6 +460,78 @@ fn polygon_close(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
         }
     }
     true
+}
+
+/// Pseudostate glyph geometry: `(cx, cy, rx, ry)` of an `<ellipse>`. The same
+/// selector works for both documents: ellipses only ever carry glyph geometry.
+type Ellipse = (f64, f64, f64, f64);
+
+fn ellipses(d: &Document) -> Vec<Ellipse> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element && local_name(node.tag_name().name()) == "ellipse"
+        {
+            out.push((f(node, "cx"), f(node, "cy"), f(node, "rx"), f(node, "ry")));
+        }
+    }
+    out
+}
+
+fn ellipse_close(a: &Ellipse, b: &Ellipse) -> bool {
+    close(a.0, b.0, 0.02) && close(a.1, b.1, 0.02) && close(a.2, b.2, 0.02) && close(a.3, b.3, 0.02)
+}
+
+/// Fork/join bars: plain 80×8 rects (ours carry the `state-bar` role; the
+/// reference draws them strokeless outside any entity `g`).
+fn our_bars(d: &Document) -> Vec<Rect> {
+    our_rects(d, "state-bar")
+}
+
+fn ref_bars(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element
+            && local_name(node.tag_name().name()) == "rect"
+            && attr(node, "width").is_some_and(|w| w.parse::<f64>().is_ok_and(|v| v == 80.0))
+            && attr(node, "height").is_some_and(|h| h.parse::<f64>().is_ok_and(|v| v == 8.0))
+        {
+            out.push(Rect {
+                x: f(node, "x"),
+                y: f(node, "y"),
+                w: f(node, "width"),
+                h: f(node, "height"),
+            });
+        }
+    }
+    out
+}
+
+/// Bipartite multiset matching: every entry in `ours` must pair with a distinct
+/// entry in `theirs` within tolerance.
+fn assert_multiset_close<T: std::fmt::Debug>(
+    ours: &[T],
+    theirs: &[T],
+    close: impl Fn(&T, &T) -> bool,
+    what: &str,
+) {
+    assert_eq!(
+        ours.len(),
+        theirs.len(),
+        "{what}: count differs: ours {ours:?} theirs {theirs:?}"
+    );
+    let mut used = vec![false; theirs.len()];
+    for o in ours {
+        assert!(
+            theirs
+                .iter()
+                .enumerate()
+                .any(|(i, t)| !used[i] && close(o, t) && {
+                    used[i] = true;
+                    true
+                }),
+            "{what}: no matching reference entry for ours {o:?} in {theirs:?}"
+        );
+    }
 }
 
 #[derive(Debug)]
@@ -476,12 +597,28 @@ fn assert_geometry(name: &str) {
     let theirs_bytes = std::fs::read(fixture_dir().join(format!("{name}.svg"))).unwrap();
     let ours = doc(&ours_bytes);
     let theirs = doc(&theirs_bytes);
-    assert_rects_equal(&our_rects(&ours), &ref_rects(&theirs), "node rects");
+    let state = is_state(name);
     assert_rects_equal(
-        &our_clusters(&ours),
-        &ref_clusters(&theirs),
+        &our_rects(&ours, if state { "state" } else { "class" }),
+        &ref_rects(&theirs),
+        "node rects",
+    );
+    assert_rects_equal(
+        &our_clusters(&ours, state),
+        &ref_clusters(&theirs, state),
         "cluster frames",
     );
+    // Pseudostate glyphs (state fixtures only): class references carry icon
+    // ellipses (visibility circles) that the class path draws as other primitives.
+    if state {
+        assert_multiset_close(
+            &ellipses(&ours),
+            &ellipses(&theirs),
+            ellipse_close,
+            "ellipses",
+        );
+        assert_rects_equal(&our_bars(&ours), &ref_bars(&theirs), "fork/join bars");
+    }
     let (ours_splines, theirs_splines) = (our_splines(&ours), ref_splines(&theirs));
     assert_eq!(
         ours_splines.len(),
@@ -501,7 +638,7 @@ fn assert_geometry(name: &str) {
             "{name}: no matching reference spline for ours {o:?}"
         );
     }
-    let (ours_polys, theirs_polys) = (our_polygons(&ours), ref_polygons(&theirs));
+    let (ours_polys, theirs_polys) = (our_polygons(&ours), ref_polygons(&theirs, state));
     assert_eq!(
         ours_polys.len(),
         theirs_polys.len(),
@@ -690,4 +827,68 @@ fn deeply_nested_packages_do_not_overflow_dot_mode() {
         })
         .unwrap();
     worker.join().expect("no stack overflow");
+}
+
+#[test]
+fn deeply_nested_composites_do_not_overflow_dot_mode() {
+    // The state parser bounds composite nesting at 16 levels; at that limit the
+    // dot-engine path must traverse the cluster tree with explicit stacks (the
+    // unit test `emit_deeply_nested_composites_is_iterative` proves `emit`
+    // itself handles far deeper trees), so a 256 KB stack must either render
+    // the diagram or return a clean diagnostic — never overflow.
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let mut source = String::from("@startuml\n");
+            for k in 0..16 {
+                source.push_str(&format!("state L{k} {{\n  state A{k}\n"));
+            }
+            for _ in 0..16 {
+                source.push_str("}\n");
+            }
+            source.push_str("@enduml\n");
+            let result = render_dot(
+                &source,
+                &Options {
+                    layout: LayoutBackend::GraphvizDot,
+                    ..Options::default()
+                },
+            );
+            if let Err(diagnostic) = &result {
+                assert!(
+                    matches!(
+                        diagnostic.code,
+                        DiagnosticCode::Syntax
+                            | DiagnosticCode::ResourceLimit
+                            | DiagnosticCode::UnsupportedFeature
+                    ),
+                    "unexpected diagnostic: {diagnostic}"
+                );
+            }
+        })
+        .unwrap();
+    worker.join().expect("no stack overflow");
+}
+
+#[test]
+fn composite_depth_beyond_the_limit_is_rejected() {
+    // 17 levels exceeds the state parser's composite-depth limit: the frontend
+    // rejects it with ResourceLimit before any backend runs.
+    let mut source = String::from("@startuml\n");
+    for k in 0..17 {
+        source.push_str(&format!("state L{k} {{\n  state A{k}\n"));
+    }
+    for _ in 0..17 {
+        source.push_str("}\n");
+    }
+    source.push_str("@enduml\n");
+    let err = render_dot(
+        &source,
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            ..Options::default()
+        },
+    )
+    .expect_err("17-level composite nesting must be rejected");
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
 }

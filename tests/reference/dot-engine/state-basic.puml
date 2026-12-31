@@ -1,0 +1,15 @@
+@startuml
+title Job lifecycle
+state "Waiting for work" as Idle
+state Running
+Idle : Ready for input
+Running : Executes one job
+Running : Reports progress
+[*] --> Idle
+Idle --> Running : submit [valid] / begin
+Running --> Running : progress
+Running --> Idle : retry
+Running --> Failed : error
+Failed --> Idle : reset
+Running --> [*] : finish
+@enduml

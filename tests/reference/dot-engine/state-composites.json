@@ -1,0 +1,2326 @@
+{
+  "source": "state-composites.puml",
+  "source_sha256": "f4d81175e1c38ea0890c9effcb69bac497fcc044af6a86c8693d90317cce3657",
+  "nodes": [
+    {
+      "id": "ent0007",
+      "name": "L1.A1",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1613.0,
+      "y": 386.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0008",
+      "name": "L1.B1",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1613.0,
+      "y": 496.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0059",
+      "name": "L1..start.L1",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1628.0,
+      "y": 291.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0010",
+      "name": "L1.L2.A2",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1531.0,
+      "y": 606.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0011",
+      "name": "L1.L2.B2",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1531.0,
+      "y": 716.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0062",
+      "name": "L1.L2..start.L2",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1546.0,
+      "y": 511.60900000000004,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0013",
+      "name": "L1.L2.L3.A3",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1449.0,
+      "y": 826.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0014",
+      "name": "L1.L2.L3.B3",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1449.0,
+      "y": 936.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0065",
+      "name": "L1.L2.L3..start.L3",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1464.0,
+      "y": 731.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0016",
+      "name": "L1.L2.L3.L4.A4",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1367.0,
+      "y": 1046.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0017",
+      "name": "L1.L2.L3.L4.B4",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1367.0,
+      "y": 1156.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0068",
+      "name": "L1.L2.L3.L4..start.L4",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1382.0,
+      "y": 951.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0019",
+      "name": "L1.L2.L3.L4.L5.A5",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1285.0,
+      "y": 1266.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0020",
+      "name": "L1.L2.L3.L4.L5.B5",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1285.0,
+      "y": 1376.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0071",
+      "name": "L1.L2.L3.L4.L5..start.L5",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1300.0,
+      "y": 1171.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0022",
+      "name": "L1.L2.L3.L4.L5.L6.A6",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1203.0,
+      "y": 1486.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0023",
+      "name": "L1.L2.L3.L4.L5.L6.B6",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1203.0,
+      "y": 1596.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0074",
+      "name": "L1.L2.L3.L4.L5.L6..start.L6",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1218.0,
+      "y": 1391.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0025",
+      "name": "L1.L2.L3.L4.L5.L6.L7.A7",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1121.0,
+      "y": 1706.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0026",
+      "name": "L1.L2.L3.L4.L5.L6.L7.B7",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1121.0,
+      "y": 1816.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0077",
+      "name": "L1.L2.L3.L4.L5.L6.L7..start.L7",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1136.0,
+      "y": 1611.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0028",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.A8",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1039.0,
+      "y": 1926.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0029",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.B8",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1039.0,
+      "y": 2036.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0080",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8..start.L8",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1054.0,
+      "y": 1831.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0031",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.A9",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 957.0,
+      "y": 2146.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0032",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.B9",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 957.0,
+      "y": 2256.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0083",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9..start.L9",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 972.0,
+      "y": 2051.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0034",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.A10",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 875.0,
+      "y": 2366.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0035",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.B10",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 875.0,
+      "y": 2476.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0086",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10..start.L10",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 890.0,
+      "y": 2271.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0037",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.A11",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 793.0,
+      "y": 2586.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0038",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.B11",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 793.0,
+      "y": 2696.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0089",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11..start.L11",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 808.0,
+      "y": 2491.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0040",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.A12",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 711.0,
+      "y": 2806.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0041",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.B12",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 711.0,
+      "y": 2916.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0092",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12..start.L12",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 726.0,
+      "y": 2711.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0043",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.A13",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 629.0,
+      "y": 3026.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0044",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.B13",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 629.0,
+      "y": 3136.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0095",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13..start.L13",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 644.0,
+      "y": 2931.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0046",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.A14",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 547.0,
+      "y": 3246.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0047",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.B14",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 547.0,
+      "y": 3356.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0098",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14..start.L14",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 562.0,
+      "y": 3151.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0049",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.A15",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 465.0,
+      "y": 3466.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0050",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.B15",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 465.0,
+      "y": 3576.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0101",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15..start.L15",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 480.0,
+      "y": 3371.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0052",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.L16.A16",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 383.0,
+      "y": 3686.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0053",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.L16.B16",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 383.0,
+      "y": 3796.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0104",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.L16..start.L16",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 398.0,
+      "y": 3591.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0107",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.L16..end.L16",
+      "kind": "end_entity",
+      "shape": "ellipse",
+      "x": 397.0,
+      "y": 3906.609,
+      "width": 22.0,
+      "height": 22.0
+    },
+    {
+      "id": "ent0001",
+      "name": "Decision",
+      "kind": "entity",
+      "shape": "polygon",
+      "x": 1720.0,
+      "y": 124.609,
+      "width": 0.0,
+      "height": 0.0
+    },
+    {
+      "id": "ent0004",
+      "name": "Terminated",
+      "kind": "end_entity",
+      "shape": "ellipse",
+      "x": 1794.0,
+      "y": 125.60900000000001,
+      "width": 22.0,
+      "height": 22.0
+    },
+    {
+      "id": "ent0005",
+      "name": "First",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 1695.0,
+      "y": 276.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0054",
+      "name": ".start.",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 1710.0,
+      "y": 44.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0125",
+      "name": ".end.",
+      "kind": "end_entity",
+      "shape": "ellipse",
+      "x": 1709.0,
+      "y": 400.609,
+      "width": 22.0,
+      "height": 22.0
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0006",
+      "name": "L1",
+      "x": 7.0,
+      "y": 255.609,
+      "width": 1672.0,
+      "height": 4049.0
+    },
+    {
+      "id": "ent0009",
+      "name": "L1.L2",
+      "x": 31.0,
+      "y": 475.609,
+      "width": 1566.0,
+      "height": 3805.0
+    },
+    {
+      "id": "ent0012",
+      "name": "L1.L2.L3",
+      "x": 55.0,
+      "y": 695.609,
+      "width": 1460.0,
+      "height": 3561.0
+    },
+    {
+      "id": "ent0015",
+      "name": "L1.L2.L3.L4",
+      "x": 79.0,
+      "y": 915.609,
+      "width": 1354.0,
+      "height": 3317.0
+    },
+    {
+      "id": "ent0018",
+      "name": "L1.L2.L3.L4.L5",
+      "x": 103.0,
+      "y": 1135.609,
+      "width": 1248.0,
+      "height": 3073.0
+    },
+    {
+      "id": "ent0021",
+      "name": "L1.L2.L3.L4.L5.L6",
+      "x": 127.0,
+      "y": 1355.609,
+      "width": 1142.0,
+      "height": 2829.0
+    },
+    {
+      "id": "ent0024",
+      "name": "L1.L2.L3.L4.L5.L6.L7",
+      "x": 151.0,
+      "y": 1575.609,
+      "width": 1036.0,
+      "height": 2585.0
+    },
+    {
+      "id": "ent0027",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8",
+      "x": 175.0,
+      "y": 1795.609,
+      "width": 930.0,
+      "height": 2341.0
+    },
+    {
+      "id": "ent0030",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9",
+      "x": 199.0,
+      "y": 2015.609,
+      "width": 824.0,
+      "height": 2097.0
+    },
+    {
+      "id": "ent0033",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10",
+      "x": 223.0,
+      "y": 2235.609,
+      "width": 718.0,
+      "height": 1853.0
+    },
+    {
+      "id": "ent0036",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11",
+      "x": 247.0,
+      "y": 2455.609,
+      "width": 612.0,
+      "height": 1609.0
+    },
+    {
+      "id": "ent0039",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12",
+      "x": 271.0,
+      "y": 2675.609,
+      "width": 506.0,
+      "height": 1365.0
+    },
+    {
+      "id": "ent0042",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13",
+      "x": 295.0,
+      "y": 2895.609,
+      "width": 400.0,
+      "height": 1121.0
+    },
+    {
+      "id": "ent0045",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14",
+      "x": 319.0,
+      "y": 3115.609,
+      "width": 294.0,
+      "height": 877.0
+    },
+    {
+      "id": "ent0048",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15",
+      "x": 343.0,
+      "y": 3335.609,
+      "width": 188.0,
+      "height": 633.0
+    },
+    {
+      "id": "ent0051",
+      "name": "L1.L2.L3.L4.L5.L6.L7.L8.L9.L10.L11.L12.L13.L14.L15.L16",
+      "x": 367.0,
+      "y": 3555.609,
+      "width": 82.0,
+      "height": 389.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk55",
+      "from": "ent0054",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1720.0,
+            65.099
+          ],
+          "segments": [
+            [
+              1720.0,
+              79.839,
+              1720.0,
+              103.169,
+              1720.0,
+              119.069
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk56",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1720.0,
+            149.169
+          ],
+          "segments": [
+            [
+              1720.0,
+              166.409,
+              1720.0,
+              192.919,
+              1720.0,
+              203.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk57",
+      "from": "ent0002",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1720.0,
+            216.919
+          ],
+          "segments": [
+            [
+              1720.0,
+              226.539,
+              1720.0,
+              250.189,
+              1720.0,
+              271.299
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk58",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1805.0,
+            59.049
+          ],
+          "segments": [
+            [
+              1805.0,
+              70.409,
+              1805.0,
+              102.079,
+              1805.0,
+              120.229
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk60",
+      "from": "ent0059",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1638.0,
+            311.819
+          ],
+          "segments": [
+            [
+              1638.0,
+              328.139,
+              1638.0,
+              357.649,
+              1638.0,
+              381.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk61",
+      "from": "ent0007",
+      "to": "ent0008",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1638.0,
+            436.849
+          ],
+          "segments": [
+            [
+              1638.0,
+              454.639,
+              1638.0,
+              473.689,
+              1638.0,
+              491.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk63",
+      "from": "ent0062",
+      "to": "ent0010",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1556.0,
+            531.819
+          ],
+          "segments": [
+            [
+              1556.0,
+              548.139,
+              1556.0,
+              577.649,
+              1556.0,
+              601.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk64",
+      "from": "ent0010",
+      "to": "ent0011",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1556.0,
+            656.849
+          ],
+          "segments": [
+            [
+              1556.0,
+              674.629,
+              1556.0,
+              693.689,
+              1556.0,
+              711.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk66",
+      "from": "ent0065",
+      "to": "ent0013",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1474.0,
+            751.819
+          ],
+          "segments": [
+            [
+              1474.0,
+              768.139,
+              1474.0,
+              797.649,
+              1474.0,
+              821.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk67",
+      "from": "ent0013",
+      "to": "ent0014",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1474.0,
+            876.849
+          ],
+          "segments": [
+            [
+              1474.0,
+              894.629,
+              1474.0,
+              913.689,
+              1474.0,
+              931.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk69",
+      "from": "ent0068",
+      "to": "ent0016",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1392.0,
+            971.819
+          ],
+          "segments": [
+            [
+              1392.0,
+              988.139,
+              1392.0,
+              1017.649,
+              1392.0,
+              1041.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk70",
+      "from": "ent0016",
+      "to": "ent0017",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1392.0,
+            1096.849
+          ],
+          "segments": [
+            [
+              1392.0,
+              1114.629,
+              1392.0,
+              1133.689,
+              1392.0,
+              1151.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk72",
+      "from": "ent0071",
+      "to": "ent0019",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1310.0,
+            1191.819
+          ],
+          "segments": [
+            [
+              1310.0,
+              1208.139,
+              1310.0,
+              1237.649,
+              1310.0,
+              1261.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk73",
+      "from": "ent0019",
+      "to": "ent0020",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1310.0,
+            1316.849
+          ],
+          "segments": [
+            [
+              1310.0,
+              1334.629,
+              1310.0,
+              1353.689,
+              1310.0,
+              1371.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk75",
+      "from": "ent0074",
+      "to": "ent0022",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1228.0,
+            1411.819
+          ],
+          "segments": [
+            [
+              1228.0,
+              1428.139,
+              1228.0,
+              1457.649,
+              1228.0,
+              1481.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk76",
+      "from": "ent0022",
+      "to": "ent0023",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1228.0,
+            1536.849
+          ],
+          "segments": [
+            [
+              1228.0,
+              1554.629,
+              1228.0,
+              1573.689,
+              1228.0,
+              1591.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk78",
+      "from": "ent0077",
+      "to": "ent0025",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1146.0,
+            1631.819
+          ],
+          "segments": [
+            [
+              1146.0,
+              1648.139,
+              1146.0,
+              1677.649,
+              1146.0,
+              1701.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk79",
+      "from": "ent0025",
+      "to": "ent0026",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1146.0,
+            1756.849
+          ],
+          "segments": [
+            [
+              1146.0,
+              1774.629,
+              1146.0,
+              1793.689,
+              1146.0,
+              1811.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk81",
+      "from": "ent0080",
+      "to": "ent0028",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1064.0,
+            1851.819
+          ],
+          "segments": [
+            [
+              1064.0,
+              1868.139,
+              1064.0,
+              1897.649,
+              1064.0,
+              1921.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk82",
+      "from": "ent0028",
+      "to": "ent0029",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1064.0,
+            1976.849
+          ],
+          "segments": [
+            [
+              1064.0,
+              1994.629,
+              1064.0,
+              2013.689,
+              1064.0,
+              2031.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk84",
+      "from": "ent0083",
+      "to": "ent0031",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            982.0,
+            2071.819
+          ],
+          "segments": [
+            [
+              982.0,
+              2088.139,
+              982.0,
+              2117.649,
+              982.0,
+              2141.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk85",
+      "from": "ent0031",
+      "to": "ent0032",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            982.0,
+            2196.849
+          ],
+          "segments": [
+            [
+              982.0,
+              2214.629,
+              982.0,
+              2233.689,
+              982.0,
+              2251.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk87",
+      "from": "ent0086",
+      "to": "ent0034",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            900.0,
+            2291.819
+          ],
+          "segments": [
+            [
+              900.0,
+              2308.139,
+              900.0,
+              2337.649,
+              900.0,
+              2361.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk88",
+      "from": "ent0034",
+      "to": "ent0035",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            900.0,
+            2416.849
+          ],
+          "segments": [
+            [
+              900.0,
+              2434.629,
+              900.0,
+              2453.689,
+              900.0,
+              2471.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk90",
+      "from": "ent0089",
+      "to": "ent0037",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            818.0,
+            2511.819
+          ],
+          "segments": [
+            [
+              818.0,
+              2528.139,
+              818.0,
+              2557.649,
+              818.0,
+              2581.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk91",
+      "from": "ent0037",
+      "to": "ent0038",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            818.0,
+            2636.849
+          ],
+          "segments": [
+            [
+              818.0,
+              2654.629,
+              818.0,
+              2673.689,
+              818.0,
+              2691.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk93",
+      "from": "ent0092",
+      "to": "ent0040",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            736.0,
+            2731.819
+          ],
+          "segments": [
+            [
+              736.0,
+              2748.139,
+              736.0,
+              2777.649,
+              736.0,
+              2801.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk94",
+      "from": "ent0040",
+      "to": "ent0041",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            736.0,
+            2856.849
+          ],
+          "segments": [
+            [
+              736.0,
+              2874.629,
+              736.0,
+              2893.689,
+              736.0,
+              2911.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk96",
+      "from": "ent0095",
+      "to": "ent0043",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            654.0,
+            2951.819
+          ],
+          "segments": [
+            [
+              654.0,
+              2968.139,
+              654.0,
+              2997.649,
+              654.0,
+              3021.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk97",
+      "from": "ent0043",
+      "to": "ent0044",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            654.0,
+            3076.849
+          ],
+          "segments": [
+            [
+              654.0,
+              3094.629,
+              654.0,
+              3113.689,
+              654.0,
+              3131.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk99",
+      "from": "ent0098",
+      "to": "ent0046",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            572.0,
+            3171.819
+          ],
+          "segments": [
+            [
+              572.0,
+              3188.139,
+              572.0,
+              3217.649,
+              572.0,
+              3241.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk100",
+      "from": "ent0046",
+      "to": "ent0047",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            572.0,
+            3296.849
+          ],
+          "segments": [
+            [
+              572.0,
+              3314.629,
+              572.0,
+              3333.689,
+              572.0,
+              3351.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk102",
+      "from": "ent0101",
+      "to": "ent0049",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            490.0,
+            3391.819
+          ],
+          "segments": [
+            [
+              490.0,
+              3408.139,
+              490.0,
+              3437.649,
+              490.0,
+              3461.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk103",
+      "from": "ent0049",
+      "to": "ent0050",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            490.0,
+            3516.849
+          ],
+          "segments": [
+            [
+              490.0,
+              3534.629,
+              490.0,
+              3553.689,
+              490.0,
+              3571.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk105",
+      "from": "ent0104",
+      "to": "ent0052",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            408.0,
+            3611.819
+          ],
+          "segments": [
+            [
+              408.0,
+              3628.139,
+              408.0,
+              3657.649,
+              408.0,
+              3681.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk106",
+      "from": "ent0052",
+      "to": "ent0053",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            408.0,
+            3736.849
+          ],
+          "segments": [
+            [
+              408.0,
+              3754.629,
+              408.0,
+              3773.689,
+              408.0,
+              3791.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk108",
+      "from": "ent0053",
+      "to": "ent0107",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            408.0,
+            3846.819
+          ],
+          "segments": [
+            [
+              408.0,
+              3866.179,
+              408.0,
+              3887.359,
+              408.0,
+              3901.509
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk109",
+      "from": "ent0050",
+      "to": "ent0052",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            471.6,
+            3626.849
+          ],
+          "segments": [
+            [
+              458.09,
+              3644.629,
+              442.854,
+              3664.708,
+              429.364,
+              3682.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk110",
+      "from": "ent0047",
+      "to": "ent0049",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            553.6,
+            3406.849
+          ],
+          "segments": [
+            [
+              540.09,
+              3424.629,
+              524.854,
+              3444.708,
+              511.364,
+              3462.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk111",
+      "from": "ent0044",
+      "to": "ent0046",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            635.6,
+            3186.849
+          ],
+          "segments": [
+            [
+              622.09,
+              3204.629,
+              606.854,
+              3224.708,
+              593.364,
+              3242.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk112",
+      "from": "ent0041",
+      "to": "ent0043",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            717.6,
+            2966.849
+          ],
+          "segments": [
+            [
+              704.09,
+              2984.629,
+              688.854,
+              3004.708,
+              675.364,
+              3022.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk113",
+      "from": "ent0038",
+      "to": "ent0040",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            799.6,
+            2746.849
+          ],
+          "segments": [
+            [
+              786.09,
+              2764.629,
+              770.854,
+              2784.708,
+              757.364,
+              2802.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk114",
+      "from": "ent0035",
+      "to": "ent0037",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            881.6,
+            2526.849
+          ],
+          "segments": [
+            [
+              868.09,
+              2544.629,
+              852.854,
+              2564.708,
+              839.364,
+              2582.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk115",
+      "from": "ent0032",
+      "to": "ent0034",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            963.6,
+            2306.849
+          ],
+          "segments": [
+            [
+              950.09,
+              2324.629,
+              934.854,
+              2344.708,
+              921.364,
+              2362.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk116",
+      "from": "ent0029",
+      "to": "ent0031",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1045.6,
+            2086.849
+          ],
+          "segments": [
+            [
+              1032.09,
+              2104.629,
+              1016.854,
+              2124.708,
+              1003.364,
+              2142.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk117",
+      "from": "ent0026",
+      "to": "ent0028",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1127.6,
+            1866.849
+          ],
+          "segments": [
+            [
+              1114.09,
+              1884.629,
+              1098.854,
+              1904.708,
+              1085.364,
+              1922.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk118",
+      "from": "ent0023",
+      "to": "ent0025",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1209.6,
+            1646.849
+          ],
+          "segments": [
+            [
+              1196.09,
+              1664.629,
+              1180.854,
+              1684.708,
+              1167.364,
+              1702.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk119",
+      "from": "ent0020",
+      "to": "ent0022",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1291.6,
+            1426.849
+          ],
+          "segments": [
+            [
+              1278.09,
+              1444.629,
+              1262.854,
+              1464.708,
+              1249.364,
+              1482.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk120",
+      "from": "ent0017",
+      "to": "ent0019",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1373.6,
+            1206.849
+          ],
+          "segments": [
+            [
+              1360.09,
+              1224.629,
+              1344.854,
+              1244.708,
+              1331.364,
+              1262.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk121",
+      "from": "ent0014",
+      "to": "ent0016",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1455.6,
+            986.849
+          ],
+          "segments": [
+            [
+              1442.09,
+              1004.629,
+              1426.854,
+              1024.708,
+              1413.364,
+              1042.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk122",
+      "from": "ent0011",
+      "to": "ent0013",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1537.6,
+            766.849
+          ],
+          "segments": [
+            [
+              1524.09,
+              784.629,
+              1508.854,
+              804.708,
+              1495.364,
+              822.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk123",
+      "from": "ent0008",
+      "to": "ent0010",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1619.6,
+            546.849
+          ],
+          "segments": [
+            [
+              1606.09,
+              564.629,
+              1590.854,
+              584.708,
+              1577.364,
+              602.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk124",
+      "from": "ent0005",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1701.6,
+            326.849
+          ],
+          "segments": [
+            [
+              1688.09,
+              344.639,
+              1672.854,
+              364.708,
+              1659.364,
+              382.468
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk126",
+      "from": "ent0005",
+      "to": "ent0125",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            1720.0,
+            326.849
+          ],
+          "segments": [
+            [
+              1720.0,
+              349.859,
+              1720.0,
+              378.359,
+              1720.0,
+              395.169
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Nested composites",
+      "x": 861.814,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "L1",
+      "x": 835.214,
+      "y": 274.143,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "L2",
+      "x": 806.214,
+      "y": 494.143,
+      "font_size": 14.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "L3",
+      "x": 777.214,
+      "y": 714.143,
+      "font_size": 14.0,
+      "owner": "ent0012"
+    },
+    {
+      "text": "L4",
+      "x": 748.214,
+      "y": 934.143,
+      "font_size": 14.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "L5",
+      "x": 719.214,
+      "y": 1154.143,
+      "font_size": 14.0,
+      "owner": "ent0018"
+    },
+    {
+      "text": "L6",
+      "x": 690.214,
+      "y": 1374.143,
+      "font_size": 14.0,
+      "owner": "ent0021"
+    },
+    {
+      "text": "L7",
+      "x": 661.214,
+      "y": 1594.143,
+      "font_size": 14.0,
+      "owner": "ent0024"
+    },
+    {
+      "text": "L8",
+      "x": 632.214,
+      "y": 1814.143,
+      "font_size": 14.0,
+      "owner": "ent0027"
+    },
+    {
+      "text": "L9",
+      "x": 603.214,
+      "y": 2034.143,
+      "font_size": 14.0,
+      "owner": "ent0030"
+    },
+    {
+      "text": "L10",
+      "x": 570.321,
+      "y": 2254.143,
+      "font_size": 14.0,
+      "owner": "ent0033"
+    },
+    {
+      "text": "L11",
+      "x": 541.321,
+      "y": 2474.143,
+      "font_size": 14.0,
+      "owner": "ent0036"
+    },
+    {
+      "text": "L12",
+      "x": 512.321,
+      "y": 2694.143,
+      "font_size": 14.0,
+      "owner": "ent0039"
+    },
+    {
+      "text": "L13",
+      "x": 483.321,
+      "y": 2914.143,
+      "font_size": 14.0,
+      "owner": "ent0042"
+    },
+    {
+      "text": "L14",
+      "x": 454.321,
+      "y": 3134.143,
+      "font_size": 14.0,
+      "owner": "ent0045"
+    },
+    {
+      "text": "L15",
+      "x": 425.321,
+      "y": 3354.143,
+      "font_size": 14.0,
+      "owner": "ent0048"
+    },
+    {
+      "text": "L16",
+      "x": 396.321,
+      "y": 3574.143,
+      "font_size": 14.0,
+      "owner": "ent0051"
+    },
+    {
+      "text": "A1",
+      "x": 1629.438,
+      "y": 406.143,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "B1",
+      "x": 1629.438,
+      "y": 516.143,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "A2",
+      "x": 1547.438,
+      "y": 626.143,
+      "font_size": 14.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "B2",
+      "x": 1547.438,
+      "y": 736.143,
+      "font_size": 14.0,
+      "owner": "ent0011"
+    },
+    {
+      "text": "A3",
+      "x": 1465.438,
+      "y": 846.143,
+      "font_size": 14.0,
+      "owner": "ent0013"
+    },
+    {
+      "text": "B3",
+      "x": 1465.438,
+      "y": 956.143,
+      "font_size": 14.0,
+      "owner": "ent0014"
+    },
+    {
+      "text": "A4",
+      "x": 1383.438,
+      "y": 1066.143,
+      "font_size": 14.0,
+      "owner": "ent0016"
+    },
+    {
+      "text": "B4",
+      "x": 1383.438,
+      "y": 1176.143,
+      "font_size": 14.0,
+      "owner": "ent0017"
+    },
+    {
+      "text": "A5",
+      "x": 1301.438,
+      "y": 1286.143,
+      "font_size": 14.0,
+      "owner": "ent0019"
+    },
+    {
+      "text": "B5",
+      "x": 1301.438,
+      "y": 1396.143,
+      "font_size": 14.0,
+      "owner": "ent0020"
+    },
+    {
+      "text": "A6",
+      "x": 1219.438,
+      "y": 1506.143,
+      "font_size": 14.0,
+      "owner": "ent0022"
+    },
+    {
+      "text": "B6",
+      "x": 1219.438,
+      "y": 1616.143,
+      "font_size": 14.0,
+      "owner": "ent0023"
+    },
+    {
+      "text": "A7",
+      "x": 1137.438,
+      "y": 1726.143,
+      "font_size": 14.0,
+      "owner": "ent0025"
+    },
+    {
+      "text": "B7",
+      "x": 1137.438,
+      "y": 1836.143,
+      "font_size": 14.0,
+      "owner": "ent0026"
+    },
+    {
+      "text": "A8",
+      "x": 1055.438,
+      "y": 1946.143,
+      "font_size": 14.0,
+      "owner": "ent0028"
+    },
+    {
+      "text": "B8",
+      "x": 1055.438,
+      "y": 2056.143,
+      "font_size": 14.0,
+      "owner": "ent0029"
+    },
+    {
+      "text": "A9",
+      "x": 973.438,
+      "y": 2166.143,
+      "font_size": 14.0,
+      "owner": "ent0031"
+    },
+    {
+      "text": "B9",
+      "x": 973.438,
+      "y": 2276.143,
+      "font_size": 14.0,
+      "owner": "ent0032"
+    },
+    {
+      "text": "A10",
+      "x": 887.545,
+      "y": 2386.143,
+      "font_size": 14.0,
+      "owner": "ent0034"
+    },
+    {
+      "text": "B10",
+      "x": 887.545,
+      "y": 2496.143,
+      "font_size": 14.0,
+      "owner": "ent0035"
+    },
+    {
+      "text": "A11",
+      "x": 805.545,
+      "y": 2606.143,
+      "font_size": 14.0,
+      "owner": "ent0037"
+    },
+    {
+      "text": "B11",
+      "x": 805.545,
+      "y": 2716.143,
+      "font_size": 14.0,
+      "owner": "ent0038"
+    },
+    {
+      "text": "A12",
+      "x": 723.545,
+      "y": 2826.143,
+      "font_size": 14.0,
+      "owner": "ent0040"
+    },
+    {
+      "text": "B12",
+      "x": 723.545,
+      "y": 2936.143,
+      "font_size": 14.0,
+      "owner": "ent0041"
+    },
+    {
+      "text": "A13",
+      "x": 641.545,
+      "y": 3046.143,
+      "font_size": 14.0,
+      "owner": "ent0043"
+    },
+    {
+      "text": "B13",
+      "x": 641.545,
+      "y": 3156.143,
+      "font_size": 14.0,
+      "owner": "ent0044"
+    },
+    {
+      "text": "A14",
+      "x": 559.545,
+      "y": 3266.143,
+      "font_size": 14.0,
+      "owner": "ent0046"
+    },
+    {
+      "text": "B14",
+      "x": 559.545,
+      "y": 3376.143,
+      "font_size": 14.0,
+      "owner": "ent0047"
+    },
+    {
+      "text": "A15",
+      "x": 477.545,
+      "y": 3486.143,
+      "font_size": 14.0,
+      "owner": "ent0049"
+    },
+    {
+      "text": "B15",
+      "x": 477.545,
+      "y": 3596.143,
+      "font_size": 14.0,
+      "owner": "ent0050"
+    },
+    {
+      "text": "A16",
+      "x": 395.545,
+      "y": 3706.143,
+      "font_size": 14.0,
+      "owner": "ent0052"
+    },
+    {
+      "text": "B16",
+      "x": 395.545,
+      "y": 3816.143,
+      "font_size": 14.0,
+      "owner": "ent0053"
+    },
+    {
+      "text": "First",
+      "x": 1706.393,
+      "y": 296.143,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    }
+  ]
+}

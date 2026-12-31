@@ -1,0 +1,126 @@
+@startuml
+title Nested composites
+state Decision <<choice>>
+state Split <<fork>>
+state Merge <<join>>
+state Terminated <<end>>
+state First
+[*] --> Decision
+Decision --> Split
+Split --> First
+Merge --> Terminated
+  state L1 {
+    state A1
+    state B1
+    [*] --> A1
+    A1 --> B1
+    state L2 {
+      state A2
+      state B2
+      [*] --> A2
+      A2 --> B2
+      state L3 {
+        state A3
+        state B3
+        [*] --> A3
+        A3 --> B3
+        state L4 {
+          state A4
+          state B4
+          [*] --> A4
+          A4 --> B4
+          state L5 {
+            state A5
+            state B5
+            [*] --> A5
+            A5 --> B5
+            state L6 {
+              state A6
+              state B6
+              [*] --> A6
+              A6 --> B6
+              state L7 {
+                state A7
+                state B7
+                [*] --> A7
+                A7 --> B7
+                state L8 {
+                  state A8
+                  state B8
+                  [*] --> A8
+                  A8 --> B8
+                  state L9 {
+                    state A9
+                    state B9
+                    [*] --> A9
+                    A9 --> B9
+                    state L10 {
+                      state A10
+                      state B10
+                      [*] --> A10
+                      A10 --> B10
+                      state L11 {
+                        state A11
+                        state B11
+                        [*] --> A11
+                        A11 --> B11
+                        state L12 {
+                          state A12
+                          state B12
+                          [*] --> A12
+                          A12 --> B12
+                          state L13 {
+                            state A13
+                            state B13
+                            [*] --> A13
+                            A13 --> B13
+                            state L14 {
+                              state A14
+                              state B14
+                              [*] --> A14
+                              A14 --> B14
+                              state L15 {
+                                state A15
+                                state B15
+                                [*] --> A15
+                                A15 --> B15
+                                state L16 {
+                                  state A16
+                                  state B16
+                                  [*] --> A16
+                                  A16 --> B16
+                                  B16 --> [*]
+                                }
+                                B15 --> A16
+                              }
+                              B14 --> A15
+                            }
+                            B13 --> A14
+                          }
+                          B12 --> A13
+                        }
+                        B11 --> A12
+                      }
+                      B10 --> A11
+                    }
+                    B9 --> A10
+                  }
+                  B8 --> A9
+                }
+                B7 --> A8
+              }
+              B6 --> A7
+            }
+            B5 --> A6
+          }
+          B4 --> A5
+        }
+        B3 --> A4
+      }
+      B2 --> A3
+    }
+    B1 --> A2
+  }
+First --> A1
+First --> [*]
+@enduml

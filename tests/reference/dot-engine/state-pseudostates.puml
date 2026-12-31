@@ -1,0 +1,7 @@
+@startuml
+[*] --> Ready
+[*]->Busy : direct
+Ready --> Busy : go
+Busy --> [*]
+Ready->[*] : cancel
+@enduml

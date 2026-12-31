@@ -55,6 +55,7 @@ pub(crate) fn uid(color: u32) -> String {
 }
 
 /// Jar `ColorSequence`: starts at 1, first `value()` returns 2.
+#[derive(Clone, Copy)]
 pub(crate) struct ColorCounter {
     next: u32,
 }
@@ -68,6 +69,37 @@ impl ColorCounter {
         self.next += 1;
         self.next
     }
+}
+
+/// The jar's `getOrderedLinks`/`addLinkNew` ordering, generalized over any model
+/// whose links connect two node indices: links sharing an unordered pair group
+/// together; a new link is inserted directly after the contiguous run of its
+/// group, or appended when the run reaches the end. Returns model indices in
+/// emission (and color-allocation) order.
+pub(crate) fn ordered_link_indices<T>(
+    items: &[T],
+    pair: impl Fn(&T) -> (usize, usize),
+) -> Vec<usize> {
+    let mut order: Vec<usize> = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let target = pair(item);
+        let mut placed = false;
+        for (position, &other) in order.iter().enumerate() {
+            if pair(&items[other]) == target {
+                let mut end = position;
+                while end < order.len() && pair(&items[order[end]]) == target {
+                    end += 1;
+                }
+                order.insert(end, index);
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            order.push(index);
+        }
+    }
+    order
 }
 
 /// Maps a `graphviz-pure` error onto the existing [`Diagnostic`] codes: parse failures are
@@ -90,11 +122,17 @@ pub(crate) fn geometry_error() -> Diagnostic {
     )
 }
 
-/// Top margin of the ink when a title is present (probed: the topmost ink always lands
-/// at y = 45.609 in the reference SVGs).
-pub(crate) const TITLED_TOP_MARGIN: f64 = 45.609;
+/// Extra margin reserved below a diagram title, on top of the ink margin of the
+/// achieving ink: the topmost ink lands at `this + ink_margin(achiever)`. Probed:
+/// titled class fixtures pin it at y = 45.609 with a node-box achiever (margin 7);
+/// titled state fixtures at 44.609 with a pseudostate-glyph achiever (margin 6),
+/// so the title block adds a fixed amount rather than pinning an absolute y.
+/// (The ink origin above reserves this below the title baseline, so the title
+/// never overlaps.)
+pub(crate) const TITLE_BLOCK_HEIGHT: f64 = 38.609;
 /// Diagram title baseline (probed: 24.533 in every titled reference SVG; the ink
-/// origin above reserves TITLED_TOP_MARGIN below it, so the title never overlaps).
+/// origin reserves [`TITLE_BLOCK_HEIGHT`] plus the ink margin below it, so the
+/// title never overlaps).
 pub(crate) const TITLE_BASELINE: f64 = 24.533;
 /// Ink margin when the minimum is achieved by a node box; 6 when a spline control point
 /// or a cluster frame achieves it (probed across all fixtures, see EVIDENCE.md).
@@ -103,8 +141,20 @@ const OTHER_INK_MARGIN: f64 = 6.0;
 /// Cluster header band height and the cluster title baseline below the frame top.
 const CLUSTER_HEADER_HEIGHT: f64 = 23.609;
 const CLUSTER_TITLE_BASELINE_OFFSET: f64 = 16.533;
+/// State composite band height (line height + 5), the corner radius shared by the
+/// band and the frame, and the baseline of the centred regular title below the
+/// frame top (probed against the reference jar; see EVIDENCE.md).
+const STATE_CLUSTER_BAND_HEIGHT: f64 = 22.609375;
+const STATE_CLUSTER_RADIUS: f64 = 12.5;
+const STATE_CLUSTER_TITLE_BASELINE_OFFSET: f64 = 18.534;
 /// Main edge label baseline below the label box centre.
 const LABEL_BASELINE_OFFSET: f64 = 5.495;
+/// State-family edge-label baseline below the label box top, per the `margin` term: the
+/// first line's baseline sits `margin + this` below the box top (`gap + ascent` at the
+/// label size: `(2576 - 450) / 2048 · 13`), stepping one line height per line. Equals
+/// [`CARDINALITY_BASELINE_OFFSET`]; named separately because the two rules are unrelated
+/// in the jar. Added with the state slice.
+const STATE_LABEL_BASELINE: f64 = (LINE_HEIGHT_UNITS - 450.0) / UPEM * LABEL_SIZE;
 /// `SvekEdge` label margin; 6 when the edge is a self-loop.
 pub(crate) const LABEL_MARGIN: f64 = 1.0;
 pub(crate) const SELF_LABEL_MARGIN: f64 = 6.0;
@@ -130,6 +180,36 @@ const DIAMOND_SIDE: f64 = 6.0;
 fn parse_pair(text: &str) -> Option<(f64, f64)> {
     let (a, b) = text.split_once(',')?;
     Some((a.parse().ok()?, b.parse().ok()?))
+}
+
+/// The spline points of an edge's `_draw_` `b` op, if present and well-formed:
+/// the start point followed by cubic control triples (validated later by the
+/// segment-shape check in [`extract_placed`]). A malformed or absent `_draw_`
+/// returns `None` so the caller falls back to `pos`.
+fn draw_points(edge: &serde_json::Value) -> Option<Vec<(f64, f64)>> {
+    let draws = edge.get("_draw_")?.as_array()?;
+    for draw in draws {
+        if get_string(draw, "op") != Some("b") {
+            continue;
+        }
+        let mut points = Vec::new();
+        for point in draw.get("points")?.as_array()? {
+            let pair = point.as_array()?;
+            let (Some(x), Some(y)) = (
+                pair.first().and_then(serde_json::Value::as_f64),
+                pair.get(1).and_then(serde_json::Value::as_f64),
+            ) else {
+                return None;
+            };
+            points.push((x, y));
+        }
+        return if points.len() >= 4 && (points.len() - 1) % 3 == 0 {
+            Some(points)
+        } else {
+            None
+        };
+    }
+    None
 }
 
 fn parse_quad(text: &str) -> Option<(f64, f64, f64, f64)> {
@@ -198,22 +278,42 @@ fn ink_margin(achiever: Achiever) -> f64 {
     }
 }
 
+/// The identity maps a family's `emit` produced, supplied to [`extract_placed`]:
+/// `node_uids[i]` is the DOT uid (`shNNNN`) of node `i`, `node_glyphs[i]` whether
+/// node `i` is drawn as a pseudostate glyph rather than a node box (glyph ink
+/// counts toward the margin as "other" ink), `cluster_frames[i]` the frame name
+/// (`clusterN`) of cluster `i`, `cluster_node_ink` whether the family's cluster
+/// frame ink counts as node-box ink (margin 7) rather than other ink (margin 6)
+/// — state composite frames do (probed: state-composites pins its frame at
+/// x = 7.0) while class package frames do not (probed: class-class-packages
+/// pins its package rule at x = 6.0), `edge_order[json_position]` the model
+/// relation index of that JSON edge, and `edge_endpoints[relation]` the
+/// `(dot_start, dot_end)` node indices the JSON edge must connect.
+pub(crate) struct PlacedIdentity<'a> {
+    pub node_uids: &'a [String],
+    pub node_glyphs: &'a [bool],
+    pub cluster_frames: &'a [String],
+    pub cluster_node_ink: bool,
+    pub edge_order: &'a [usize],
+    pub edge_endpoints: &'a [(usize, usize)],
+}
+
 /// Extracts node bounds, cluster frames and spline edges from the graphviz JSON.
-///
-/// The family supplies the identity maps its `emit` produced — `node_uids[i]` is the DOT uid
-/// (`shNNNN`) of node `i`, `cluster_frames[i]` the frame name (`clusterN`) of cluster `i`,
-/// `edge_order[json_position]` the model relation index of that JSON edge, and
-/// `edge_endpoints[relation]` the `(dot_start, dot_end)` node indices the JSON edge must
-/// connect — plus the optional diagram `title`. Everything else (ink origin, flip, spline
-/// assembly, cluster header bands) is family-agnostic.
+/// Everything else (ink origin, flip, spline assembly, cluster header bands) is
+/// family-agnostic.
 pub(crate) fn extract_placed(
-    node_uids: &[String],
-    cluster_frames: &[String],
-    edge_order: &[usize],
-    edge_endpoints: &[(usize, usize)],
+    identity: PlacedIdentity<'_>,
     title: Option<&str>,
     value: &serde_json::Value,
 ) -> Result<PlacedGraph, Diagnostic> {
+    let PlacedIdentity {
+        node_uids,
+        node_glyphs,
+        cluster_frames,
+        cluster_node_ink,
+        edge_order,
+        edge_endpoints,
+    } = identity;
     let Some((_bb_x1, bb_y1, _bb_x2, bb_y2)) = get_string(value, "bb").and_then(parse_quad) else {
         return Err(geometry_error());
     };
@@ -299,12 +399,15 @@ pub(crate) fn extract_placed(
                     return Err(geometry_error());
                 };
                 let (w, h) = (width * 72.0, height * 72.0);
-                note(
-                    &mut ink,
-                    cx - w / 2.0,
-                    bb_y2 - (cy + h / 2.0),
-                    Achiever::Node,
-                );
+                // Pseudostate glyphs are not node boxes: their ink counts toward the
+                // margin as "other" ink (probed: a titled state diagram pins its
+                // topmost ink at 44.609 = TITLE_BLOCK_HEIGHT + 6, not + 7).
+                let achiever = if node_glyphs.get(index).copied().unwrap_or(false) {
+                    Achiever::Other
+                } else {
+                    Achiever::Node
+                };
+                note(&mut ink, cx - w / 2.0, bb_y2 - (cy + h / 2.0), achiever);
                 raw_nodes[index] = Some(RawNode {
                     center_x: cx,
                     center_y: cy,
@@ -315,7 +418,12 @@ pub(crate) fn extract_placed(
                 let Some((x1, y1, x2, y2)) = get_string(object, "bb").and_then(parse_quad) else {
                     return Err(geometry_error());
                 };
-                note(&mut ink, x1, bb_y2 - y2, Achiever::Other);
+                let achiever = if cluster_node_ink {
+                    Achiever::Node
+                } else {
+                    Achiever::Other
+                };
+                note(&mut ink, x1, bb_y2 - y2, achiever);
                 raw_clusters[index] = Some(RawCluster { x1, y1, x2, y2 });
             }
         }
@@ -353,16 +461,25 @@ pub(crate) fn extract_placed(
         {
             return Err(geometry_error());
         }
-        let Some(pos_text) = get_string(edge, "pos") else {
-            return Err(geometry_error());
-        };
-        let mut points: Vec<(f64, f64)> = Vec::new();
-        for token in pos_text.split_whitespace() {
-            let Some(point) = parse_pair(token) else {
+        // Prefer the `_draw_` `b` (bezier) spline points over `pos`: the jar
+        // draws from dot's xdot output, whose spline points carry two decimals,
+        // while `pos` is rounded to one decimal (up to 0.05 px off — enough to
+        // break the 0.02 spline parity on vertical state-composites edges).
+        // Both lists hold the start point followed by cubic control triples.
+        let mut points: Vec<(f64, f64)> = draw_points(edge).unwrap_or_default();
+        if points.is_empty() {
+            let Some(pos_text) = get_string(edge, "pos") else {
                 return Err(geometry_error());
             };
+            for token in pos_text.split_whitespace() {
+                let Some(point) = parse_pair(token) else {
+                    return Err(geometry_error());
+                };
+                points.push(point);
+            }
+        }
+        for point in &points {
             note(&mut ink, point.0, bb_y2 - point.1, Achiever::Other);
-            points.push(point);
         }
         raw_edges.push(RawEdge {
             relation,
@@ -381,11 +498,12 @@ pub(crate) fn extract_placed(
         });
     };
     let ox = ink_margin(ink.x_achiever) - ink.min_x;
-    let oy = if title.is_some() {
-        TITLED_TOP_MARGIN - ink.min_top
-    } else {
-        ink_margin(ink.top_achiever) - ink.min_top
-    };
+    let oy = ink_margin(ink.top_achiever) - ink.min_top
+        + if title.is_some() {
+            TITLE_BLOCK_HEIGHT
+        } else {
+            0.0
+        };
     let flip = |p: (f64, f64)| pt(p.0 + ox, bb_y2 - p.1 + oy - bb_y1);
     for (index, raw) in raw_nodes.iter().enumerate() {
         let Some(raw) = raw else {
@@ -665,9 +783,23 @@ fn diamond_ref(scene: &mut Scene, tip: Point, dir: Point, filled: bool) -> Resul
 }
 
 /// A placed cluster's family-supplied title text (the shared renderer draws the frame,
-/// the header band and the bold title at the jar's fixed offsets).
+/// the header band and the title at the family's fixed offsets).
 pub(crate) struct CommonCluster<'a> {
     pub label: &'a str,
+}
+
+/// Family-specific draw conventions inside the shared renderer, probed against the
+/// pinned jar (see EVIDENCE.md). Added with the state slice; exhaustive matches must
+/// handle every variant.
+pub(crate) enum FamilyStyle {
+    /// Class: package-tab cluster frames with a bold left-aligned title; edge labels
+    /// drawn as one block at the box margin.
+    Class,
+    /// State: full-width composite bands (rounded top corners, separator rule) with a
+    /// centred regular title; edge labels drawn per line, each line centred in the
+    /// label box and the block vertically centred on the single-line baseline, so a
+    /// single-line label lands exactly where the class rule places it.
+    State,
 }
 
 /// A placed edge's family-supplied inputs: the shared renderer draws the spline, the
@@ -695,10 +827,13 @@ pub(crate) struct CommonEdge<'a> {
 }
 
 /// Renders the family-agnostic part of a placed dot-engine graph onto `scene`: the diagram
-/// title, every cluster frame + bold title, and every edge's spline, markers, main label and
+/// title, every cluster frame + title, and every edge's spline, markers, main label and
 /// cardinality labels. The family then draws its own node boxes (z-order: nodes last, as in
 /// the reference). `clusters`/`edges` are zipped positionally with `placed.clusters`/
 /// `placed.edges`; the family builds one entry per model element in the same order.
+///
+/// `style` selects the family's probed draw conventions for clusters and edge labels
+/// (see [`FamilyStyle`]); the rest of the geometry is family-agnostic.
 pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
     scene: &mut Scene,
     title: Option<&str>,
@@ -706,6 +841,7 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
     placed: &PlacedGraph,
     clusters: &[CommonCluster<'_>],
     edges: &[CommonEdge<'_>],
+    style: FamilyStyle,
 ) -> Result<(), Diagnostic> {
     if let Some(title) = title {
         // The jar fixes the title baseline; `draw_title` takes a top, so back the
@@ -719,19 +855,59 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
     }
     let font_size = m.presentation.font_size;
     for (index, (cluster, info)) in placed.clusters.iter().zip(clusters).enumerate() {
-        let header_width = font_metrics::measure_bold(info.label, font_size).width + 12.0;
-        let header = Bounds {
-            x: cluster.bounds.x,
-            y: cluster.bounds.y,
-            width: header_width,
-            height: CLUSTER_HEADER_HEIGHT,
-        };
         scene.with_owner(Owner::Group(index), |scene| {
-            scene.package(cluster.bounds, header)?;
-            let bold_m = text::bold(m);
-            let baseline = cluster.bounds.y + CLUSTER_TITLE_BASELINE_OFFSET;
-            let top = baseline - text::measure(&bold_m, info.label)?.ascent;
-            text::draw(scene, &bold_m, info.label, cluster.bounds.x + 4.0, top)
+            match style {
+                FamilyStyle::Class => {
+                    let header_width =
+                        font_metrics::measure_bold(info.label, font_size).width + 12.0;
+                    let header = Bounds {
+                        x: cluster.bounds.x,
+                        y: cluster.bounds.y,
+                        width: header_width,
+                        height: CLUSTER_HEADER_HEIGHT,
+                    };
+                    scene.package(cluster.bounds, header)?;
+                    let bold_m = text::bold(m);
+                    let baseline = cluster.bounds.y + CLUSTER_TITLE_BASELINE_OFFSET;
+                    let top = baseline - text::measure(&bold_m, info.label)?.ascent;
+                    text::draw(scene, &bold_m, info.label, cluster.bounds.x + 4.0, top)
+                }
+                FamilyStyle::State => {
+                    // Full-width composite: a header band (rounded top corners, node fill),
+                    // the frame outline, the separator rule, and a centred regular title.
+                    let band = Bounds {
+                        x: cluster.bounds.x,
+                        y: cluster.bounds.y,
+                        width: cluster.bounds.width,
+                        height: STATE_CLUSTER_BAND_HEIGHT,
+                    };
+                    scene.push(Primitive::RoundedRect {
+                        bounds: band,
+                        fill: scene.presentation().node_fill.clone(),
+                        role: "state-composite-band".into(),
+                        radius: STATE_CLUSTER_RADIUS,
+                    })?;
+                    scene.push(Primitive::RoundedRect {
+                        bounds: cluster.bounds,
+                        fill: "none".into(),
+                        role: "state-composite".into(),
+                        radius: STATE_CLUSTER_RADIUS,
+                    })?;
+                    let separator_y = cluster.bounds.y + STATE_CLUSTER_BAND_HEIGHT;
+                    scene.line(
+                        vec![
+                            pt(cluster.bounds.x, separator_y),
+                            pt(cluster.bounds.x + cluster.bounds.width, separator_y),
+                        ],
+                        false,
+                    )?;
+                    let metrics = text::measure(m, info.label)?;
+                    let x = cluster.bounds.x + (cluster.bounds.width - metrics.width) / 2.0;
+                    let baseline = cluster.bounds.y + STATE_CLUSTER_TITLE_BASELINE_OFFSET;
+                    let top = baseline - metrics.ascent;
+                    text::draw(scene, m, info.label, x, top)
+                }
+            }
         })?;
     }
     let label_m = m.role(LABEL_SIZE);
@@ -786,9 +962,40 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                     LABEL_MARGIN
                 };
                 scene.with_owner(Owner::EdgeLabel(edge_index), |scene| {
-                    let baseline = rect.y + rect.height / 2.0 + LABEL_BASELINE_OFFSET;
-                    let top = baseline - text::measure(&label_m, text)?.ascent;
-                    text::draw(scene, &label_m, text, rect.x + margin, top)
+                    match style {
+                        FamilyStyle::Class => {
+                            let baseline = rect.y + rect.height / 2.0 + LABEL_BASELINE_OFFSET;
+                            let top = baseline - text::measure(&label_m, text)?.ascent;
+                            text::draw(scene, &label_m, text, rect.x + margin, top)
+                        }
+                        FamilyStyle::State => {
+                            // Probed against the pinned jar (see EVIDENCE.md): every line is
+                            // centred in the float label box (`max line width + 2·margin`),
+                            // and the first baseline sits `margin + this` below the box top,
+                            // stepping one line height per line — which reproduces the
+                            // single-line rule `rect.y + height/2 + LABEL_BASELINE_OFFSET`
+                            // exactly, because the single-line box is `trunc(lh) + 2·margin`
+                            // tall.
+                            let lines = text.split('\n').collect::<Vec<_>>();
+                            let metrics = lines
+                                .iter()
+                                .map(|line| text::measure(&label_m, line))
+                                .collect::<Result<Vec<_>, _>>()?;
+                            let box_width =
+                                metrics.iter().map(|m| m.width).fold(0.0, f64::max) + 2.0 * margin;
+                            let first_baseline = rect.y + margin + STATE_LABEL_BASELINE;
+                            let lh = line_height(LABEL_SIZE);
+                            for (index, (line, line_metrics)) in
+                                lines.iter().zip(&metrics).enumerate()
+                            {
+                                let x = rect.x + (box_width - line_metrics.width) / 2.0;
+                                let baseline = first_baseline + index as f64 * lh;
+                                let top = baseline - line_metrics.ascent;
+                                text::draw(scene, &label_m, line, x, top)?;
+                            }
+                            Ok(())
+                        }
+                    }
                 })?;
             }
         }

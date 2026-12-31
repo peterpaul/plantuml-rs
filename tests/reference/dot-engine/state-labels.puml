@@ -1,0 +1,8 @@
+@startuml
+state "Two\nLines" as Multi
+state Plain
+Plain : first line
+Plain : x < y & "quoted"
+Multi -> Plain : event\nsecond
+Plain --> Multi : back & forth
+@enduml

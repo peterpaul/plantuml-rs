@@ -1,0 +1,352 @@
+{
+  "source": "state-basic.puml",
+  "source_sha256": "261ca2d602744e9669703d7619b4a69ae15fab051c8107f24acf2dc702364c71",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Idle",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 170.52,
+      "y": 125.609,
+      "width": 120.358,
+      "height": 55.219
+    },
+    {
+      "id": "ent0002",
+      "name": "Running",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 258.829,
+      "width": 127.406,
+      "height": 72.828
+    },
+    {
+      "id": "ent0003",
+      "name": ".start.",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 220.7,
+      "y": 44.609,
+      "width": 20.0,
+      "height": 20.0
+    },
+    {
+      "id": "ent0008",
+      "name": "Failed",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 184.64,
+      "y": 409.659,
+      "width": 58.131,
+      "height": 50.0
+    },
+    {
+      "id": "ent0011",
+      "name": ".end.",
+      "kind": "end_entity",
+      "shape": "ellipse",
+      "x": 59.7,
+      "y": 423.659,
+      "width": 22.0,
+      "height": 22.0
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0003",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            230.7,
+            64.879
+          ],
+          "segments": [
+            [
+              230.7,
+              78.669,
+              230.7,
+              100.139,
+              230.7,
+              120.339
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            170.38,
+            158.319
+          ],
+          "segments": [
+            [
+              134.21,
+              164.249,
+              90.88,
+              178.239,
+              67.7,
+              210.829
+            ],
+            [
+              58.04,
+              224.409,
+              56.893,
+              237.68,
+              59.403,
+              253.63
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0002",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            134.87,
+            268.499
+          ],
+          "segments": [
+            [
+              154.79,
+              258.299,
+              175.69,
+              245.069,
+              191.7,
+              228.829
+            ],
+            [
+              204.94,
+              215.409,
+              212.802,
+              201.179,
+              219.272,
+              185.789
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            134.78,
+            281.129
+          ],
+          "segments": [
+            [
+              154.22,
+              281.479,
+              169.41,
+              286.189,
+              169.41,
+              295.249
+            ],
+            [
+              169.41,
+              304.299,
+              159.219,
+              308.919,
+              139.779,
+              309.269
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0002",
+      "to": "ent0008",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            107.9,
+            331.989
+          ],
+          "segments": [
+            [
+              133.22,
+              356.319,
+              162.465,
+              384.425,
+              184.795,
+              405.885
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk10",
+      "from": "ent0008",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            220.31,
+            409.309
+          ],
+          "segments": [
+            [
+              230.63,
+              368.399,
+              248.67,
+              283.209,
+              241.7,
+              210.829
+            ],
+            [
+              240.76,
+              201.069,
+              239.927,
+              195.379,
+              238.027,
+              186.039
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk12",
+      "from": "ent0002",
+      "to": "ent0011",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            70.7,
+            331.989
+          ],
+          "segments": [
+            [
+              70.7,
+              362.369,
+              70.7,
+              399.009,
+              70.7,
+              418.199
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Job lifecycle",
+      "x": 107.419,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Waiting for work",
+      "x": 180.52,
+      "y": 145.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Ready for input",
+      "x": 175.52,
+      "y": 172.752,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Running",
+      "x": 44.627,
+      "y": 278.363,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Executes one job",
+      "x": 12.0,
+      "y": 305.972,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Reports progress",
+      "x": 12.0,
+      "y": 323.581,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Failed",
+      "x": 194.64,
+      "y": 429.193,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "submit [valid] / begin",
+      "x": 68.7,
+      "y": 225.324,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "retry",
+      "x": 206.85,
+      "y": 225.324,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "progress",
+      "x": 175.41,
+      "y": 300.744,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "error",
+      "x": 156.01,
+      "y": 376.154,
+      "font_size": 13.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "reset",
+      "x": 243.95,
+      "y": 300.744,
+      "font_size": 13.0,
+      "owner": "lnk10"
+    },
+    {
+      "text": "finish",
+      "x": 71.7,
+      "y": 376.154,
+      "font_size": 13.0,
+      "owner": "lnk12"
+    }
+  ]
+}

@@ -333,6 +333,51 @@ def parse_spline(d: str) -> dict:
     return {"start": [sx, sy], "segments": segments}
 
 
+def shape_bbox(el: ET.Element) -> tuple[float, float, float, float] | None:
+    """Bounding box (x, y, w, h) of a direct shape child, or None for non-shapes."""
+    tag = el.tag
+    if tag == f"{SVG_NS}rect":
+        return (float(el.get("x")), float(el.get("y")),
+                float(el.get("width")), float(el.get("height")))
+    if tag == f"{SVG_NS}line":
+        x1, y1 = float(el.get("x1")), float(el.get("y1"))
+        x2, y2 = float(el.get("x2")), float(el.get("y2"))
+        return (min(x1, x2), min(y1, y2), abs(x2 - x1), abs(y2 - y1))
+    if tag == f"{SVG_NS}ellipse":
+        cx, cy = float(el.get("cx")), float(el.get("cy"))
+        rx, ry = float(el.get("rx")), float(el.get("ry"))
+        return (cx - rx, cy - ry, 2 * rx, 2 * ry)
+    if tag == f"{SVG_NS}polygon":
+        pts = [tuple(map(float, p.split(","))) for p in el.get("points").split()]
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
+    if tag == f"{SVG_NS}path":
+        d = el.get("d")
+        if d is None:
+            return None
+        x, y, w, h = path_bbox(d)
+        return (x, y, w, h)
+    return None
+
+
+def group_bbox(g: ET.Element) -> tuple[float, float, float, float] | None:
+    """Bounding box of a group's frame shape.
+
+    Entities draw their frame first (rect, polygon, or ellipse). Clusters draw
+    a header band path plus a separate frame rect in state diagrams, so the
+    frame rect wins; class clusters have no rect and fall back to the outline
+    path (whose bbox is the full bounds). Text is never part of the frame.
+    """
+    for child in g:
+        if child.tag in (f"{SVG_NS}rect", f"{SVG_NS}polygon", f"{SVG_NS}ellipse"):
+            return shape_bbox(child)
+    for child in g:
+        if child.tag == f"{SVG_NS}path":
+            return shape_bbox(child)
+    return None
+
+
 def extract_geometry(svg_path: Path) -> dict:
     """Node boxes, cluster boxes, edge splines and label anchors from a reference SVG."""
     root = ET.parse(svg_path).getroot()
@@ -363,26 +408,35 @@ def extract_geometry(svg_path: Path) -> dict:
     # Node boxes and cluster boxes need group-level context; collect per group.
     for g in root.iter(f"{SVG_NS}g"):
         cls = g.get("class")
-        if cls == "entity":
+        if cls in ("entity", "start_entity", "end_entity"):
             name = g.get("data-qualified-name")
-            rect = next((c for c in g if c.tag == f"{SVG_NS}rect"), None)
-            if rect is None:
-                raise ValueError(f"entity {name} has no rect box")
+            bbox = group_bbox(g)
+            if bbox is None:
+                raise ValueError(f"entity {name} has no shape box")
+            shape = next(c.tag.replace(SVG_NS, "") for c in g if shape_bbox(c) is not None)
             nodes.append({
                 "id": g.get("id"),
                 "name": name,
-                "x": float(rect.get("x")),
-                "y": float(rect.get("y")),
-                "width": float(rect.get("width")),
-                "height": float(rect.get("height")),
+                "kind": cls,
+                "shape": shape,
+                "x": bbox[0],
+                "y": bbox[1],
+                "width": bbox[2],
+                "height": bbox[3],
             })
         elif cls == "cluster":
             name = g.get("data-qualified-name")
-            path = next((c for c in g if c.tag == f"{SVG_NS}path"), None)
-            if path is None:
-                raise ValueError(f"cluster {name} has no outline path")
-            x, y, w, h = path_bbox(path.get("d"))
-            clusters.append({"id": g.get("id"), "name": name, "x": x, "y": y, "width": w, "height": h})
+            # State clusters draw a header band plus a separate frame rect; the
+            # union of the direct shapes is the cluster bounds (a single path
+            # bbox is wrong for those, right for class clusters whose only
+            # shape is the full-outline path).
+            bbox = group_bbox(g)
+            if bbox is None:
+                raise ValueError(f"cluster {name} has no outline shapes")
+            clusters.append({
+                "id": g.get("id"), "name": name,
+                "x": bbox[0], "y": bbox[1], "width": bbox[2], "height": bbox[3],
+            })
         elif cls == "link":
             splines = []
             for path in g.iter(f"{SVG_NS}path"):

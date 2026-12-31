@@ -645,6 +645,8 @@ pub(crate) fn layout<M: TextMeasurer>(
         .iter()
         .map(|&color| uid(color))
         .collect();
+    // Class nodes are all node boxes; no pseudostate glyphs.
+    let node_glyphs = vec![false; model.nodes.len()];
     let cluster_frames: Vec<String> = allocation
         .cluster_colors
         .iter()
@@ -663,10 +665,15 @@ pub(crate) fn layout<M: TextMeasurer>(
         })
         .collect();
     let placed = common::extract_placed(
-        &node_uids,
-        &cluster_frames,
-        &edge_order,
-        &edge_endpoints,
+        common::PlacedIdentity {
+            node_uids: &node_uids,
+            node_glyphs: &node_glyphs,
+            cluster_frames: &cluster_frames,
+            // Class package frames are other ink (margin 6).
+            cluster_node_ink: false,
+            edge_order: &edge_order,
+            edge_endpoints: &edge_endpoints,
+        },
         title,
         &value,
     )?;
@@ -712,7 +719,15 @@ fn render_placed<M: TextMeasurer>(
             end_marker: marker_at_end(relation),
         })
         .collect();
-    common::render_placed_common(&mut scene, title, m, &placed, &clusters, &edges)?;
+    common::render_placed_common(
+        &mut scene,
+        title,
+        m,
+        &placed,
+        &clusters,
+        &edges,
+        common::FamilyStyle::Class,
+    )?;
     let font_size = m.presentation.font_size;
     let line_h = line_height(font_size);
     for (index, node) in model.nodes.iter().enumerate() {

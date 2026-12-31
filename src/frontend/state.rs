@@ -5,7 +5,7 @@ use super::{
     syntax::{self, ModelBudget},
 };
 use crate::{
-    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphDirection, GraphNote,
+    CompiledDiagram, Diagnostic, DiagnosticCode, Diagram, GraphDirection, GraphNote, StateArrow,
     StateComposite, StateDescription, StateDiagram, StateNode, StateNodeKind, StateTransition,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -366,7 +366,7 @@ impl Builder {
             return self.declare(rest, line);
         }
         let (head, label) = syntax::split_label_scoped(text)?;
-        if let Some((left, _, right)) = syntax::scoped_relation(head, &ARROWS)? {
+        if let Some((left, arrow, right)) = syntax::scoped_relation(head, &ARROWS)? {
             let (from, to) = (endpoint(left)?, endpoint(right)?);
             if matches!((&from, &to), (Endpoint::Pseudo, Endpoint::Pseudo)) {
                 return Err(unsupported(
@@ -379,6 +379,11 @@ impl Builder {
             self.transitions.push(StateTransition {
                 from,
                 to,
+                arrow: if arrow == "-->" {
+                    StateArrow::Standard
+                } else {
+                    StateArrow::Direct
+                },
                 label: label.into(),
                 span: line.span.clone(),
                 context: line.context.clone(),
@@ -555,6 +560,7 @@ mod tests {
         StateTransition {
             from,
             to,
+            arrow: StateArrow::Standard,
             label: String::new(),
             span: span(),
             context: vec![crate::DiagnosticContext {

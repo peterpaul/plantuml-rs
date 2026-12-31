@@ -1,0 +1,159 @@
+{
+  "source": "state-labels.puml",
+  "source_sha256": "20f851ef43e58a45a6bb3c801be3cc7d0b031b74224dcce2b1a1a4f62a26de88",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Multi",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 40.18,
+      "y": 7.0,
+      "width": 53.469,
+      "height": 55.219
+    },
+    {
+      "id": "ent0002",
+      "name": "Plain",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 156.22,
+      "width": 119.832,
+      "height": 72.828
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            40.22,
+            62.49
+          ],
+          "segments": [
+            [
+              33.21,
+              71.26,
+              26.59,
+              81.51,
+              22.92,
+              92.22
+            ],
+            [
+              18.01,
+              106.52,
+              18.51,
+              111.77,
+              22.92,
+              126.22
+            ],
+            [
+              26.07,
+              136.56,
+              28.744,
+              142.558,
+              34.694,
+              151.708
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk4",
+      "from": "ent0002",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            68.98,
+            155.75
+          ],
+          "segments": [
+            [
+              69.82,
+              136.85,
+              70.47,
+              113.28,
+              69.92,
+              92.22
+            ],
+            [
+              69.66,
+              82.58,
+              69.438,
+              77.012,
+              68.918,
+              67.662
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Two",
+      "x": 50.18,
+      "y": 26.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Lines",
+      "x": 50.18,
+      "y": 44.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Plain",
+      "x": 51.351,
+      "y": 175.753,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "first line",
+      "x": 12.0,
+      "y": 203.363,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "x < y & \"quoted\"",
+      "x": 12.0,
+      "y": 220.972,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "event",
+      "x": 28.979,
+      "y": 106.715,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "second",
+      "x": 23.92,
+      "y": 123.067,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "back & forth",
+      "x": 71.12,
+      "y": 114.715,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    }
+  ]
+}

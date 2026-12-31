@@ -48,16 +48,36 @@ fn sequence_ignores_dot_backend() {
 }
 #[cfg(feature = "dot-engine")]
 #[test]
-fn dot_backend_stub_diagnostic() {
-    // With the feature compiled in, Pipeline::new accepts GraphvizDot. The class family
-    // is implemented in dot mode, so use a state diagram: families without a dot
-    // layout yet report the not-yet-implemented stub diagnostic from layout.
+fn dot_backend_renders_state_diagrams() {
+    // The state family is implemented in dot mode: a transition renders as a
+    // spline (Bezier path), not the stub diagnostic.
     let options = Options {
         layout: LayoutBackend::GraphvizDot,
         ..Options::default()
     };
-    let err = plantuml_rs::render_svg("@startuml\nstate A\nstate B\nA --> B\n@enduml", &options)
-        .unwrap_err();
+    let artifacts =
+        plantuml_rs::render_svg("@startuml\nstate A\nstate B\nA --> B\n@enduml", &options).unwrap();
+    let svg = String::from_utf8(artifacts[0].bytes.clone()).unwrap();
+    assert!(
+        svg.contains(" C"),
+        "state dot-mode SVG has no spline: {svg}"
+    );
+}
+
+#[cfg(feature = "dot-engine")]
+#[test]
+fn dot_backend_stub_diagnostic() {
+    // Families without a dot layout yet (component here) still report the
+    // not-yet-implemented stub diagnostic from layout.
+    let options = Options {
+        layout: LayoutBackend::GraphvizDot,
+        ..Options::default()
+    };
+    let err = plantuml_rs::render_svg(
+        "@startuml\ncomponent A\ncomponent B\nA --> B\n@enduml",
+        &options,
+    )
+    .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
     assert!(
         err.message

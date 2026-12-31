@@ -1,0 +1,999 @@
+//! svek state-machine DOT emission: reproduces the pinned reference jar's `svek.dot`
+//! string for state diagrams so `graphviz-pure` yields PlantUML-exact geometry.
+//!
+//! Every formula in this module was probed against the pinned jar and recorded in
+//! `tests/reference/dot-engine/EVIDENCE.md` ("State-diagram probes"). The emitter
+//! follows the jar's structure: root cluster color reservation, composite cluster
+//! allocation (frame/title/two reserved colors, then direct nodes, pre-order DFS),
+//! block-level nodes after all clusters, then edges — colors in `getOrderedLinks`
+//! order with four slots each, emission split by arrow token into `->` (lines0,
+//! `minlen=0`) before the node block and `-->` (lines1, `minlen=1`) after the
+//! clusters.
+//!
+//! Known gaps (recorded in EVIDENCE.md): the jar's two-pass node order (explicit
+//! declarations first, then implicit ones — probes p10/p12) is not reproduced; nodes
+//! are emitted in model index order, which matches every acceptance fixture. Only
+//! the default diagram font size (14) is reproduced; other sizes are rejected with
+//! `UnsupportedFeature` (same convention as the class backend).
+//!
+//! The family-agnostic half of the pipeline — graphviz JSON extraction, ink origin/flip,
+//! spline trimming, marker/label geometry, and the shared scene rendering of
+//! title/clusters/edges — lives in [`super::common`]. This module keeps the state-specific
+//! `emit`, color allocation, node-box scene mapping, and pseudostate glyphs.
+
+use super::common::{
+    self, ColorCounter, LABEL_MARGIN, LABEL_SIZE, Marker, SELF_LABEL_MARGIN, hex_color, inches,
+    line_height, trunc, uid,
+};
+use crate::domain::model::{StateDiagram, StateNode, StateNodeKind, StateTransition};
+use crate::domain::scene::{Bounds, pt};
+use crate::layout::geometry::PlacedGraph;
+use crate::layout::{font_metrics, text};
+use crate::{
+    Diagnostic, DiagnosticCode, GraphDirection, Limits, Owner, Primitive, Scene, StateArrow,
+    TextMeasurer,
+};
+
+/// The only diagram font size this emitter reproduces, equal to the resolved default
+/// (`Presentation::default().font_size`); same rationale as the class backend.
+const DEFAULT_FONT_SIZE: f64 = 14.0;
+
+/// The root cluster consumes four colors but is never printed.
+const ROOT_CLUSTER_COLORS: usize = 4;
+/// Each composite cluster allocates frame, title, and two reserved colors before its
+/// direct nodes.
+const CLUSTER_RESERVED_COLORS: usize = 2;
+/// Cluster title height = line height minus 5 (probed: `HEIGHT="12"` at size 14).
+const CLUSTER_TITLE_HEIGHT: f64 = 5.0;
+
+/// Minimum simple-state box side (probed: a one-line state is 50×50).
+const NODE_MIN: f64 = 50.0;
+/// Simple-state box height base: `37.609375 + (total_lines - 1) × line_height(14)`
+/// (probed: 1 label line → 50 via the minimum, 2 → 55.21875, 3 → 72.828125).
+const NODE_BASE_HEIGHT: f64 = 37.609375;
+/// Simple-state box width base: `max_line_width + 20`, floored at [`NODE_MIN`].
+const NODE_WIDTH_PAD: f64 = 20.0;
+/// First label-line baseline below the node top (probed: rect.y + 19.534).
+const NODE_LABEL_BASELINE: f64 = 19.534;
+/// Separator rule below the node top for a one-line label: `27.609375 +
+/// (label_lines - 1) × line_height(14)` (probed: 183.829 for a 156.22 box top).
+const NODE_SEPARATOR_OFFSET: f64 = 27.609375;
+/// Description text left inset from the node box (probed: rect.x + 5).
+const DESCRIPTION_LEFT: f64 = 5.0;
+/// Corner radius shared by simple-state boxes and composite frames (probed: rx=12.5).
+const STATE_RADIUS: f64 = 12.5;
+/// Inner-ring inset of the final/end double ellipse (probed: outer r=11, inner r=6).
+const END_RING_INSET: f64 = 5.0;
+
+/// Pseudostate dot sizes in points (probed; `inches` converts to DOT inches):
+/// initial circle 20pt, final/end circle 22pt, choice diamond 24pt, fork/join bar
+/// 80×8pt.
+const INITIAL_DOT: f64 = 20.0;
+const END_DOT: f64 = 22.0;
+const CHOICE_DOT: f64 = 24.0;
+const BAR_WIDTH: f64 = 80.0;
+const BAR_HEIGHT: f64 = 8.0;
+
+/// A measured box in pixels.
+#[derive(Clone, Copy)]
+struct Dimensions {
+    width: f64,
+    height: f64,
+}
+
+/// The four colors the jar allocates per edge, in allocation order.
+#[derive(Clone, Copy)]
+struct EdgeColors {
+    line: u32,
+    label: u32,
+    #[allow(dead_code)]
+    tail: u32,
+    #[allow(dead_code)]
+    head: u32,
+}
+
+/// Per-composite cluster colors (frame and title; the reserved slots are never
+/// printed).
+#[derive(Clone, Copy)]
+struct ClusterColors {
+    frame: u32,
+    title: u32,
+}
+
+/// Color allocation results, indexed by node/composite for emission.
+struct Allocation {
+    /// Node colors by node index (uid derives from the color as `sh{:04}`).
+    node_colors: Vec<u32>,
+    /// Cluster colors by composite index.
+    cluster_colors: Vec<ClusterColors>,
+    /// Counter state after node/cluster allocation; edges continue from here.
+    counter: ColorCounter,
+}
+
+/// Emits the svek DOT string for `model`.
+///
+/// `font_size` is the resolved state-diagram font size used for node text and cluster
+/// titles; edge labels use the fixed [`LABEL_SIZE`]. Returns `UnsupportedFeature` for
+/// note blocks and for any diagram font size other than the default (see
+/// [`DEFAULT_FONT_SIZE`]).
+pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagnostic> {
+    if font_size != DEFAULT_FONT_SIZE {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "non-default diagram font sizes are not supported in dot-engine state output",
+        ));
+    }
+    if !model.notes.is_empty() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "note blocks are not supported in dot-engine state output",
+        ));
+    }
+
+    let line_h = line_height(font_size);
+    let sizes: Vec<Dimensions> = model
+        .nodes
+        .iter()
+        .map(|node| node_dimensions(node, font_size, line_h))
+        .collect();
+    let allocation = allocate(model);
+
+    let mut out = String::new();
+    out.push_str("digraph unix {\n");
+    out.push_str("nodesep=0.486111;\n");
+    out.push_str("ranksep=0.833333;\n");
+    out.push_str("remincross=true;\n");
+    out.push_str("searchsize=500;\n");
+    if model.direction == GraphDirection::LeftToRight {
+        out.push_str("rankdir=LR;\n");
+    }
+
+    // Edge colors are allocated once, in the jar's ordered-link sequence over ALL
+    // transitions (probes p2/p3/p10: the pair grouping and the color run follow the
+    // global order even though emission splits by arrow token); emission then prints
+    // the `->` edges (lines0, `minlen=0`) before the node block and the `-->` edges
+    // (lines1, `minlen=1`) after the clusters, each group keeping its relative order.
+    let order = ordered_edges(model);
+    let mut edge_colors = vec![
+        EdgeColors {
+            line: 0,
+            label: 0,
+            tail: 0,
+            head: 0,
+        };
+        model.transitions.len()
+    ];
+    let mut counter = allocation.counter;
+    for &index in &order {
+        edge_colors[index] = EdgeColors {
+            line: counter.value(),
+            label: counter.value(),
+            tail: counter.value(),
+            head: counter.value(),
+        };
+    }
+    for &index in order
+        .iter()
+        .filter(|&&i| model.transitions[i].arrow == StateArrow::Direct)
+    {
+        push_edge_line(
+            &mut out,
+            &model.transitions[index],
+            &allocation,
+            edge_colors[index],
+        );
+    }
+
+    // Block-level nodes in model index order (the jar's two-pass declaration order is
+    // a known gap; model order matches every acceptance fixture).
+    for (index, node) in model.nodes.iter().enumerate() {
+        if node.composite.is_none() {
+            push_node_line(&mut out, node, &sizes[index], allocation.node_colors[index]);
+        }
+    }
+    let (children, direct_nodes) = composite_indices(model);
+    push_clusters(
+        &mut out,
+        model,
+        &allocation,
+        &sizes,
+        font_size,
+        &children,
+        &direct_nodes,
+    );
+
+    for &index in order
+        .iter()
+        .filter(|&&i| model.transitions[i].arrow == StateArrow::Standard)
+    {
+        push_edge_line(
+            &mut out,
+            &model.transitions[index],
+            &allocation,
+            edge_colors[index],
+        );
+    }
+
+    out.push('\n');
+    out.push('}');
+    Ok(out)
+}
+
+/// Allocates node and cluster colors: root reservation, then composite clusters in
+/// pre-order DFS (frame, title, two reserved colors, direct nodes in index order),
+/// then block-level nodes in model order. Edges continue from [`Allocation::counter`].
+fn allocate(model: &StateDiagram) -> Allocation {
+    let mut counter = ColorCounter::new();
+    for _ in 0..ROOT_CLUSTER_COLORS {
+        counter.value();
+    }
+    let mut node_colors = vec![0; model.nodes.len()];
+    let mut cluster_colors = vec![ClusterColors { frame: 0, title: 0 }; model.composites.len()];
+    let (children, direct_nodes) = composite_indices(model);
+    // Pre-order DFS with an explicit stack: the parser bounds composite depth at 16,
+    // but emission must stay iterative like the class backend's package walk.
+    let mut stack: Vec<usize> = model
+        .composites
+        .iter()
+        .enumerate()
+        .filter(|(_, composite)| composite.parent.is_none())
+        .map(|(index, _)| index)
+        .collect();
+    stack.reverse();
+    while let Some(index) = stack.pop() {
+        cluster_colors[index].frame = counter.value();
+        cluster_colors[index].title = counter.value();
+        // Reserved slots: allocated but never printed for state clusters.
+        for _ in 0..CLUSTER_RESERVED_COLORS {
+            counter.value();
+        }
+        for &node_index in &direct_nodes[index] {
+            node_colors[node_index] = counter.value();
+        }
+        stack.extend(children[index].iter().copied().rev());
+    }
+    // Block-level nodes, allocated after all clusters (probed: state-composites
+    // colors — clusters 6..0x76, block nodes 0x77..0x7D, edges from 0x7E).
+    for (index, node) in model.nodes.iter().enumerate() {
+        if node.composite.is_none() {
+            node_colors[index] = counter.value();
+        }
+    }
+    Allocation {
+        node_colors,
+        cluster_colors,
+        counter,
+    }
+}
+
+/// Composite→children index and composite→direct-node index, both in declaration
+/// order (mirrors the class backend's `package_indices`).
+fn composite_indices(model: &StateDiagram) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
+    let mut children = vec![Vec::new(); model.composites.len()];
+    for (index, composite) in model.composites.iter().enumerate() {
+        if let Some(parent) = composite.parent {
+            children[parent].push(index);
+        }
+    }
+    let mut direct_nodes = vec![Vec::new(); model.composites.len()];
+    for (index, node) in model.nodes.iter().enumerate() {
+        if let Some(composite) = node.composite {
+            direct_nodes[composite].push(index);
+        }
+    }
+    (children, direct_nodes)
+}
+
+/// The jar's `getOrderedLinks`/`addLinkNew` order over the transitions (shared
+/// unordered pairs group; see [`common::ordered_link_indices`]).
+fn ordered_edges(model: &StateDiagram) -> Vec<usize> {
+    common::ordered_link_indices(&model.transitions, |transition| {
+        (
+            transition.from.min(transition.to),
+            transition.from.max(transition.to),
+        )
+    })
+}
+
+/// The dot node box for `node`: simple states are rounded rects sized from their
+/// text; pseudostates are fixed-size shapes (probed against the reference DOT).
+fn node_dimensions(node: &StateNode, font_size: f64, line_h: f64) -> Dimensions {
+    match &node.kind {
+        StateNodeKind::Simple {
+            label,
+            descriptions,
+        } => {
+            let mut max_width: f64 = 0.0;
+            let mut total_lines = 0usize;
+            for text in
+                std::iter::once(label.as_str()).chain(descriptions.iter().map(|d| d.text.as_str()))
+            {
+                for line in text.split('\n') {
+                    max_width = max_width.max(font_metrics::measure(line, font_size).width);
+                    total_lines += 1;
+                }
+            }
+            Dimensions {
+                width: (max_width + NODE_WIDTH_PAD).max(NODE_MIN),
+                height: (NODE_BASE_HEIGHT + (total_lines - 1) as f64 * line_h).max(NODE_MIN),
+            }
+        }
+        StateNodeKind::Initial => Dimensions {
+            width: INITIAL_DOT,
+            height: INITIAL_DOT,
+        },
+        StateNodeKind::Final | StateNodeKind::End => Dimensions {
+            width: END_DOT,
+            height: END_DOT,
+        },
+        StateNodeKind::Choice => Dimensions {
+            width: CHOICE_DOT,
+            height: CHOICE_DOT,
+        },
+        StateNodeKind::Fork | StateNodeKind::Join => Dimensions {
+            width: BAR_WIDTH,
+            height: BAR_HEIGHT,
+        },
+    }
+}
+
+fn push_node_line(out: &mut String, node: &StateNode, dimensions: &Dimensions, color: u32) {
+    // Probed shapes: simple `rect,style=rounded`; initial/final/end `circle`;
+    // choice `diamond`; fork/join plain `rect` (no rounded style) 80×8pt.
+    let (shape, style) = match node.kind {
+        StateNodeKind::Simple { .. } => ("rect", ",style=rounded"),
+        StateNodeKind::Initial | StateNodeKind::Final | StateNodeKind::End => ("circle", ""),
+        StateNodeKind::Choice => ("diamond", ""),
+        StateNodeKind::Fork | StateNodeKind::Join => ("rect", ""),
+    };
+    out.push_str(&format!(
+        "{uid} [shape={shape}{style},label=\"\",width={width},height={height},color=\"{color}\"];\n",
+        uid = uid(color),
+        width = inches(dimensions.width),
+        height = inches(dimensions.height),
+        color = hex_color(color),
+    ));
+}
+
+/// Emits top-level clusters and their nested composites in pre-order with an explicit
+/// enter/exit stack (mirrors the class backend's `push_clusters`); each `Exit` closes
+/// its cluster after its children.
+fn push_clusters(
+    out: &mut String,
+    model: &StateDiagram,
+    allocation: &Allocation,
+    sizes: &[Dimensions],
+    font_size: f64,
+    children: &[Vec<usize>],
+    direct_nodes: &[Vec<usize>],
+) {
+    enum Frame {
+        Enter(usize),
+        Exit,
+    }
+    let mut stack: Vec<Frame> = model
+        .composites
+        .iter()
+        .enumerate()
+        .filter(|(_, composite)| composite.parent.is_none())
+        .map(|(index, _)| Frame::Enter(index))
+        .collect();
+    stack.reverse();
+    while let Some(frame) = stack.pop() {
+        match frame {
+            Frame::Exit => out.push_str("\n}}}\n"),
+            Frame::Enter(index) => {
+                let colors = allocation.cluster_colors[index];
+                // Cluster title table: regular (not bold) width, no margin; height =
+                // line height minus 5 (probed: WIDTH="15" for "L1", HEIGHT="12").
+                out.push_str(&format!(
+                    "subgraph cluster{frame}p0 {{label=\"\";subgraph cluster{frame} {{style=solid;color=\"{color}\";labeljust=\"c\";label=<<TABLE BGCOLOR=\"{title}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>;\n",
+                    frame = colors.frame,
+                    color = hex_color(colors.frame),
+                    title = hex_color(colors.title),
+                    width = trunc(font_metrics::measure(&model.composites[index].label, font_size).width),
+                    height = trunc(line_height(font_size) - CLUSTER_TITLE_HEIGHT),
+                ));
+                out.push_str(&format!(
+                    "subgraph cluster{}p1 {{label=\"\";\n",
+                    colors.frame
+                ));
+                for &node_index in &direct_nodes[index] {
+                    push_node_line(
+                        out,
+                        &model.nodes[node_index],
+                        &sizes[node_index],
+                        allocation.node_colors[node_index],
+                    );
+                }
+                stack.push(Frame::Exit);
+                stack.extend(children[index].iter().copied().rev().map(Frame::Enter));
+            }
+        }
+    }
+}
+
+fn push_edge_line(
+    out: &mut String,
+    transition: &StateTransition,
+    allocation: &Allocation,
+    colors: EdgeColors,
+) {
+    // State transitions are never reversed: the DOT start is always the model `from`
+    // end. The arrow token only changes the rank hint (probed: `->` → minlen=0 in
+    // lines0, `-->` → minlen=1 in lines1).
+    out.push_str(&format!(
+        "{start}->{end}[arrowtail=none,arrowhead=none,minlen={minlen},color=\"{color}\"",
+        start = uid(allocation.node_colors[transition.from]),
+        end = uid(allocation.node_colors[transition.to]),
+        minlen = if transition.arrow == StateArrow::Direct {
+            0
+        } else {
+            1
+        },
+        color = hex_color(colors.line),
+    ));
+    if !transition.label.is_empty() {
+        // Multi-line labels: width from the widest line, height from the line count
+        // (probed: "event\nsecond" → 43×34; the 6-unit self-loop margin → 36×61).
+        let margin = if transition.from == transition.to {
+            SELF_LABEL_MARGIN
+        } else {
+            LABEL_MARGIN
+        };
+        let lines: Vec<&str> = transition.label.split('\n').collect();
+        let max_width = lines
+            .iter()
+            .map(|line| font_metrics::measure(line, LABEL_SIZE).width)
+            .fold(0.0, f64::max);
+        out.push_str(&format!(
+            ",label=<<TABLE BGCOLOR=\"{color}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>",
+            color = hex_color(colors.label),
+            width = trunc(max_width + 2.0 * margin),
+            height = trunc(line_height(LABEL_SIZE) * lines.len() as f64 + 2.0 * margin),
+        ));
+    }
+    out.push_str("];\n");
+}
+
+/// Lays a state diagram out with the dot engine: [`emit`] the svek DOT, run it through
+/// `graphviz-pure` (parse, `dot` layout, JSON render), then map the JSON geometry onto
+/// a [`Scene`]. Limits and error mapping follow the class backend (see
+/// [`super::class::layout`]).
+pub(crate) fn layout<M: TextMeasurer>(
+    model: &StateDiagram,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, M>,
+    limits: &Limits,
+) -> Result<Scene, Diagnostic> {
+    let element_count = model.nodes.len()
+        + model.transitions.len()
+        + model
+            .nodes
+            .iter()
+            .map(|n| match &n.kind {
+                StateNodeKind::Simple { descriptions, .. } => descriptions.len(),
+                _ => 0,
+            })
+            .sum::<usize>();
+    if element_count > limits.elements {
+        return Err(Diagnostic::new(
+            DiagnosticCode::ResourceLimit,
+            "model element limit exceeded",
+        ));
+    }
+    let font_size = m.presentation.font_size;
+    let dot = emit(model, font_size)?;
+    let mut graph = graphviz_pure::parse_dot(&dot)
+        .map_err(common::map_graphviz_error)?
+        .into_output();
+    let _ = graphviz_pure::layout_graph(&mut graph, graphviz_pure::LayoutEngine::Dot)
+        .map_err(common::map_graphviz_error)?;
+    let json_text = graphviz_pure::render_graph(&graph, graphviz_pure::OutputFormat::Json)
+        .map_err(common::map_graphviz_error)?
+        .into_output();
+    let value: serde_json::Value = serde_json::from_str(&json_text).map_err(|_| {
+        Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "dot layout produced unparsable geometry",
+        )
+    })?;
+    // Family identity map for the shared extractor. `edge_order` is the JSON edge
+    // position → relation index: the DOT prints lines0 (`->`) then lines1 (`-->`),
+    // each in ordered-link order.
+    let allocation = allocate(model);
+    let node_uids: Vec<String> = allocation
+        .node_colors
+        .iter()
+        .map(|&color| uid(color))
+        .collect();
+    // Pseudostates are drawn as glyphs, not node boxes: their ink counts toward the
+    // margin as "other" ink (probed: titled state fixtures pin the topmost ink at
+    // 44.609 = TITLE_BLOCK_HEIGHT + 6).
+    let node_glyphs: Vec<bool> = model
+        .nodes
+        .iter()
+        .map(|node| !matches!(node.kind, StateNodeKind::Simple { .. }))
+        .collect();
+    let cluster_frames: Vec<String> = allocation
+        .cluster_colors
+        .iter()
+        .map(|colors| format!("cluster{}", colors.frame))
+        .collect();
+    let order = ordered_edges(model);
+    let edge_order: Vec<usize> = order
+        .iter()
+        .copied()
+        .filter(|&i| model.transitions[i].arrow == StateArrow::Direct)
+        .chain(
+            order
+                .iter()
+                .copied()
+                .filter(|&i| model.transitions[i].arrow == StateArrow::Standard),
+        )
+        .collect();
+    let edge_endpoints: Vec<(usize, usize)> = model
+        .transitions
+        .iter()
+        .map(|transition| (transition.from, transition.to))
+        .collect();
+    let placed = common::extract_placed(
+        common::PlacedIdentity {
+            node_uids: &node_uids,
+            node_glyphs: &node_glyphs,
+            cluster_frames: &cluster_frames,
+            // State composite frames count as node-box ink (margin 7).
+            cluster_node_ink: true,
+            edge_order: &edge_order,
+            edge_endpoints: &edge_endpoints,
+        },
+        title,
+        &value,
+    )?;
+    render_placed(model, title, m, limits, placed)
+}
+
+/// Renders the placed state geometry onto a [`Scene`]: the family-agnostic title,
+/// composite bands/frames/titles and edge splines/markers/labels come from
+/// [`common::render_placed_common`] (state style); the state node boxes, separator
+/// rules, labels, descriptions and pseudostate glyphs are drawn here, last, so they
+/// sit above edges and clusters as in the reference.
+fn render_placed<M: TextMeasurer>(
+    model: &StateDiagram,
+    title: Option<&str>,
+    m: &text::TextLayout<'_, M>,
+    limits: &Limits,
+    placed: PlacedGraph,
+) -> Result<Scene, Diagnostic> {
+    let mut scene = Scene::new(limits, m.presentation);
+    let clusters: Vec<common::CommonCluster> = model
+        .composites
+        .iter()
+        .map(|composite| common::CommonCluster {
+            label: &composite.label,
+        })
+        .collect();
+    let edges: Vec<common::CommonEdge> = model
+        .transitions
+        .iter()
+        .map(|transition| common::CommonEdge {
+            label: &transition.label,
+            from_cardinality: None,
+            to_cardinality: None,
+            reversed: false,
+            from_node: transition.from,
+            to_node: transition.to,
+            dashed: false,
+            start_marker: None,
+            // Every state transition carries the reference's filled head (probed:
+            // all seven state-basic links end in one filled triangle).
+            end_marker: Some(Marker::FilledHead),
+        })
+        .collect();
+    common::render_placed_common(
+        &mut scene,
+        title,
+        m,
+        &placed,
+        &clusters,
+        &edges,
+        common::FamilyStyle::State,
+    )?;
+    let line_h = line_height(m.presentation.font_size);
+    for (index, node) in model.nodes.iter().enumerate() {
+        let bounds = placed.nodes[index];
+        scene.with_owner(Owner::Node(index), |scene| {
+            match &node.kind {
+                StateNodeKind::Simple {
+                    label,
+                    descriptions,
+                } => {
+                    scene.push(Primitive::RoundedRect {
+                        bounds,
+                        fill: scene.presentation().node_fill.clone(),
+                        role: "state".into(),
+                        radius: STATE_RADIUS,
+                    })?;
+                    // Label block: centred as a block (left-aligned lines inside it),
+                    // baselines one line height apart (probed: rect.y + 19.534 +
+                    // i × 17.609375; Multi's "Two"/"Lines" share x = 50.180).
+                    let label_lines: Vec<&str> = label.split('\n').collect();
+                    let max_width = label_lines
+                        .iter()
+                        .map(|line| text::measure(m, line))
+                        .collect::<Result<Vec<_>, _>>()?
+                        .iter()
+                        .map(|metrics| metrics.width)
+                        .fold(0.0, f64::max);
+                    let block_x = bounds.x + (bounds.width - max_width) / 2.0;
+                    // The separator rule is always drawn, even without descriptions
+                    // (probed: ent0007 carries it at rect.y + 27.609).
+                    let separator_y =
+                        bounds.y + NODE_SEPARATOR_OFFSET + (label_lines.len() - 1) as f64 * line_h;
+                    scene.line(
+                        vec![
+                            pt(bounds.x, separator_y),
+                            pt(bounds.x + bounds.width, separator_y),
+                        ],
+                        false,
+                    )?;
+                    for (line_index, line) in label_lines.iter().enumerate() {
+                        let baseline = bounds.y + NODE_LABEL_BASELINE + line_index as f64 * line_h;
+                        let top = baseline - text::measure(m, line)?.ascent;
+                        text::draw(scene, m, line, block_x, top)?;
+                    }
+                    // Descriptions: left-aligned at rect.x + 5, first baseline one
+                    // label baseline below the separator, stepping one line height
+                    // per line (probed: separator 153.219 → first description
+                    // baseline 172.752 = +19.534; second 323.581 = +17.609).
+                    let mut line_index = 0usize;
+                    for description in descriptions {
+                        for line in description.text.split('\n') {
+                            let baseline =
+                                separator_y + NODE_LABEL_BASELINE + line_index as f64 * line_h;
+                            line_index += 1;
+                            let top = baseline - text::measure(m, line)?.ascent;
+                            text::draw(scene, m, line, bounds.x + DESCRIPTION_LEFT, top)?;
+                        }
+                    }
+                }
+                StateNodeKind::Initial => {
+                    scene.push(Primitive::Ellipse {
+                        bounds,
+                        fill: scene.presentation().line_color.clone(),
+                    })?;
+                }
+                StateNodeKind::Final | StateNodeKind::End => {
+                    scene.push(Primitive::Ellipse {
+                        bounds,
+                        fill: scene.presentation().background_color.clone(),
+                    })?;
+                    scene.push(Primitive::Ellipse {
+                        bounds: Bounds {
+                            x: bounds.x + END_RING_INSET,
+                            y: bounds.y + END_RING_INSET,
+                            width: bounds.width - 2.0 * END_RING_INSET,
+                            height: bounds.height - 2.0 * END_RING_INSET,
+                        },
+                        fill: scene.presentation().line_color.clone(),
+                    })?;
+                }
+                StateNodeKind::Choice => {
+                    scene.push(Primitive::Polygon {
+                        points: vec![
+                            pt(bounds.x + bounds.width / 2.0, bounds.y),
+                            pt(bounds.x + bounds.width, bounds.y + bounds.height / 2.0),
+                            pt(bounds.x + bounds.width / 2.0, bounds.y + bounds.height),
+                            pt(bounds.x, bounds.y + bounds.height / 2.0),
+                        ],
+                        fill: scene.presentation().node_fill.clone(),
+                    })?;
+                }
+                StateNodeKind::Fork | StateNodeKind::Join => {
+                    scene.push(Primitive::Rect {
+                        bounds,
+                        fill: scene.presentation().line_color.clone(),
+                        role: "state-bar".into(),
+                    })?;
+                }
+            }
+            Ok(())
+        })?;
+    }
+    Ok(scene)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::model::StateDescription;
+    use crate::{SourceSpan, StateComposite};
+
+    const FONT_SIZE: f64 = 14.0;
+
+    fn span() -> SourceSpan {
+        SourceSpan {
+            source: String::new(),
+            start: 0,
+            end: 0,
+            line: 1,
+            column: 1,
+        }
+    }
+
+    fn simple(label: &str, descriptions: &[&str], composite: Option<usize>) -> StateNode {
+        StateNode {
+            alias: Some(label.to_string()),
+            kind: StateNodeKind::Simple {
+                label: label.to_string(),
+                descriptions: descriptions
+                    .iter()
+                    .map(|text| StateDescription {
+                        text: text.to_string(),
+                        span: span(),
+                        context: Vec::new(),
+                    })
+                    .collect(),
+            },
+            composite,
+            span: span(),
+            context: Vec::new(),
+        }
+    }
+
+    fn pseudo(kind: StateNodeKind) -> StateNode {
+        StateNode {
+            alias: None,
+            kind,
+            composite: None,
+            span: span(),
+            context: Vec::new(),
+        }
+    }
+
+    fn transition(from: usize, to: usize, arrow: StateArrow, label: &str) -> StateTransition {
+        StateTransition {
+            from,
+            to,
+            arrow,
+            label: label.to_string(),
+            span: span(),
+            context: Vec::new(),
+        }
+    }
+
+    fn composite(alias: &str, parent: Option<usize>) -> StateComposite {
+        StateComposite {
+            alias: alias.to_string(),
+            label: alias.to_string(),
+            parent,
+            span: span(),
+            context: Vec::new(),
+        }
+    }
+
+    /// Pinned from probe `p1-arrow` (`state A / state B / A --> B : one / A -> B :
+    /// two`, see EVIDENCE.md): the two transitions share the unordered pair (0,1),
+    /// so ordered-link grouping keeps model order; the Direct edge prints first
+    /// (lines0, `minlen=0`) with the later color run (12–15), the Standard edge
+    /// after the node block (lines1, `minlen=1`, colors 8–11). Label widths come
+    /// from the same font table `emit` measures with (byte parity against the jar
+    /// is pinned by `fixture_dot_equality`).
+    #[test]
+    fn emit_groups_shared_pair_edges() {
+        let model = StateDiagram {
+            nodes: vec![simple("A", &[], None), simple("B", &[], None)],
+            transitions: vec![
+                transition(0, 1, StateArrow::Standard, "one"),
+                transition(0, 1, StateArrow::Direct, "two"),
+            ],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        let width = |label: &str| {
+            trunc(font_metrics::measure(label, LABEL_SIZE).width + 2.0 * LABEL_MARGIN)
+        };
+        assert!(dot.contains(&format!(
+            "sh0006->sh0007[arrowtail=none,arrowhead=none,minlen=0,color=\"#00000C\",label=<<TABLE BGCOLOR=\"#00000D\" FIXEDSIZE=\"TRUE\" WIDTH=\"{}\" HEIGHT=\"18\"><TR><TD></TD></TR></TABLE>>];\n",
+            width("two")
+        )), "{dot}");
+        assert!(dot.contains(&format!(
+            "sh0006->sh0007[arrowtail=none,arrowhead=none,minlen=1,color=\"#000008\",label=<<TABLE BGCOLOR=\"#000009\" FIXEDSIZE=\"TRUE\" WIDTH=\"{}\" HEIGHT=\"18\"><TR><TD></TD></TR></TABLE>>];\n",
+            width("one")
+        )), "{dot}");
+        assert!(dot.contains(
+            "sh0006 [shape=rect,style=rounded,label=\"\",width=0.694444,height=0.694444,color=\"#000006\"];\n"
+        ), "{dot}");
+        let pos_direct = dot.find("minlen=0").expect("lines0");
+        let pos_nodes = dot.find("sh0006 [shape=rect").expect("node block");
+        let pos_standard = dot.find("minlen=1").expect("lines1");
+        assert!(pos_direct < pos_nodes && pos_nodes < pos_standard, "{dot}");
+        assert!(dot.ends_with("\n\n}"), "{dot}");
+    }
+
+    /// Mirrors the `state-pseudostates` fixture: `->` edges print before the node
+    /// block with `minlen=0`; `-->` edges print after with `minlen=1`. Colors follow
+    /// the global ordered-link order, not the emission order: the Standard edge
+    /// (model 0) takes line color 10 even though the Direct edges (models 1/4)
+    /// print first (probed: the reference DOT starts its lines0 with color `#00000E`).
+    #[test]
+    fn emit_splits_edges_by_arrow_token() {
+        let model = StateDiagram {
+            nodes: vec![
+                pseudo(StateNodeKind::Initial),
+                simple("Ready", &[], None),
+                simple("Busy", &[], None),
+                pseudo(StateNodeKind::Final),
+            ],
+            transitions: vec![
+                transition(0, 1, StateArrow::Standard, ""),
+                transition(0, 2, StateArrow::Direct, "direct"),
+                transition(1, 2, StateArrow::Standard, "go"),
+                transition(2, 3, StateArrow::Standard, ""),
+                transition(1, 3, StateArrow::Direct, "cancel"),
+            ],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: Vec::new(),
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        let direct_width = trunc(font_metrics::measure("direct", LABEL_SIZE).width + 2.0);
+        let lines0 = format!(
+            "sh0006->sh0008[arrowtail=none,arrowhead=none,minlen=0,color=\"#00000E\",label=<<TABLE BGCOLOR=\"#00000F\" FIXEDSIZE=\"TRUE\" WIDTH=\"{direct_width}\" HEIGHT=\"18\"><TR><TD></TD></TR></TABLE>>];\n"
+        );
+        let lines1_first =
+            "sh0006->sh0007[arrowtail=none,arrowhead=none,minlen=1,color=\"#00000A\"];\n";
+        assert!(dot.contains(&lines0), "{dot}");
+        assert!(dot.contains(lines1_first), "{dot}");
+        // The second Direct edge (Ready->Final "cancel") keeps the global ordered-link
+        // color run (line 26 = `#00001A`) despite printing after the first.
+        assert!(
+            dot.contains("sh0007->sh0009[arrowtail=none,arrowhead=none,minlen=0,color=\"#00001A\""),
+            "{dot}"
+        );
+        let pos0 = dot.find(&lines0).expect("lines0");
+        let pos1 = dot.find(lines1_first).expect("lines1");
+        let pos_nodes = dot.find("sh0006 [shape=circle").expect("node block");
+        assert!(pos0 < pos_nodes && pos_nodes < pos1, "{dot}");
+    }
+
+    /// Probed (state-composites): clusters allocate frame/title/two reserved colors
+    /// then their direct nodes in pre-order; block nodes follow all clusters; the
+    /// title table uses the regular width with no margin.
+    #[test]
+    fn emit_cluster_colors_precede_block_nodes() {
+        let model = StateDiagram {
+            nodes: vec![pseudo(StateNodeKind::Choice), simple("Inner", &[], Some(0))],
+            transitions: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L1", None)],
+        };
+        let dot = emit(&model, FONT_SIZE).expect("emit");
+        // Cluster L1: frame 6, title 7, reserved 8/9, node 10; block node 11.
+        assert!(dot.contains("subgraph cluster6p0"), "{dot}");
+        assert!(dot.contains("color=\"#000006\""), "{dot}");
+        assert!(dot.contains("BGCOLOR=\"#000007\""), "{dot}");
+        assert!(dot.contains("sh0010 [shape=rect,style=rounded"), "{dot}");
+        assert!(dot.contains("sh0011 [shape=diamond"), "{dot}");
+        let width = trunc(font_metrics::measure("L1", FONT_SIZE).width);
+        assert!(
+            dot.contains(&format!("WIDTH=\"{width}\" HEIGHT=\"12\"")),
+            "{dot}"
+        );
+    }
+
+    #[test]
+    fn emit_note_is_unsupported() {
+        let mut model = StateDiagram {
+            nodes: vec![simple("A", &[], None)],
+            transitions: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: Vec::new(),
+        };
+        model.notes.push(crate::GraphNote {
+            target: 0,
+            side: crate::GraphNoteSide::Left,
+            text: "note".to_string(),
+            span: span(),
+            context: Vec::new(),
+        });
+        let error = emit(&model, FONT_SIZE).expect_err("notes must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+    }
+
+    #[test]
+    fn emit_rejects_non_default_font_size() {
+        let model = StateDiagram {
+            nodes: vec![simple("A", &[], None)],
+            transitions: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: Vec::new(),
+        };
+        for font_size in [13.0, 15.0, 16.0, 20.0] {
+            let error =
+                emit(&model, font_size).expect_err("non-default font sizes must be rejected");
+            assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+        }
+        assert!(emit(&model, FONT_SIZE).is_ok());
+    }
+
+    /// Every acceptance fixture's emitted DOT, after `normalize_dot`, must be
+    /// byte-for-byte identical to the pinned reference `.dot` (which has no trailing
+    /// newline, matching `emit`).
+    #[test]
+    fn fixture_dot_equality() {
+        use crate::adapters::memory::DenyIncludes;
+        use crate::layout::dot_engine::normalize_dot;
+        use crate::{Diagram, Options, Pipeline, SourceDocument};
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
+        for name in [
+            "state-basic",
+            "state-topology",
+            "state-self-parallel",
+            "state-labels",
+            "state-pseudostates",
+            "state-composites",
+        ] {
+            let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
+            let validated =
+                Pipeline::new(vec![SourceDocument::new(name, source)], Options::default())
+                    .unwrap()
+                    .preprocess(&DenyIncludes)
+                    .unwrap()
+                    .parse()
+                    .unwrap()
+                    .validate()
+                    .unwrap();
+            let Diagram::State(model) = &validated.diagrams()[0].model else {
+                panic!("{name} is not a state diagram");
+            };
+            let expected = std::fs::read_to_string(format!("{dir}/{name}.dot")).unwrap();
+            assert_eq!(
+                normalize_dot(&emit(model, FONT_SIZE).unwrap()),
+                normalize_dot(&expected),
+                "{name}: emitted DOT differs from reference"
+            );
+        }
+    }
+
+    /// Allocation and cluster emission must traverse composites with an explicit
+    /// stack: a 256 KB stack must not overflow on a deep composite tree (the parser
+    /// bounds real diagrams at 16 levels, but `emit` sees the validated model and
+    /// must stay iterative like the class backend's package walk).
+    #[test]
+    fn emit_deeply_nested_composites_is_iterative() {
+        let worker = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(|| {
+                let depth: usize = 10_000;
+                let model = StateDiagram {
+                    nodes: (0..depth)
+                        .map(|k| simple(&format!("C{k}"), &[], Some(k)))
+                        .collect(),
+                    composites: (0..depth)
+                        .map(|k| composite(&format!("L{k}"), k.checked_sub(1)))
+                        .collect(),
+                    transitions: Vec::new(),
+                    direction: GraphDirection::TopToBottom,
+                    notes: Vec::new(),
+                };
+                let dot = emit(&model, FONT_SIZE).unwrap();
+                assert_eq!(
+                    dot.matches("subgraph cluster").count(),
+                    3 * depth,
+                    "each composite emits p0, inner and p1 subgraphs"
+                );
+                // Cluster k takes frame 6+5k (frame/title/2 reserved/1 node); the
+                // innermost node carries 6+5·9999+4 = 50005.
+                assert!(dot.contains("sh50005 [shape=rect,style=rounded"), "{dot}");
+                assert!(dot.ends_with("\n}"));
+            })
+            .unwrap();
+        worker.join().expect("no stack overflow");
+    }
+}

@@ -65,8 +65,21 @@ pub struct StateDescription {
 pub struct StateTransition {
     pub from: usize,
     pub to: usize,
+    /// The written arrow token. Both forms draw identically (a solid line with a
+    /// filled head); they differ only in the dot-engine `minlen` rank hint.
+    pub arrow: StateArrow,
     /// Plain text; guards and actions are not interpreted.
     pub label: String,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
+}
+/// The arrow written on a state transition. Added before 1.0 for the dot-engine
+/// state backend; exhaustive matches must handle both variants.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum StateArrow {
+    /// `-->`, the standard transition; dot-engine emits `minlen=1`.
+    #[default]
+    Standard,
+    /// `->`, a direct transition; dot-engine emits `minlen=0`.
+    Direct,
 }

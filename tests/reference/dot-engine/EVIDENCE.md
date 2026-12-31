@@ -432,6 +432,124 @@ against the reference SVGs). Re-run in fix round 1 after the cardinality
 collision fix; routing/cyclic moved by ~0.1 pp (90.15% → 90.12%,
 86.24% → 86.14%).
 
+## State-diagram probes — svek state DOT, colors and scene geometry (probed 2026-12-31)
+
+Method: the six acceptance inputs (`state-basic`, `state-topology`,
+`state-self-parallel`, `state-labels`, `state-pseudostates`, `state-composites`)
+plus ad-hoc probes (`p1-arrow`, `p2`/`p3`/`p10` link ordering) run through
+`tools/dot_engine_reference.py` with the pinned jar/JDK/`dot` 16.1.2. Every value
+below was verified numerically against the generated `.dot`/`.svg` files; the
+emitter in `src/layout/dot_engine/state.rs` reproduces them, and
+`fixture_dot_equality` pins all six fixtures byte-for-byte after `normalize_dot`.
+
+### Header and node shapes
+
+Header lines are identical to class: `digraph unix {`, `nodesep=0.486111;`,
+`ranksep=0.833333;`, `remincross=true;`, `searchsize=500;`, plus `rankdir=LR;`
+only for `left to right direction`. Node attribute sets, by kind:
+
+| Kind | DOT | Size (px) |
+| --- | --- | --- |
+| Simple state | `shape=rect,style=rounded,label=""` | width `max(max_line_width + 20, 50)`, height `max(37.609375 + (total_lines − 1) × lineH(14), 50)`; `total_lines` counts the label and every description line |
+| Initial `[*]` (source) | `shape=circle` | 20 × 20 |
+| Final `[*]` (target) / `<<end>>` | `shape=circle` | 22 × 22 |
+| `<<choice>>` | `shape=diamond` | 24 × 24 |
+| `<<fork>>` / `<<join>>` | `shape=rect` (no `style`) | 80 × 8 |
+
+Simple-state interior (scene mapping, probed on `state-basic`/`state-labels`):
+label block centred as a block, first baseline `rect.y + 19.534`, stepping
+`17.609375` per line; separator rule always drawn at `rect.y + 27.609375 +
+(label_lines − 1) × 17.609375`; descriptions left-aligned at `rect.x + 5`, first
+baseline `separator + 19.534`, stepping one line height per description line.
+Final/end glyphs are double ellipses (outer = DOT box, inner inset 5); the
+initial glyph is a filled circle; choice is a polygon through the DOT box;
+fork/join are filled `state-bar` rects.
+
+### Transitions
+
+Every transition emits exactly
+`shNNNN->shMMMM[arrowtail=none,arrowhead=none,minlen=N,color="#......"]` plus an
+optional label TABLE; no `tailport`/`headport`, no cardinalities (the state model
+has none), no `style`. The arrow token selects both the rank hint and the print
+section: `-->` (`StateArrow::Standard`) → `minlen=1`, printed after the clusters
+(`lines1`); `->` (`StateArrow::Direct`) → `minlen=0`, printed before the node
+block (`lines0`). DOT start is always the model `from` (state arrows are never
+reversed). Label TABLE: size 13, margin 1 (6 for self-loops),
+`WIDTH = trunc(max_line_width + 2·margin)`, `HEIGHT = trunc(lineH(13) × lines +
+2·margin)` (multi-line: widest line / line count, probed `"event\nsecond"` →
+43×34, self-loop 36×61). Scene labels: each line centred in the float box
+`max line width + 2·margin`, first baseline `box_top + margin + (2576−450)/2048·13`,
+stepping one line height — reproducing the single-line class rule exactly.
+Every transition draws a filled head at its end (9 back, ±4, dip 5).
+
+### Color allocation and cluster structure
+
+Counter starts at 1; first `value()` = 2. Order: root cluster +4 (never printed)
+→ composites in pre-order DFS (frame, title, two reserved colors, then direct
+nodes in model order) → block-level nodes in model order → edges +4 each (line,
+label, tail, head slots, allocated unconditionally). Edge colors follow the
+global `getOrderedLinks` order over **all** transitions (unordered-pair grouping,
+new link inserted after the contiguous run of its group), even though printing
+splits `->` before the node block and `-->` after the clusters, each group
+keeping its relative order (probed: `state-pseudostates` lines0 starts at
+`#00000E` while the first `-->` edge takes `#00000A`).
+
+Composite clusters use the class `p0`/`p1` protection wrappers:
+`subgraph cluster{N}p0 {label="";subgraph cluster{N} {style=solid;color=frame;labeljust="c";label=<<TABLE BGCOLOR=title FIXEDSIZE="TRUE" WIDTH=trunc(measure(label, 14)) HEIGHT=12><TR><TD></TD></TR></TABLE>>;` + newline + `subgraph cluster{N}p1 {label="";` + direct nodes + child clusters + `\n}}}\n`. Cluster title width is the **regular** (not bold) measure with no margin. Scene frame: full-width band 22.609375 high (radius 12.5, node fill) with a separator rule, frame outline, and a centred regular title at baseline `frame.y + 18.534`.
+
+### Geometry extraction: `_draw_` splines, ink margins
+
+- **Spline source.** The jar draws splines from dot's xdot output, whose
+  `_draw_` `b` op carries the control points to two decimals; the JSON `pos`
+  field rounds them to one decimal. `common::extract_placed` therefore prefers
+  `_draw_` `b` points and falls back to `pos`. With `pos`, vertical
+  `state-composites` splines deviated up to 0.041 px from the reference (e.g.
+  first edge: `pos` flipped + 44.609 gives 65.11/79.81/103.21/119.11 against
+  the reference 65.099/79.839/103.169/119.069); with `_draw_` all six fixtures
+  pass `geometry_equality` at the 0.02 tolerance.
+- **Ink margins.** Pseudostate glyphs count as "other" ink (margin 6) and
+  composite frames as node-box ink (margin 7); with a title the ink origin adds
+  a fixed `TITLE_BLOCK_HEIGHT` = 38.609 on top of the achiever margin, so titled
+  state fixtures pin their topmost ink at 44.609 (glyph achiever) rather than
+  the class fixtures' 45.609. Title baseline is 24.533 in every titled
+  reference, asserted at 0.01.
+
+### Known gaps
+
+- The jar's two-pass node order (explicit declarations first, then implicit
+  nodes) is not reproduced; emission uses model index order, which matches all
+  six acceptance fixtures.
+- Graph notes and non-default diagram font sizes return `UnsupportedFeature`
+  in dot mode (same convention as class).
+- Region syntax, history pseudostates and entry/exit stereotypes are rejected
+  by the frontend with `UnsupportedFeature` before any backend runs.
+
+## State visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
+
+Method: rendered all six fixtures through the dot-engine backend
+(`LayoutBackend::GraphvizDot`, release CLI `--layout dot`), rasterised ours and
+the references with `rsvg-convert` 2.63.5 at native size, cropped our rasters
+to the reference size (our canvas is ~10 px larger per dimension), and compared
+ink pixels (background-masked: non-white for ours, non-black for the reference,
+whose raster background is transparent/black). Ink IoU (intersection over union
+of ink pixels):
+
+| Fixture | Ours (px) | Reference (px) | Ink IoU |
+| --- | --- | --- | --- |
+| state-basic | 315 × 484 | 305 × 473 | 89.51% |
+| state-topology | 276 × 337 | 266 × 327 | 96.47% |
+| state-self-parallel | 232 × 209 | 228 × 199 | 87.58% |
+| state-labels | 165 × 254 | 156 × 243 | 93.12% |
+| state-pseudostates | 183 × 372 | 173 × 362 | 92.92% |
+| state-composites | 1869 × 4329 | 1859 × 4318 | 99.60% |
+
+Residual differences are presentation, not geometry: stroke widths, fills and
+background colour (white vs transparent), and the title weight. Geometry itself
+is proven by `geometry_equality` (node rects, composite frames, spline control
+points, label anchors, arrowhead polygons, pseudostate ellipses and fork/join
+bars against the reference SVGs). Side-by-side inspection of `state-basic`
+confirmed the same topology, labels and glyph placement.
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
@@ -470,3 +588,14 @@ in every reference SVG, and the topmost ink lands at `45.609` (the
 fixed `top = 35.0`, which put the baseline at 47.67 — below the topmost ink.
 `geometry_equality` now asserts the title baseline within 0.01; x is not
 asserted because `Scene::centre_titles` centres on our canvas, not the jar's.
+
+## Generation record — 2026-12-31 10:26 UTC
+
+- Inputs: tests/reference/dot-engine/state-basic.puml, tests/reference/dot-engine/state-topology.puml, tests/reference/dot-engine/state-pseudostates.puml, tests/reference/dot-engine/state-self-parallel.puml, tests/reference/dot-engine/state-labels.puml, tests/reference/dot-engine/state-composites.puml
+- Input SHA-256: `state-basic.puml` = `261ca2d602744e9669703d7619b4a69ae15fab051c8107f24acf2dc702364c71`, `state-topology.puml` = `bad11e7c3618f6e99342e07487b6384d37f79262d7e005a87acb745d09ecb8cb`, `state-pseudostates.puml` = `747b480f25c6a496b0ba454eaf3416460d102580b7a1b2632bcac4b15188f55a`, `state-self-parallel.puml` = `c11d74d8d22e7f75d8379b35181df72a9fb6cd4210b1bca88452f7422ecc59dd`, `state-labels.puml` = `20f851ef43e58a45a6bb3c801be3cc7d0b031b74224dcce2b1a1a4f62a26de88`, `state-composites.puml` = `f4d81175e1c38ea0890c9effcb69bac497fcc044af6a86c8693d90317cce3657`
+- plantuml.jar SHA-256: `e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686` (verified before run)
+- GRAPHVIZ_DOT: `/opt/homebrew/bin/dot` — dot - graphviz version 16.1.2 (20261121.0218) — SHA-256 `ec1c4d4a212fad1880bcfeef5ab0f7516cce4149d57038559e0935f75348a6ed`
+- JDK: `/opt/homebrew/opt/openjdk@21/bin/java` — openjdk version "21.0.13.1" 2026-11-17
+- Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
+- Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `355f19271ff1ae728ab9b5d8c63ecaf9d5d47f4f` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
+- Generated by `tools/dot_engine_reference.py` on 2026-12-31 10:26 UTC
