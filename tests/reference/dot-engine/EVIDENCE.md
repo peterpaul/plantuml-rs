@@ -148,9 +148,10 @@ Walker exclusions: `dot-engine/` is excluded from `tests/layout_quality.rs`
 `graph-families`, `structural-expansion` and `c4` subdirectories, so it needed no change.
 Dot-mode fixtures are reference material, not orthogonal-quality fixtures.
 
-Note: `docs/dependencies.md` does not yet carry the `graphviz-pure` entry the design spec
-requires; that is outside this task's file scope and is flagged for the task that owns
-dependency documentation.
+Note: the `graphviz-pure` entry the design spec requires has since been recorded in
+`docs/dependencies.md` (Optional dot-engine backend), together with the font-metrics
+derivation and the pinned reference jar. The stale `docs/comparison-analysis.md` jar hash
+(`142e5069…c2739d4`) is flagged there as not matching the official release asset.
 
 ## Task 6 findings — svek class-box sizing, colors and DOT text (probed 2026-12-30)
 

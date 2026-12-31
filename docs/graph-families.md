@@ -143,6 +143,27 @@ A fresh pre-change baseline at `f2c3765` ([raw](benchmark-data/graph-families-ba
 
 Medians shown; p95 and all samples are in the raw files. Outputs of both engines were validated for SVG structure and every expected node and edge label before timing. The engines produce different layouts and feature sets: Java is the full implementation with Graphviz, the native renderer is a subset. These numbers are fixture-specific observations, not a general speedup or parity claim. Earlier comparison files remain historical and are not replaced.
 
+### Dot-engine class timings
+
+Class-family timings for the opt-in `dot-engine` backend against the orthogonal baseline, measured 2026-12-31 at source revision `52bba0a` (this change is documentation only). Host: Apple M5 Pro, macOS (Darwin 27.2.0, arm64), Rust 1.100.1, release profile with thin LTO and one codegen unit, bundled Liberation Sans. The five acceptance fixtures (`examples/diagrams/{classes,class-packages,class-routing,cyclic-classes}.puml` and `tests/reference/dot-engine/class-accents.puml`) were rendered through both backends; SVG byte counts matched the warm-library runs exactly, and every cold run exited 0.
+
+Warm library: `render_svg` end-to-end (preprocess, parse, validate, layout, generate) in a single release test process, 5 warmups then 30 samples per backend per fixture; median is sorted sample 16 and p95 sorted sample 29, following the convention in [benchmarks.md](benchmarks.md#warm-library-rendering). Cold CLI: 11 fresh processes per backend per fixture, timed with Python `subprocess` + `perf_counter` around process launch, file read, render and stdout capture, no warmup; the median is reported. The first cold `classes` run of each backend was a page-in outlier (199 ms orthogonal, 293 ms dot); medians are unaffected.
+
+| Fixture | Backend | Source bytes | SVG bytes | Warm median | Warm p95 | Cold median |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| classes | orthogonal | 242 | 2727 | 0.026 ms | 0.030 ms | 4.678 ms |
+| classes | dot | 242 | 2584 | 0.121 ms | 0.129 ms | 4.836 ms |
+| class-packages | orthogonal | 234 | 3243 | 0.025 ms | 0.025 ms | 2.536 ms |
+| class-packages | dot | 234 | 3587 | 0.277 ms | 0.296 ms | 2.934 ms |
+| class-routing | orthogonal | 479 | 6361 | 0.094 ms | 0.099 ms | 2.393 ms |
+| class-routing | dot | 479 | 6683 | 0.390 ms | 0.392 ms | 3.119 ms |
+| cyclic-classes | orthogonal | 305 | 3935 | 0.052 ms | 0.055 ms | 2.351 ms |
+| cyclic-classes | dot | 305 | 4697 | 0.293 ms | 0.298 ms | 2.962 ms |
+| class-accents | orthogonal | 156 | 1682 | 0.011 ms | 0.011 ms | 2.265 ms |
+| class-accents | dot | 156 | 1748 | 0.063 ms | 0.064 ms | 2.557 ms |
+
+The dot backend is slower than the orthogonal baseline in the warm library on every fixture (it parses and lays out through `graphviz-pure` and extracts JSON geometry); cold CLI medians are dominated by process startup and differ by less than a millisecond. These are single-machine observations on small fixtures, recorded without raw sample files and not a general performance claim; do not present them as a ratio or a guarantee. Parity for these fixtures is recorded separately in [dot-engine evidence](../tests/reference/dot-engine/EVIDENCE.md).
+
 ## Edge crossing metric and ratchet
 
 `tests/common/crossings.rs` measures edge crossings from scene geometry through the native pipeline. An edge route is a `Primitive::Polyline` of at least three points, or a two-point line whose endpoint is the tip of the following arrowhead polygon; closed frames, chevron arrowheads, node boxes, labels, lifelines and separators are excluded. The count is the number of proper interior crossings between straight segments of different routes; shared endpoints, collinear overlaps, T-touches and self-crossings are not counted. Because a crossing can be traded for two edges drawn on top of each other, a second measure, `overlap_length`, sums the positive-length collinear overlap of segments of different routes, ignoring segments that both end in one terminal point shared by both routes (routes converging on one port). `tests/crossing_budget.rs` requires zero overlap in every example except `activity-fork` (16.35 units: fork-bar stubs, not graph-routed). `tests/crossing_budget.rs` ratchets each example in `examples/diagrams`: a measured count may not exceed its recorded value, and zero-crossing examples must stay at zero. `tests/crossings.rs` checks the metric on hand-built segments and on the class-routing, components and endpoint-labels examples.

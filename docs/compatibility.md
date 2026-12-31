@@ -8,6 +8,18 @@ Reference target: PlantUML **v1.2026.9**, commit [`18d0aae311a4f1eb3723bb4b0ad93
 
 A benchmark follow-up runs the locally available official Java PlantUML 1.2026.8 implementation; the 1.2026.9 target has not been executed. See the [reference benchmark comparison](java-benchmark-comparison.md). No official conformance percentage, differential reference-image suite, or visual parity is claimed. Current tests use original, hand-checked examples and semantic assertions. The example SVGs were rasterized with native Rust resvg and visually inspected.
 
+## Layout backends (dot-engine)
+
+`Options::layout` selects a layout backend for graph families: `LayoutBackend::Orthogonal` (the default, the native orthogonal engine) or `LayoutBackend::GraphvizDot`. The CLI exposes the same choice as `--layout orthogonal|dot` (default `orthogonal`; an invalid value exits with code 2). The dot backend requires the opt-in `dot-engine` Cargo feature (`graphviz-pure` 1.2.0, EPL-2.0; see [dependencies](dependencies.md)); selecting `GraphvizDot` without the feature returns a `DiagnosticCode::UnsupportedFeature` diagnostic from `Pipeline::new` rather than failing to compile, and `--layout dot` without the feature surfaces the same diagnostic.
+
+Status for this phase:
+
+- **Class family: supported in dot mode.** The native emitter reproduces the pinned jar's svek DOT text for the acceptance fixtures (DOT equality in `tests/dot_engine.rs`), and the resulting geometry (node boxes, cluster frames, spline control points, label anchors) matches the reference SVGs to within 0.02 px in the geometry tier. Constructs whose DOT cannot be reproduced — graph notes, stereotypes, generics, and a non-default `defaultFontSize` — return `UnsupportedFeature` in dot mode instead of a silently different layout. Presentation still differs (stroke widths, package-tab shape, background colour), so this is geometry parity, not pixel parity.
+- **Other graph families** (state, component, object, use case) return the explicit not-yet-implemented `UnsupportedFeature` diagnostic ("dot-engine layout is not yet implemented for this diagram family") when `GraphvizDot` is selected.
+- **Non-graph families** (sequence, activity, mind map, C4) ignore the backend and render exactly as before.
+
+Every parity claim above is scoped to the pinned evidence: PlantUML 1.2026.10 (`a00edda`), jar SHA-256 `e9bc9e6b…8686`, JDK 21, Graphviz `dot` 16.1.2, and the bundled Liberation Sans anchor font (see [dot-engine evidence](../tests/reference/dot-engine/EVIDENCE.md)). It is not a claim about other PlantUML versions, `dot` builds, or fonts, and it does not extend to families or constructs not listed here.
+
 ## Implemented syntax
 
 - Multiple `@startuml` / `@enduml` and `@startmindmap` / `@endmindmap` blocks, optional diagram-name metadata, blank lines, apostrophe line comments, `/' ... '/` comments, and one single-line `title` per block.
