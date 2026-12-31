@@ -1,0 +1,76 @@
+{
+  "source": "usecase-escapes.puml",
+  "source_sha256": "f4523504ffcd79127d091931aaab99dd47fd3acadaf530f5c1a04177d10dfcd3",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Ops",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 53.274,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Rotate",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 161.11,
+      "width": 110.544,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            61.27,
+            83.33
+          ],
+          "segments": [
+            [
+              61.27,
+              109.16,
+              61.27,
+              136.91,
+              61.27,
+              155.63
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Ops & <Admin>",
+      "x": 11.86,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Rotate keys",
+      "x": 24.31,
+      "y": 181.866,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "when a < b & c",
+      "x": 62.27,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ pub(crate) mod common;
 pub(crate) mod component;
 pub(crate) mod object;
 pub(crate) mod state;
+pub(crate) mod usecase;
 
 /// Canonical digraph name recorded by the reference probe.
 const CANONICAL_GRAPH_NAME: &str = "unix";

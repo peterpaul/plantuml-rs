@@ -1,0 +1,14 @@
+@startuml
+title Shop use cases
+actor "Customer" as C
+actor "Warehouse" as W
+rectangle "Online shop" as Shop {
+usecase "Browse catalog" as Browse
+usecase "Place order" as Place
+(Pay for order) as Pay
+}
+C --> Browse
+C --> Place
+Place ..> Pay : include
+W --> (Pick items)
+@enduml

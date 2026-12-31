@@ -1,0 +1,180 @@
+{
+  "source": "usecase-topology.puml",
+  "source_sha256": "e727fe72592cef598d33307152cd49db5df6b624bbbc72b2dd2be56c9d45fc62",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Lonely",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 18.627,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Alpha",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 82.31,
+      "y": 28.86,
+      "width": 56.638,
+      "height": 30.904
+    },
+    {
+      "id": "ent0003",
+      "name": "Beta",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 27.27,
+      "y": 161.11,
+      "width": 46.73,
+      "height": 30.904
+    },
+    {
+      "id": "ent0004",
+      "name": "Gamma",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 58.43,
+      "y": 270.02,
+      "width": 76.408,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            103.98,
+            59.75
+          ],
+          "segments": [
+            [
+              92.38,
+              84.92,
+              70.701,
+              131.978,
+              59.221,
+              156.918
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            56.64,
+            191.54
+          ],
+          "segments": [
+            [
+              65.36,
+              211.8,
+              79.464,
+              244.567,
+              88.344,
+              265.207
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0004",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            98.1,
+            269.66
+          ],
+          "segments": [
+            [
+              98.93,
+              261.02,
+              99.93,
+              249.91,
+              100.63,
+              240.02
+            ],
+            [
+              105.37,
+              172.83,
+              108.581,
+              97.436,
+              109.871,
+              64.976
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Lonely",
+      "x": 6.0,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Alpha",
+      "x": 92.726,
+      "y": 49.616,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Beta",
+      "x": 36.235,
+      "y": 181.866,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Gamma",
+      "x": 71.741,
+      "y": 290.776,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "ab",
+      "x": 79.83,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "bg",
+      "x": 77.38,
+      "y": 236.515,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "ga",
+      "x": 106.33,
+      "y": 182.055,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    }
+  ]
+}

@@ -1,0 +1,239 @@
+{
+  "source": "usecase-boundary.puml",
+  "source_sha256": "5d1ba8c71394bd33c8950d0c8280208da8bca941dc24c3ff1851ea7c64d8c88f",
+  "nodes": [
+    {
+      "id": "ent0004",
+      "name": "Shop.Browse",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 22.97,
+      "y": 204.71,
+      "width": 136.054,
+      "height": 32.01
+    },
+    {
+      "id": "ent0005",
+      "name": "Shop.Place",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 194.38,
+      "y": 205.269,
+      "width": 107.248,
+      "height": 30.904
+    },
+    {
+      "id": "ent0006",
+      "name": "Shop.Pay",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 181.78,
+      "y": 314.729,
+      "width": 120.444,
+      "height": 30.904
+    },
+    {
+      "id": "ent0001",
+      "name": "C",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 162.001,
+      "y": 44.609,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "W",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 376.996,
+      "y": 44.609,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0010",
+      "name": "Pick items",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 336.90000000000003,
+      "y": 205.269,
+      "width": 96.208,
+      "height": 30.904
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0003",
+      "name": "Shop",
+      "x": 7.0,
+      "y": 168.719,
+      "width": 311.0,
+      "height": 192.91
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk7",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            147.78,
+            122.099
+          ],
+          "segments": [
+            [
+              131.9,
+              149.409,
+              113.894,
+              180.368,
+              102.374,
+              200.168
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0001",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            191.93,
+            122.099
+          ],
+          "segments": [
+            [
+              207.8,
+              149.719,
+              225.861,
+              181.163,
+              237.151,
+              200.833
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0005",
+      "to": "ent0006",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            247.17,
+            236.659
+          ],
+          "segments": [
+            [
+              246.02,
+              257.189,
+              244.248,
+              288.907,
+              243.108,
+              309.367
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0002",
+      "to": "ent0010",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            385.0,
+            122.099
+          ],
+          "segments": [
+            [
+              385.0,
+              149.559,
+              385.0,
+              180.099,
+              385.0,
+              199.829
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Shop use cases",
+      "x": 167.14,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Online shop",
+      "x": 122.055,
+      "y": 185.253,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Browse catalog",
+      "x": 43.138,
+      "y": 226.019,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Place order",
+      "x": 212.207,
+      "y": 226.026,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Pay for order",
+      "x": 201.54,
+      "y": 335.486,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Customer",
+      "x": 139.66,
+      "y": 118.643,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Warehouse",
+      "x": 349.2,
+      "y": 118.643,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Pick items",
+      "x": 353.111,
+      "y": 226.026,
+      "font_size": 14.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "include",
+      "x": 246.36,
+      "y": 281.224,
+      "font_size": 13.0,
+      "owner": "lnk9"
+    }
+  ]
+}

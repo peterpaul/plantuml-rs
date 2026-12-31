@@ -1,0 +1,131 @@
+{
+  "source": "usecase-labels.puml",
+  "source_sha256": "a51a34dba257133e942acdc65b80c7cd704e8b038bd37244953917ac283d95b6",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "User",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 157.619,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Report",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 161.12,
+      "width": 149.232,
+      "height": 53.31
+    },
+    {
+      "id": "ent0003",
+      "name": "Check status",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 190.4,
+      "y": 172.32,
+      "width": 120.444,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            150.42,
+            70.6
+          ],
+          "segments": [
+            [
+              135.04,
+              96.19,
+              113.975,
+              131.254,
+              98.545,
+              156.934
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            180.81,
+            70.6
+          ],
+          "segments": [
+            [
+              198.58,
+              100.16,
+              224.805,
+              143.804,
+              239.225,
+              167.804
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "User",
+      "x": 150.84,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Long running",
+      "x": 39.747,
+      "y": 182.459,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "report generation",
+      "x": 27.302,
+      "y": 200.069,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Check status",
+      "x": 210.16,
+      "y": 193.076,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "start",
+      "x": 124.12,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "poll",
+      "x": 216.73,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+@startuml
+actor Lonely
+usecase Alpha
+usecase Beta
+usecase Gamma
+Alpha --> Beta : ab
+Beta --> Gamma : bg
+Gamma --> Alpha : ga
+@enduml

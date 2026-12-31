@@ -1,0 +1,324 @@
+{
+  "source": "usecase-basic.puml",
+  "source_sha256": "cc34e0de801756a9110a8f5c93830e5bc8f161aa6f39c94abab5540e5c579584",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "C",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 61.741,
+      "y": 183.209,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Admin",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 128.744,
+      "y": 44.609,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0003",
+      "name": "Place",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 25.119999999999997,
+      "y": 451.429,
+      "width": 107.248,
+      "height": 30.904
+    },
+    {
+      "id": "ent0004",
+      "name": "Pay",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 560.3290000000001,
+      "width": 145.48,
+      "height": 33.896
+    },
+    {
+      "id": "ent0005",
+      "name": "Track",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 102.56,
+      "y": 321.33,
+      "width": 80.368,
+      "height": 52.106
+    },
+    {
+      "id": "ent0010",
+      "name": "Manage catalog",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 135.26,
+      "y": 205.219,
+      "width": 138.958,
+      "height": 32.592
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk6",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            71.16,
+            260.809
+          ],
+          "segments": [
+            [
+              73.18,
+              315.559,
+              76.625,
+              408.703,
+              78.005,
+              445.973
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            78.74,
+            482.499
+          ],
+          "segments": [
+            [
+              78.74,
+              502.729,
+              78.74,
+              534.119,
+              78.74,
+              555.129
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0002",
+      "to": "ent0001",
+      "type": "extension",
+      "splines": [
+        {
+          "start": [
+            118.08,
+            121.959
+          ],
+          "segments": [
+            [
+              108.78,
+              140.909,
+              105.507,
+              147.589,
+              96.227,
+              166.509
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0001",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            92.24,
+            260.689
+          ],
+          "segments": [
+            [
+              104.14,
+              280.879,
+              115.831,
+              300.722,
+              126.151,
+              318.232
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0002",
+      "to": "ent0010",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            155.68,
+            121.959
+          ],
+          "segments": [
+            [
+              169.36,
+              149.439,
+              184.884,
+              180.612,
+              194.844,
+              200.642
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk12",
+      "from": "ent0003",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            121.6,
+            457.159
+          ],
+          "segments": [
+            [
+              145.42,
+              455.349,
+              167.36,
+              458.589,
+              167.36,
+              466.879
+            ],
+            [
+              167.36,
+              475.179,
+              150.405,
+              478.8,
+              126.585,
+              476.98
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0005",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            129.63,
+            372.439
+          ],
+          "segments": [
+            [
+              116.76,
+              396.069,
+              99.922,
+              426.989,
+              89.162,
+              446.739
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Ordering use cases",
+      "x": 75.633,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Customer",
+      "x": 39.4,
+      "y": 257.243,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Administrator",
+      "x": 95.51,
+      "y": 118.643,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Place order",
+      "x": 42.947,
+      "y": 472.186,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Validate payment",
+      "x": 24.651,
+      "y": 582.582,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Track",
+      "x": 125.244,
+      "y": 341.151,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "shipment",
+      "x": 114.341,
+      "y": 358.761,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Manage catalog",
+      "x": 154.925,
+      "y": 226.82,
+      "font_size": 14.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "include",
+      "x": 79.74,
+      "y": 526.824,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "retry",
+      "x": 173.36,
+      "y": 472.374,
+      "font_size": 13.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "extend",
+      "x": 113.66,
+      "y": 417.924,
+      "font_size": 13.0,
+      "owner": "lnk13"
+    }
+  ]
+}

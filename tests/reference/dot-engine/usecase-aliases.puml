@@ -1,0 +1,8 @@
+@startuml
+actor "Customer" as C
+actor Clerk
+usecase "Place order" as Place
+(Validate payment) as Pay
+C --> Place
+Clerk --> Pay
+@enduml

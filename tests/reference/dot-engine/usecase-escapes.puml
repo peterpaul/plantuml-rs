@@ -1,0 +1,5 @@
+@startuml
+actor "Ops & <Admin>" as Ops
+usecase "Rotate keys" as Rotate
+Ops --> Rotate : when a < b & c
+@enduml

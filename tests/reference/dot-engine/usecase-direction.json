@@ -1,0 +1,197 @@
+{
+  "source": "usecase-direction.puml",
+  "source_sha256": "83f9caf0a6a447118e6ad9a3460539bffac6c1c7dcb7306b488390f2003600db",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 91.821,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Member",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 101.822,
+      "y": 362.42,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0003",
+      "name": "Checkout",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 144.12,
+      "width": 89.642,
+      "height": 30.904
+    },
+    {
+      "id": "ent0004",
+      "name": "Pay",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 49.76,
+      "y": 253.01999999999998,
+      "width": 40.116,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0001",
+      "type": "extension",
+      "splines": [
+        {
+          "start": [
+            121.1,
+            361.67
+          ],
+          "segments": [
+            [
+              123.47,
+              352.05,
+              125.62,
+              341.68,
+              126.82,
+              331.92
+            ],
+            [
+              137.78,
+              243.13,
+              123.914,
+              155.995,
+              112.354,
+              101.015
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            83.37,
+            83.34
+          ],
+          "segments": [
+            [
+              74.36,
+              104.16,
+              65.705,
+              124.161,
+              59.105,
+              139.421
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            53.46,
+            175.43
+          ],
+          "segments": [
+            [
+              57.09,
+              195.85,
+              62.705,
+              227.447,
+              66.325,
+              247.807
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0004",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            75.727,
+            288.69
+          ],
+          "segments": [
+            [
+              81.437,
+              307.3,
+              90.13,
+              335.59,
+              98.13,
+              361.64
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Customer",
+      "x": 69.48,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Member",
+      "x": 84.15,
+      "y": 436.453,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Checkout",
+      "x": 21.249,
+      "y": 164.876,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Pay",
+      "x": 57.756,
+      "y": 273.776,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "include",
+      "x": 62.46,
+      "y": 219.515,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "direct",
+      "x": 89.62,
+      "y": 328.415,
+      "font_size": 13.0,
+      "owner": "lnk8"
+    }
+  ]
+}

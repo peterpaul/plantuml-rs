@@ -777,6 +777,205 @@ both light box fills (`#eff6ff` ours vs `#F1F1F1` reference). Ink IoU
   label and cardinality anchors, diamonds/arrowheads against the reference
   SVGs); this tier does not claim pixel parity.
 
+## Use-case-diagram probes — svek use-case DOT and scene geometry (probed 2026-12-31)
+
+Reference run: 8 fixtures (`usecase-basic`, `-boundary`, `-direction`, `-escapes`,
+`-aliases`, `-labels`, `-self-parallel`, `-topology`), generation record below.
+Ad-hoc probes (order, short actor, boundary order, multi-boundary, multi-line
+actor, `left to right`, direction variants, dashed links, generalization, small
+labels) ran through the same driver with `--no-evidence`.
+
+### Header and node shapes
+
+- Separator block identical to class/component/object: `nodesep=0.486111;
+  ranksep=0.833333; remincross=true; searchsize=500;` (+ `rankdir=LR;` for
+  `left to right direction`). Probe: the jar rejects `bottom to top` and
+  `right to left` (PSystemErrorV2); only `left to right direction` is valid.
+  (`usecase-direction.puml` carries no direction directive — it exercises
+  reversed arrows such as `Pay <-- Member`.)
+- **Actors** are `shape=rect,label=""` glyph nodes: svek draws the stickman and
+  label itself. Dimensions: `width = max(27, max_label_line_width(14))` (27 =
+  stickman preferred width `max(13,13)·2 + 2·thickness(0.5)`; probed Bo→27,
+  Customer→60.682617, ml-actor→35.021), `height = 60 + lines · line_height(14)`
+  (probed 77.609375 one line, 95.21875 two lines; stickman preferred height
+  `58 + 2·thickness + deltaShadow + 1 = 60`). Multi-line actor labels step one
+  line height per line (probed).
+- **Use cases** are `shape=ellipse,label=""` nodes sized by the jar's
+  `TextBlockInEllipse`/`Footprint`/`ContainingEllipse` chain (decompiled):
+  - `W = max(line widths at 14)`, `H = lines · line_height(14)`,
+    `α = clamp(H / W, 0.2, 0.8)`.
+  - Each label line's rect spans `x ∈ [(W−w_i)/2, (W+w_i)/2]`,
+    `y ∈ [i·lh, (i+1)·lh]`; its four corners are reverse-transformed
+    (`YTransformer.getReversePoint2D`: y ÷ α) and fed to a Welzl
+    `SmallestEnclosingCircle` (iterative, move-to-front; strict `>` outside
+    test). Radius `r` of that circle.
+  - Entity box = `(2r + 6, 2r·α + 6)` (`ContainingEllipse` 2r × 2rα, then
+    `UEllipse.bigger(6)`). Probed exact: Place order r=50.624 → 107.247 ×
+    30.903 (DOT `width=1.489548 height=0.429214`); Track (2 lines) r=37.184 →
+    80.368 × 52.106.
+  - The scene ellipse fills the entity box (`rx = w/2`, `ry = h/2`; probed
+    Place rx=53.624 = 107.247/2, Track rx=40.184 = 80.368/2).
+
+### Node interiors (scene mapping)
+
+- **Ellipse labels** (probed exact against single- and two-line fixtures):
+  `baseline_i = cy + (lh − 3.5) − α · cy_raw + i · lh`, where `cy` is the
+  entity-box centre y, `cy_raw` the MEC centre y in raw (y ÷ α) space, so
+  `α · cy_raw` is the MEC centre y in entity space; `lh = line_height(14)`.
+  Each line is centred on the entity centre x: `x = entity.x + (entity.w − w_i)/2`
+  (MEC centre x = W/2 by symmetry). Probed: single line → `cy + 5.3047`
+  (fixtures measure 5.304/5.305); Track two lines → `cy − 6.232`
+  (`α·cy_raw = 20.341`); Report two lines → `cy − 5.316` (`α·cy_raw = 19.425`).
+  Text left = `entity_left + (entity_w − W)/2`.
+- **Actor stickman** (`ActorStickMan`, decompiled; thickness 0.5). The jar draws
+  the stickman at the entity origin with the head circle at local
+  `(5.5, 0.5) + 16×16` (centre local y 8.5) and the body path at local y 16.5:
+  body `(cx, +16) → (cx, +43)`, arms `(cx−13, +24) → (cx+13, +24)`, legs
+  `(cx, +43) → (cx±13, +58)`, head centre `(cx, +8.5)` r=8 — all relative to the
+  jar's entity origin, which sits 0.5 **above** the head top (the jar pins the
+  head top at the ink margin). Our ink origin pins the *entity box* top (the
+  graphviz node box) at the margin instead, so the scene constants shift by
+  +0.5 and the head top lands exactly on the entity box top: head centre
+  `cy = box.y + 8`, r=8; body `(cx, box.y+16) → (cx, box.y+43)`; arms
+  `(cx−13, box.y+24) → (cx+13, box.y+24)`; legs `(cx, box.y+43) → (cx±13,
+  box.y+58)`. Probed against the references (head top = margin in every
+  untitled fixture; titled Customer head top 44.609 = 6 + 38.609) and exact.
+- **Actor labels**: block top at `box.y + 60` (stickman preferred height);
+  `baseline_i = box.y + 74.0332 + i · lh`, each line centred on `cx`
+  (74.0332 = 60 + `line_height(14)` − descent(14) − 0.5; the −0.5 absorbs the
+  jar's head-top vs entity-box ink pin difference). Probed delta head-top →
+  baseline = 74.033/74.034 across all ten actor instances (JSON 3-decimal
+  rounding); multi-line steps lh (probed).
+
+### Boundary clusters (`rectangle Name {`)
+
+- DOT shape identical to component packages: `cluster{N}p0`/`cluster{N}`/
+  `cluster{N}p1` wrappers; inside `cluster{N}`: `style=solid`, frame colour,
+  `labeljust="c"`, and a reserved title table `WIDTH = trunc(measure_bold(label,
+  14))`, `HEIGHT = "12"` (line height − 5). Members print in model order.
+- Allocation order (probed usecase-boundary: frame 6, title 7, reserved 8–9,
+  members 10–12, externals 13–15): root cluster 4 colors, then per boundary
+  frame + title + 2 reserved, then that boundary's member nodes, then all
+  external nodes. External root nodes are **printed before** the cluster block
+  (same as component unpackaged nodes).
+- Reference SVG frame: plain `<rect>` with `rx="2.5" ry="2.5"`, `stroke-width:1`,
+  `fill="none"` (not a class-style path — the geometry test compares rect
+  children, like state). Title: bold, **centred** (title centre = frame centre;
+  probed Online shop x=122.055 = frame centre 162.5 − 80.89/2), baseline =
+  frame top + 16.534 (we use the shared `CLUSTER_TITLE_BASELINE_OFFSET` 16.533;
+  Δ0.001, within the 0.02 tolerance).
+- Colour layout probed with two boundaries: cluster1 frame=6 … member=10,
+  cluster2 frame=11 (0xB) … member=15 (0xF), external=16 (0x10).
+
+### Links and decorations
+
+- DOT edge start = written left-hand name (`reversed_arrow ? to : from`); every
+  edge carries `arrowtail=none,arrowhead=none,minlen=1` — svek draws markers
+  itself, and the shared `render_placed_common` marker geometry (filled head
+  9/4/5, hollow head 18/6) reproduces the reference polygons exactly (probed:
+  C-to-Place filled head, Admin-to-C hollow head at 18 back).
+- Marker selection: `Directed`/`Dependency` → filled head at model `to`;
+  `Generalization` (`--|>`) → hollow head at model `to` (the parent; on a
+  reversed `<|--` the head sits at the DOT start); `Association` (`--`) and
+  `DashedUndirected` (`..`) → no marker. Dashed = `Dependency | DashedUndirected`
+  (probed `--`, `..`, `..>` handling; reference `..>` = `stroke-dasharray:7,7`).
+- Edge labels: per-line centred like State/Component/Object
+  (`FamilyStyle::State` arm); `WIDTH = trunc(max_line_width(13) + 2·margin)`,
+  `HEIGHT = trunc(line_height(13)·lines + 2·margin)`, margin 1 (6 for self-loops;
+  probed "first"→22×18, "refine"→44×28, "retry"→38×28). Colours: each edge
+  consumes 4 slots (line, label, tail, head) in `ordered_link_indices` order,
+  label background = line colour + 1 (probed probe-dashed: edge line colours
+  9, 13, 17).
+- **No two-pass reorder**: the jar emits node declarations and edges in model
+  appearance order (probe-order); the frontend already orders the model, so
+  `emit` iterates model order directly.
+
+### Ink origin and margins
+
+- Every node (actors and use cases) is a glyph for margin purposes: fixtures
+  direction/basic/escapes/aliases/labels pin the leftmost ellipse node at
+  exactly x = 6.0 → `node_glyphs = true` (margin 6). Boundary cluster frame ink
+  counts as node-box ink: usecase-boundary pins the frame at x = 7.0 →
+  `cluster_node_ink = true` (margin 7).
+- The actor entity box top (not the head) is the tracked ink for the actors'
+  margin achiever; the +0.5 stickman offset is absorbed into the scene constants
+  above (see "Actor stickman").
+- Self-loop/parallel leftmost ink can come from spline control points (other
+  ink, margin 6); the shared extractor already handles that.
+- **Uniform 0.5 px lift vs the jar (engine-version artefact)**: measured across
+  all eight fixtures, every element class except actor stickmen (head/body/label)
+  and the diagram title sits uniformly ~0.5 px below the jar: use-case ellipses,
+  ellipse labels, boundary frame/title, all spline points (including actor→actor
+  edges), markers and edge labels; actors and the title match within 0.01 px.
+  The pinned jar embeds a graphviz 2.38.0 port while graphviz-pure is 16.1.0;
+  the offset is a constant of that version gap (svek draws entities half a pen
+  width above the dot engine's node centres), not a per-element error. `layout()`
+  applies `SVEK_ENTITY_LIFT` (0.5) after `extract_placed`: `UseCase`-kind node
+  bounds (actors stay on their engine placement), cluster bounds + header,
+  spline/polyline route points and edge-label bounds are lifted. `emit` is
+  untouched, so DOT stays byte-identical, and ink/margin computation happens
+  inside `extract_placed` before the lift, so actors and the title keep their
+  pinned origins. Post-lift maxima over the eight fixtures: entity Δ ≤ 0.015,
+  spline Δ ≤ 0.005, label Δ ≤ 0.009 (JSON 3-decimal rounding) — all within the
+  0.02 tolerance.
+
+### Known gaps / probed quirks (gated with `UnsupportedFeature`)
+
+- Note blocks: rejected (all-family precedent). Non-default font sizes: rejected.
+- Nested boundaries, actors inside boundaries, notes inside boundaries and LTR
+  with boundaries: already rejected by the frontend (use-case-boundaries slice).
+- include/extend carry no inferred behaviour in the domain model; `..>`/`extend`
+  render as plain dashed labelled links (semantic direction preserved via
+  `reversed_arrow`, layout ranks the written left-hand name first). Probed
+  display gap: the jar converts `<<X>>` stereotype text in link labels to
+  `«X»` (probed `<<include>>` → «include», `<<foo>>` → «foo», label widths
+  measured on the converted text); our frontend renders link labels as plain
+  text in both backends (domain contract: "Plain text; include/extend carry no
+  inferred behavior"), so `<<X>>` labels render literally here. This is a
+  frontend display feature gap shared with orthogonal mode, not a dot-engine
+  geometry divergence; closing it needs stereotype parsing in the frontend,
+  out of scope for this slice. The acceptance fixtures use plain-text
+  `: include`/`: extend` labels, which the jar also renders literally (DOT
+  equality holds).
+
+## Use-case visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
+
+Method: rendered all eight fixtures through the dot-engine backend
+(`LayoutBackend::GraphvizDot`, release CLI `--layout dot`), rasterised ours and
+the pinned references with `rsvg-convert` 2.63.5 at native size, composited both
+onto white (ours carries an opaque white background, the references rasterise on
+a transparent one), aligned the ink bounding boxes by top-left, and compared ink
+pixels — a composited pixel counts as ink when any channel is below 250. Ink IoU
+(intersection over union of ink pixels):
+
+| Fixture | Ours (px) | Reference (px) | Ink IoU |
+| --- | --- | --- | --- |
+| usecase-basic | 299 × 619 | 288 × 608 | 93.94% |
+| usecase-boundary | 458 × 386 | 447 × 375 | 91.75% |
+| usecase-direction | 162 × 464 | 152 × 452 | 96.18% |
+| usecase-escapes | 173 × 217 | 164 × 206 | 96.68% |
+| usecase-aliases | 318 × 202 | 307 × 191 | 97.14% |
+| usecase-labels | 335 × 239 | 324 × 228 | 97.94% |
+| usecase-self-parallel | 180 × 217 | 176 × 206 | 97.88% |
+| usecase-topology | 163 × 325 | 152 × 314 | 97.16% |
+
+- The ink bounding boxes are **identical** on seven fixtures; `usecase-boundary`
+  is 1 px shorter (ours 428 × 348 vs reference 428 × 349) because the pinned jar
+  strokes the boundary frame at 1 pt while our shared rounded-rect primitive
+  strokes at 0.5 pt. The frame geometry itself matches to 0.009 px and the
+  geometry tests ignore stroke.
+- Ink pixel counts agree within 3% (e.g. `usecase-basic` ours 19078 vs reference
+  18657), so the drawn content occupies the same pixel region; the residual IoU
+  gap is anti-aliasing and presentation, not placement.
+- Residual differences are presentation, not geometry: boundary frame stroke
+  width (1 vs 0.5), actor-ellipse stroke (0.5 vs the 1.0 inherited from the root
+  group), dashed-link pattern (`7,7` vs `6 4`), fill (`#eff6ff` vs `#F1F1F1`),
+  stroke colour (`#334155` vs `#181818`), background (opaque white vs
+  transparent) and anti-aliased glyph edges. Our canvas is ~10–11 px larger per
+  dimension (margin); ink is aligned by top-left. Geometry itself is proven by
+  `geometry_equality` and the DOT-equality fixtures; this tier does not claim
+  pixel parity.
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
@@ -848,3 +1047,14 @@ asserted because `Scene::centre_titles` centres on our canvas, not the jar's.
 - Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
 - Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `0ec8220c3d1cf2c458c126c887b6a58432395553` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
 - Generated by `tools/dot_engine_reference.py` on 2026-12-31 14:13 UTC
+
+## Generation record — 2026-12-31 16:11 UTC
+
+- Inputs: tests/reference/dot-engine/usecase-basic.puml, tests/reference/dot-engine/usecase-boundary.puml, tests/reference/dot-engine/usecase-aliases.puml, tests/reference/dot-engine/usecase-direction.puml, tests/reference/dot-engine/usecase-escapes.puml, tests/reference/dot-engine/usecase-labels.puml, tests/reference/dot-engine/usecase-self-parallel.puml, tests/reference/dot-engine/usecase-topology.puml
+- Input SHA-256: `usecase-basic.puml` = `cc34e0de801756a9110a8f5c93830e5bc8f161aa6f39c94abab5540e5c579584`, `usecase-boundary.puml` = `5d1ba8c71394bd33c8950d0c8280208da8bca941dc24c3ff1851ea7c64d8c88f`, `usecase-aliases.puml` = `c3d13a743edeec23a4571332ce5af33b982a4ce18d4af0783baaf91a6a11c44b`, `usecase-direction.puml` = `83f9caf0a6a447118e6ad9a3460539bffac6c1c7dcb7306b488390f2003600db`, `usecase-escapes.puml` = `f4523504ffcd79127d091931aaab99dd47fd3acadaf530f5c1a04177d10dfcd3`, `usecase-labels.puml` = `a51a34dba257133e942acdc65b80c7cd704e8b038bd37244953917ac283d95b6`, `usecase-self-parallel.puml` = `bf033815a9ea776bbf2cf2aeab216bac657c101813af7f36db50609c983e196a`, `usecase-topology.puml` = `e727fe72592cef598d33307152cd49db5df6b624bbbc72b2dd2be56c9d45fc62`
+- plantuml.jar SHA-256: `e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686` (verified before run)
+- GRAPHVIZ_DOT: `/opt/homebrew/bin/dot` — dot - graphviz version 16.1.2 (20261121.0218) — SHA-256 `ec1c4d4a212fad1880bcfeef5ab0f7516cce4149d57038559e0935f75348a6ed`
+- JDK: `/opt/homebrew/opt/openjdk@21/bin/java` — openjdk version "21.0.13.1" 2026-11-17
+- Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
+- Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `63ff967610f9a4b6b3299abe78c3be856e0c5112` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
+- Generated by `tools/dot_engine_reference.py` on 2026-12-31 16:11 UTC

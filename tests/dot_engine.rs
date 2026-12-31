@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 26] = [
+const FIXTURES: [&str; 34] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -30,12 +30,26 @@ const FIXTURES: [&str; 26] = [
     "object-topology",
     "object-aliases",
     "object-escapes",
+    "usecase-basic",
+    "usecase-boundary",
+    "usecase-direction",
+    "usecase-escapes",
+    "usecase-aliases",
+    "usecase-labels",
+    "usecase-self-parallel",
+    "usecase-topology",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
 /// `state` role, rect cluster frames, pseudostate glyphs); everything else is class.
 fn is_state(name: &str) -> bool {
     name.starts_with("state-")
+}
+
+/// Use-case fixtures draw actor stick figures and enclosing-ellipse use-case nodes
+/// (no node rects), and plain rounded-rect boundary cluster frames.
+fn is_usecase(name: &str) -> bool {
+    name.starts_with("usecase-")
 }
 
 fn fixture_dir() -> std::path::PathBuf {
@@ -277,7 +291,7 @@ fn ref_rects(d: &Document) -> Vec<Rect> {
     out
 }
 
-fn our_clusters(d: &Document, state: bool) -> Vec<Rect> {
+fn our_clusters(d: &Document, state: bool, usecase: bool) -> Vec<Rect> {
     let mut out = Vec::new();
     for node in d.descendants() {
         if node.node_type() != NodeType::Element {
@@ -288,6 +302,18 @@ fn our_clusters(d: &Document, state: bool) -> Vec<Rect> {
             // State composite frames are rounded rects (`state-composite` role);
             // the header band is a separate rect with its own role.
             if name == "rect" && attr(node, "data-role") == Some("state-composite") {
+                (
+                    f(node, "x"),
+                    f(node, "y"),
+                    f(node, "width"),
+                    f(node, "height"),
+                )
+            } else {
+                continue;
+            }
+        } else if usecase {
+            // Boundary frames are plain rounded rects (`usecase-boundary` role).
+            if name == "rect" && attr(node, "data-role") == Some("usecase-boundary") {
                 (
                     f(node, "x"),
                     f(node, "y"),
@@ -309,7 +335,7 @@ fn our_clusters(d: &Document, state: bool) -> Vec<Rect> {
     out
 }
 
-fn ref_clusters(d: &Document, state: bool) -> Vec<Rect> {
+fn ref_clusters(d: &Document, state: bool, usecase: bool) -> Vec<Rect> {
     let mut out = Vec::new();
     for g in d.descendants() {
         if g.node_type() == NodeType::Element
@@ -321,9 +347,10 @@ fn ref_clusters(d: &Document, state: bool) -> Vec<Rect> {
                     continue;
                 }
                 let name = local_name(child.tag_name().name());
-                // State clusters carry the frame as a rect child (explicit x/y/width/
-                // height); class clusters as the first path child's bbox.
-                if state && name == "rect" {
+                // State and use-case clusters carry the frame as a rect child
+                // (explicit x/y/width/height); class clusters as the first path
+                // child's bbox.
+                if (state || usecase) && name == "rect" {
                     out.push(Rect {
                         x: f(child, "x"),
                         y: f(child, "y"),
@@ -332,7 +359,7 @@ fn ref_clusters(d: &Document, state: bool) -> Vec<Rect> {
                     });
                     break;
                 }
-                if !state && name == "path" {
+                if !state && !usecase && name == "path" {
                     let (x, y, w, h) = parse_path_bbox(attr(child, "d").unwrap());
                     out.push(Rect { x, y, w, h });
                     break;
@@ -615,6 +642,7 @@ fn assert_geometry(name: &str) {
     let state = is_state(name);
     let is_component = name.starts_with("component-");
     let is_object = name.starts_with("object-");
+    let is_usecase = is_usecase(name);
     assert_rects_equal(
         &our_rects(
             &ours,
@@ -631,16 +659,18 @@ fn assert_geometry(name: &str) {
         &ref_rects(&theirs),
         "node rects",
     );
-    // Component packages use the class package-tab cluster rendering.
+    // Component packages use the class package-tab cluster rendering; use-case
+    // boundaries are plain rounded-rect frames (rect children of `g.cluster`).
     assert_rects_equal(
-        &our_clusters(&ours, state),
-        &ref_clusters(&theirs, state),
+        &our_clusters(&ours, state, is_usecase),
+        &ref_clusters(&theirs, state, is_usecase),
         "cluster frames",
     );
-    // Glyph ellipses: state pseudostates and component lollipop interfaces.
-    // (Class references carry icon ellipses that the class path draws as other
-    // primitives, so class fixtures are excluded.)
-    if state || is_component {
+    // Glyph ellipses: state pseudostates, component lollipop interfaces and the
+    // use-case actor heads / use-case entities. (Class references carry icon
+    // ellipses that the class path draws as other primitives, so class fixtures
+    // are excluded.)
+    if state || is_component || is_usecase {
         assert_multiset_close(
             &ellipses(&ours),
             &ellipses(&theirs),
@@ -958,6 +988,50 @@ fn deeply_nested_component_packages_do_not_overflow_dot_mode() {
                 },
             );
             let err = result.expect_err("nested component packages must be rejected");
+            assert!(
+                matches!(
+                    err.code,
+                    DiagnosticCode::Syntax
+                        | DiagnosticCode::ResourceLimit
+                        | DiagnosticCode::UnsupportedFeature
+                ),
+                "unexpected diagnostic: {err}"
+            );
+        })
+        .unwrap();
+    worker.join().expect("no stack overflow");
+}
+
+#[test]
+fn deeply_nested_usecase_boundaries_do_not_overflow_dot_mode() {
+    // Use-case system boundaries are flat in the frontend: a second nested
+    // `rectangle` block is rejected with UnsupportedFeature before any backend
+    // runs. On a 256 KB stack the pipeline must return that clean diagnostic
+    // rather than overflow, and the dot-engine boundary allocation/emission
+    // iterate clusters with plain loops (the unit test
+    // `emit_many_boundaries_is_iterative` proves `emit` itself handles 10,000
+    // boundaries at this stack size).
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let depth: usize = 10_000;
+            let mut source = String::from("@startuml\n");
+            for k in 0..depth {
+                source.push_str(&format!("rectangle \"B{k}\" as B{k} {{\n"));
+                source.push_str(&format!("usecase \"U{k}\"\n"));
+            }
+            for _ in 0..depth {
+                source.push_str("}\n");
+            }
+            source.push_str("@enduml\n");
+            let result = render_dot(
+                &source,
+                &Options {
+                    layout: LayoutBackend::GraphvizDot,
+                    ..Options::default()
+                },
+            );
+            let err = result.expect_err("nested use-case boundaries must be rejected");
             assert!(
                 matches!(
                     err.code,

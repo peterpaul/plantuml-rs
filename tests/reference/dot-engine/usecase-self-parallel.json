@@ -1,0 +1,154 @@
+{
+  "source": "usecase-self-parallel.puml",
+  "source_sha256": "bf033815a9ea776bbf2cf2aeab216bac657c101813af7f36db50609c983e196a",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "User",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 40.019,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Search",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 13.649999999999999,
+      "y": 161.11,
+      "width": 68.732,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            32.84,
+            63.51
+          ],
+          "segments": [
+            [
+              20.38,
+              80.75,
+              6.0,
+              107.43,
+              14.02,
+              131.11
+            ],
+            [
+              18.01,
+              142.89,
+              23.129,
+              150.317,
+              30.629,
+              158.487
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            48.02,
+            83.33
+          ],
+          "segments": [
+            [
+              48.02,
+              109.16,
+              48.02,
+              136.91,
+              48.02,
+              155.63
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            76.52,
+            167.45
+          ],
+          "segments": [
+            [
+              96.99,
+              164.48,
+              117.38,
+              167.52,
+              117.38,
+              176.56
+            ],
+            [
+              117.38,
+              185.6,
+              101.939,
+              189.346,
+              81.469,
+              186.386
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "User",
+      "x": 33.24,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Search",
+      "x": 25.837,
+      "y": 181.866,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "first",
+      "x": 15.02,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "second",
+      "x": 49.02,
+      "y": 127.605,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "refine",
+      "x": 123.38,
+      "y": 182.055,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

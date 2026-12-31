@@ -840,6 +840,12 @@ pub(crate) enum FamilyStyle {
     /// label (per-line centring, first baseline at box top + margin +
     /// `STATE_LABEL_BASELINE`, one line height per line).
     Object,
+    /// Use-case: boundary clusters are plain rounded-rect frames (`rx = 2.5`,
+    /// no fill) with a bold centred title at `CLUSTER_TITLE_BASELINE_OFFSET` below
+    /// the frame top; edge labels are drawn per line exactly like
+    /// [`FamilyStyle::State`] — probed against `usecase-boundary` and the labelled
+    /// use-case fixtures.
+    Usecase,
 }
 
 /// A placed edge's family-supplied inputs: the shared renderer draws the spline, the
@@ -950,6 +956,23 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                     let top = baseline - metrics.ascent;
                     text::draw(scene, m, info.label, x, top)
                 }
+                FamilyStyle::Usecase => {
+                    // Boundary frame: a plain rounded rect (rx 2.5, no fill) with a
+                    // bold centred title below the frame top (probed: usecase-boundary
+                    // pins the frame at x = 7.0 and the title centre on the frame centre).
+                    scene.push(Primitive::RoundedRect {
+                        bounds: cluster.bounds,
+                        fill: "none".into(),
+                        role: "usecase-boundary".into(),
+                        radius: 2.5,
+                    })?;
+                    let bold_m = text::bold(m);
+                    let metrics = text::measure(&bold_m, info.label)?;
+                    let x = cluster.bounds.x + (cluster.bounds.width - metrics.width) / 2.0;
+                    let baseline = cluster.bounds.y + CLUSTER_TITLE_BASELINE_OFFSET;
+                    let top = baseline - metrics.ascent;
+                    text::draw(scene, &bold_m, info.label, x, top)
+                }
             }
         })?;
     }
@@ -1023,7 +1046,10 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                             let top = baseline - text::measure(&label_m, text)?.ascent;
                             text::draw(scene, &label_m, text, rect.x + margin, top)
                         }
-                        FamilyStyle::State | FamilyStyle::Component | FamilyStyle::Object => {
+                        FamilyStyle::State
+                        | FamilyStyle::Component
+                        | FamilyStyle::Object
+                        | FamilyStyle::Usecase => {
                             // Probed against the pinned jar (see EVIDENCE.md): every line is
                             // centred in the float label box (`max line width + 2·margin`),
                             // and the first baseline sits `margin + this` below the box top,

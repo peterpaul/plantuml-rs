@@ -1,0 +1,15 @@
+@startuml
+title Ordering use cases
+actor "Customer" as C
+actor "Administrator" as Admin
+usecase "Place order" as Place
+(Validate payment) as Pay
+(Track\nshipment) as Track
+C --> Place
+Place ..> Pay : include
+Admin --|> C
+C --> Track
+Admin --> (Manage catalog)
+Place --> Place : retry
+Track ..> Place : extend
+@enduml

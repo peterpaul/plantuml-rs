@@ -1,0 +1,7 @@
+@startuml
+actor User
+usecase Search
+User --> Search : first
+User --> Search : second
+Search --> Search : refine
+@enduml
