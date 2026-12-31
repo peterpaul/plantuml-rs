@@ -612,9 +612,15 @@ const NAME_BASELINE_OFFSET: f64 = 21.729;
 const HEADER_HEIGHT: f64 = 32.0;
 /// First member baseline below its compartment top.
 const MEMBER_FIRST_BASELINE_OFFSET: f64 = 18.534;
-/// Main edge label baseline below the label box centre; cardinality baseline offset.
+/// Main edge label baseline below the label box centre.
 const LABEL_BASELINE_OFFSET: f64 = 5.495;
-const CARDINALITY_BASELINE_OFFSET: f64 = 5.5;
+/// Cardinality baseline below the (collision-resolved) TextBlock origin:
+/// `AtomText.drawU` draws at `rectHeight - descent` with the logical clamps
+/// (ascent 2059, descent 450, line gap 67), so `2576 - 450` over UPEM.
+const CARDINALITY_BASELINE_OFFSET: f64 = (LINE_HEIGHT_UNITS - 450.0) / UPEM * LABEL_SIZE;
+/// Node margin in `SvekEdge.manageCollision`: cardinality labels are pushed out
+/// of node rectangles expanded by this on every side.
+const CARDINALITY_NODE_MARGIN: f64 = 8.0;
 /// Cluster title baseline below the frame top; header rule below the frame top.
 const CLUSTER_TITLE_BASELINE_OFFSET: f64 = 16.533;
 const CLUSTER_HEADER_HEIGHT: f64 = 23.609;
@@ -1211,10 +1217,22 @@ fn render_placed<M: TextMeasurer>(
             if let (Some(text), Some(rect)) = (text, rect)
                 && !text.is_empty()
             {
+                // `SvekEdge.manageCollision`: the label starts at the dot label
+                // box top-left (the min of the first `points=` after the label
+                // color in dot's SVG), then is pushed out of every node
+                // rectangle expanded by `CARDINALITY_NODE_MARGIN`, in node order.
+                let metrics = text::measure(&label_m, text)?;
+                let block = Bounds {
+                    x: rect.x,
+                    y: rect.y,
+                    width: metrics.width,
+                    height: line_height(LABEL_SIZE).max(10.0),
+                };
+                let origin = resolve_cardinality_origin(block, &placed.nodes);
                 scene.with_owner(owner, |scene| {
-                    let baseline = rect.y + rect.height / 2.0 + CARDINALITY_BASELINE_OFFSET;
-                    let top = baseline - text::measure(&label_m, text)?.ascent;
-                    text::draw(scene, &label_m, text, rect.x + 1.0, top)
+                    let baseline = origin.y + CARDINALITY_BASELINE_OFFSET;
+                    let top = baseline - metrics.ascent;
+                    text::draw(scene, &label_m, text, origin.x, top)
                 })?;
             }
         }
@@ -1289,6 +1307,70 @@ fn marker_at_end(relation: &ClassRelation) -> Option<Marker> {
         RelationKind::Inheritance | RelationKind::Realization => None,
         _ => Some(Marker::FilledHead),
     }
+}
+
+/// Strict rectangle overlap, mirroring `XRectangle2D.intersects`.
+fn rects_intersect(a: Bounds, b: Bounds) -> bool {
+    a.width > 0.0
+        && a.height > 0.0
+        && b.width > 0.0
+        && b.height > 0.0
+        && b.x < a.x + a.width
+        && b.x + b.width > a.x
+        && b.y < a.y + a.height
+        && b.y + b.height > a.y
+}
+
+/// `PositionableUtils.moveAwayFrom`: slide `label` along the vector from the
+/// (margin-expanded) node's centre to the label's centre by the smallest factor
+/// found with `max` doubling from 0.1 and exactly five bisection steps, so the
+/// label just clears the node. `node` must already carry the margin.
+fn move_away_from(node: Bounds, label: Bounds) -> Bounds {
+    let delta_x = label.x + label.width / 2.0 - (node.x + node.width / 2.0);
+    let delta_y = label.y + label.height / 2.0 - (node.y + node.height / 2.0);
+    if delta_x == 0.0 && delta_y == 0.0 {
+        // Coincident centres: the jar's search never terminates; keep the label
+        // rather than hang.
+        return label;
+    }
+    let shifted = |factor: f64| Bounds {
+        x: label.x + delta_x * factor,
+        y: label.y + delta_y * factor,
+        width: label.width,
+        height: label.height,
+    };
+    let mut max = 0.1;
+    while rects_intersect(node, shifted(max)) {
+        max *= 2.0;
+    }
+    let mut min = 0.0;
+    for _ in 0..5 {
+        let candidate = (min + max) / 2.0;
+        if rects_intersect(node, shifted(candidate)) {
+            min = candidate;
+        } else {
+            max = candidate;
+        }
+    }
+    shifted((min + max) / 2.0)
+}
+
+/// Resolve a cardinality label's origin against every node, in node order,
+/// mirroring `SvekEdge.manageCollision`.
+fn resolve_cardinality_origin(block: Bounds, nodes: &[Bounds]) -> Point {
+    let mut current = block;
+    for node in nodes {
+        let expanded = Bounds {
+            x: node.x - CARDINALITY_NODE_MARGIN,
+            y: node.y - CARDINALITY_NODE_MARGIN,
+            width: node.width + 2.0 * CARDINALITY_NODE_MARGIN,
+            height: node.height + 2.0 * CARDINALITY_NODE_MARGIN,
+        };
+        if rects_intersect(expanded, current) {
+            current = move_away_from(expanded, current);
+        }
+    }
+    pt(current.x, current.y)
 }
 
 /// Unit vector from `from` to `to`; an error when the two coincide.

@@ -365,12 +365,25 @@ Implemented in `src/layout/dot_engine/class.rs::layout` (wired from
   from the terminal control point; a degenerate (zero-length) tangent is a
   diagnostic, never a panic.
 - **Labels.** Main label: x = lp.x − WIDTH/2 + margin (1, or 6 for self-loops),
-  baseline = lp.y (flipped) + 5.495. Cardinalities are placed from the
-  `tail_lp`/`head_lp` boxes (x = box left + 1, baseline = box centre + 5.5) — no
-  exact rule was found (the jar positions them with its own label layout, not
-  from the DOT `lp`); observed deviation from the reference is ≤ ~9.7 px, so
-  `geometry_equality` allows 10.0 px for `1`/`many` only. Cardinality owners map
-  DOT tail/head back through `reversed_arrow` to the model's `from`/`to`.
+  baseline = lp.y (flipped) + 5.495. Cardinality owners map DOT tail/head back
+  through `reversed_arrow` to the model's `from`/`to`.
+- **Cardinality positioning (fix round 1, 2026-12-31).** The jar does not place
+  cardinalities from the DOT `lp` alone: `SvekEdge` starts each quantifier at
+  the min-x/min-y of the first `points=` after the label colour in dot's SVG
+  (the label box top-left, i.e. `tail_lp`/`head_lp` minus half the TABLE
+  WIDTH/HEIGHT), then `DotStringFactory.solve` calls
+  `SvekEdge.manageCollision(allNodes)`, which pushes a label out of every node
+  rectangle expanded by 8 px, in node order. The push is
+  `PositionableUtils.moveAwayFrom`: along the vector from the node centre to
+  the label centre, with `max` doubling from 0.1 until the label clears and
+  exactly five bisection steps (so the final shift is the threshold to within
+  ~1/32 of the bracket, not the exact threshold). The label's TextBlock
+  dimension is the measured text width by `max(line_height(13), 10)`, and the
+  first-line baseline sits at `rectHeight − descent` (logical clamps:
+  `(2576 − 450)/2048 × 13` = 13.496 below the block origin; skin padding is 0).
+  This reproduces all four cardinality anchors in the acceptance fixtures
+  within 0.01 px, and `geometry_equality` now holds `1`/`many` to the same
+  0.01 bound as every other label.
 - **Limits.** `graphviz-pure` has no limits API, so `Options::limits` is mapped
   manually with existing fields only: the model element budget
   (nodes + relations + members) is charged before emitting, and `Scene::push`
@@ -384,6 +397,33 @@ Implemented in `src/layout/dot_engine/class.rs::layout` (wired from
   implemented")` branches were already uniform and are unchanged; only the
   `#[allow(dead_code)]` on `Route::Spline` was removed, since the dot engine now
   constructs it.
+
+## Task 7 visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
+
+Method: rendered all five fixtures through the dot-engine backend
+(`LayoutBackend::GraphvizDot`, via a temporary harness test since the CLI has
+no layout flag), rasterised ours and the reference SVGs side by side with
+`rsvg-convert` at native size, cropped our rasters to the reference size
+(our canvas is ~10 px larger per dimension), and compared ink pixels
+(background-masked: non-white for ours, non-black for the reference, whose
+presentation paints a black background). Ink IoU (intersection over union of
+ink pixels):
+
+| Fixture | Ours (px) | Reference (px) | Ink IoU |
+| --- | --- | --- | --- |
+| class-classes | 173 × 424 | 163 × 414 | 96.52% |
+| class-class-packages | 340 × 446 | 331 × 436 | 78.04% |
+| class-class-routing | 294 × 710 | 285 × 700 | 90.12% |
+| class-cyclic-classes | 297 × 496 | 288 × 486 | 86.14% |
+| class-accents | 166 × 279 | 156 × 269 | 95.33% |
+
+Residual differences are presentation, not geometry: stroke widths, the
+package tab shape, and fill/background colours (white vs black background).
+Geometry itself is proven by `geometry_equality` (node rects, cluster
+frames, spline control points, label anchors, arrowhead/diamond polygons
+against the reference SVGs). Re-run in fix round 1 after the cardinality
+collision fix; routing/cyclic moved by ~0.1 pp (90.15% → 90.12%,
+86.24% → 86.14%).
 
 ## Generation records
 

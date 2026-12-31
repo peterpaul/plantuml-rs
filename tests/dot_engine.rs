@@ -538,7 +538,7 @@ fn assert_geometry(name: &str) {
     );
     for t in theirs_labels.drain(..) {
         let is_cardinality = t.size == 13.0 && (t.text == "1" || t.text == "many");
-        let tol = if is_cardinality { 10.0 } else { 0.02 };
+        let tol = if is_cardinality { 0.01 } else { 0.02 };
         let pos = ours_labels.iter().position(|o| {
             o.text == t.text
                 && close(o.size, t.size, 0.01)
