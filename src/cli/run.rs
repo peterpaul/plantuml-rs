@@ -3,7 +3,10 @@ use crate::adapters::{
     filesystem::{self, FileResolver},
     svg::SvgGenerator,
 };
-use crate::{Artifact, BundledFont, Compiler, Diagnostic, DiagnosticCode, Options, write_artifact};
+use crate::{
+    Artifact, BundledFont, Compiler, Diagnostic, DiagnosticCode, LayoutBackend, Options,
+    write_artifact,
+};
 use std::{
     collections::BTreeSet,
     ffi::OsString,
@@ -19,7 +22,12 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "--output and --output-dir conflict",
         ));
     }
-    let options = Options::default();
+    let mut options = Options::default();
+    options.layout = match args.layout.as_str() {
+        "dot" => LayoutBackend::GraphvizDot,
+        "orthogonal" => LayoutBackend::Orthogonal,
+        _ => LayoutBackend::Orthogonal,
+    };
     let limit = options.limits.source_bytes;
     let resolver = FileResolver::new(&args.include_root, limit)?;
     let compiler = Compiler::new(options);

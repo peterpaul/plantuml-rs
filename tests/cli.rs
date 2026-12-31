@@ -180,3 +180,49 @@ fn output_cannot_overwrite_nested_include() {
     assert_eq!(std::fs::read_to_string(&b).unwrap(), "A -> B: keep me");
     std::fs::remove_dir_all(d).unwrap();
 }
+const INPUT_CLASS: &str = "@startuml\nclass A\nclass B\nA <|-- B\n@enduml";
+#[cfg(not(feature = "dot-engine"))]
+#[test]
+fn layout_flag_dot_without_feature_is_diagnostic() {
+    let result = run(
+        &[
+            "--diagnostics".as_ref(),
+            "json".as_ref(),
+            "--layout".as_ref(),
+            "dot".as_ref(),
+        ],
+        INPUT_CLASS,
+    );
+    assert_eq!(result.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&result.stderr).unwrap();
+    assert_eq!(v["code"], "UnsupportedFeature");
+}
+#[cfg(all(feature = "cli", feature = "dot-engine"))]
+#[test]
+fn layout_flag_dot_renders_with_bezier_paths() {
+    let result = run(&["--layout".as_ref(), "dot".as_ref()], INPUT_CLASS);
+    assert!(result.status.success());
+    let svg = String::from_utf8_lossy(&result.stdout);
+    assert!(svg.contains(" C"), "dot-mode class edges should be Béziers");
+}
+#[test]
+fn layout_flag_rejects_unknown_values() {
+    assert_eq!(
+        run(&["--layout".as_ref(), "bogus".as_ref()], INPUT_CLASS)
+            .status
+            .code(),
+        Some(2)
+    );
+}
+#[test]
+fn layout_flag_orthogonal_matches_default() {
+    let default = run(&[], INPUT_CLASS);
+    assert!(
+        default.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default.stderr)
+    );
+    let orthogonal = run(&["--layout".as_ref(), "orthogonal".as_ref()], INPUT_CLASS);
+    assert!(orthogonal.status.success());
+    assert_eq!(orthogonal.stdout, default.stdout);
+}
