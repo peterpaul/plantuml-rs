@@ -12,6 +12,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod class;
+pub(crate) mod common;
 
 /// Canonical digraph name recorded by the reference probe.
 const CANONICAL_GRAPH_NAME: &str = "unix";
