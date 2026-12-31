@@ -49,13 +49,14 @@ fn sequence_ignores_dot_backend() {
 #[cfg(feature = "dot-engine")]
 #[test]
 fn dot_backend_stub_diagnostic() {
-    // With the feature compiled in, Pipeline::new accepts GraphvizDot; the graph-family
-    // layout stage reports the not-yet-implemented stub diagnostic instead.
+    // With the feature compiled in, Pipeline::new accepts GraphvizDot. The class family
+    // is implemented in dot mode, so use a state diagram: families without a dot
+    // layout yet report the not-yet-implemented stub diagnostic from layout.
     let options = Options {
         layout: LayoutBackend::GraphvizDot,
         ..Options::default()
     };
-    let err = plantuml_rs::render_svg("@startuml\nclass A\nclass B\nA -> B\n@enduml", &options)
+    let err = plantuml_rs::render_svg("@startuml\nstate A\nstate B\nA --> B\n@enduml", &options)
         .unwrap_err();
     assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
     assert!(

@@ -22,11 +22,13 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "--output and --output-dir conflict",
         ));
     }
-    let mut options = Options::default();
-    options.layout = match args.layout.as_str() {
-        "dot" => LayoutBackend::GraphvizDot,
-        "orthogonal" => LayoutBackend::Orthogonal,
-        _ => LayoutBackend::Orthogonal,
+    let options = Options {
+        layout: match args.layout.as_str() {
+            "dot" => LayoutBackend::GraphvizDot,
+            "orthogonal" => LayoutBackend::Orthogonal,
+            _ => LayoutBackend::Orthogonal,
+        },
+        ..Options::default()
     };
     let limit = options.limits.source_bytes;
     let resolver = FileResolver::new(&args.include_root, limit)?;
