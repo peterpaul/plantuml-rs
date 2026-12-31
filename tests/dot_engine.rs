@@ -1045,3 +1045,21 @@ fn deeply_nested_usecase_boundaries_do_not_overflow_dot_mode() {
         .unwrap();
     worker.join().expect("no stack overflow");
 }
+
+#[test]
+fn dot_mode_rejects_usecase_stereotype_labels() {
+    // The jar converts `<<include>>`-style stereotype text in link labels to
+    // «include» and measures the label table on the converted text (probed;
+    // see the dot-engine evidence). The dot engine renders labels as plain
+    // text, so the construct cannot reproduce the jar's DOT: dot mode must
+    // fail loudly with UnsupportedFeature instead of silently diverging.
+    let err = render_dot(
+        "@startuml\nusecase A\nusecase B\nA ..> B : <<include>>\n@enduml\n",
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            ..Options::default()
+        },
+    )
+    .expect_err("stereotype link labels must be rejected in dot mode");
+    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+}

@@ -902,22 +902,22 @@ labels) ran through the same driver with `--no-evidence`.
   above (see "Actor stickman").
 - Self-loop/parallel leftmost ink can come from spline control points (other
   ink, margin 6); the shared extractor already handles that.
-- **Uniform 0.5 px lift vs the jar (engine-version artefact)**: measured across
-  all eight fixtures, every element class except actor stickmen (head/body/label)
-  and the diagram title sits uniformly ~0.5 px below the jar: use-case ellipses,
-  ellipse labels, boundary frame/title, all spline points (including actor→actor
-  edges), markers and edge labels; actors and the title match within 0.01 px.
-  The pinned jar embeds a graphviz 2.38.0 port while graphviz-pure is 16.1.0;
-  the offset is a constant of that version gap (svek draws entities half a pen
-  width above the dot engine's node centres), not a per-element error. `layout()`
-  applies `SVEK_ENTITY_LIFT` (0.5) after `extract_placed`: `UseCase`-kind node
-  bounds (actors stay on their engine placement), cluster bounds + header,
-  spline/polyline route points and edge-label bounds are lifted. `emit` is
-  untouched, so DOT stays byte-identical, and ink/margin computation happens
-  inside `extract_placed` before the lift, so actors and the title keep their
-  pinned origins. Post-lift maxima over the eight fixtures: entity Δ ≤ 0.015,
-  spline Δ ≤ 0.005, label Δ ≤ 0.009 (JSON 3-decimal rounding) — all within the
-  0.02 tolerance.
+- **Uniform 0.5 px lift vs the jar (svek use-case glyph placement)**: measured
+  across all eight fixtures, every element class except actor stickmen
+  (head/body/label) and the diagram title sits uniformly ~0.5 px below the jar:
+  use-case ellipses, ellipse labels, boundary frame/title, all spline points
+  (including actor→actor edges), markers and edge labels; actors and the title
+  match within 0.01 px. svek draws use-case entities half a pen width above the
+  dot engine's node centres — use-case glyph placement is svek-specific (the
+  other families run the same engine versions and match the jar without a
+  lift), not a per-element error. `layout()` applies `SVEK_ENTITY_LIFT` (0.5)
+  after `extract_placed`: `UseCase`-kind node bounds (actors stay on their
+  engine placement), cluster bounds + header, spline/polyline route points and
+  edge-label bounds are lifted. `emit` is untouched, so DOT stays byte-identical,
+  and ink/margin computation happens inside `extract_placed` before the lift, so
+  actors and the title keep their pinned origins. Post-lift maxima over the
+  eight fixtures: entity Δ ≤ 0.015, spline Δ ≤ 0.005, label Δ ≤ 0.009 (JSON
+  3-decimal rounding) — all within the 0.02 tolerance.
 
 ### Known gaps / probed quirks (gated with `UnsupportedFeature`)
 
@@ -926,17 +926,20 @@ labels) ran through the same driver with `--no-evidence`.
   with boundaries: already rejected by the frontend (use-case-boundaries slice).
 - include/extend carry no inferred behaviour in the domain model; `..>`/`extend`
   render as plain dashed labelled links (semantic direction preserved via
-  `reversed_arrow`, layout ranks the written left-hand name first). Probed
-  display gap: the jar converts `<<X>>` stereotype text in link labels to
-  `«X»` (probed `<<include>>` → «include», `<<foo>>` → «foo», label widths
-  measured on the converted text); our frontend renders link labels as plain
-  text in both backends (domain contract: "Plain text; include/extend carry no
-  inferred behavior"), so `<<X>>` labels render literally here. This is a
-  frontend display feature gap shared with orthogonal mode, not a dot-engine
-  geometry divergence; closing it needs stereotype parsing in the frontend,
-  out of scope for this slice. The acceptance fixtures use plain-text
-  `: include`/`: extend` labels, which the jar also renders literally (DOT
-  equality holds).
+  `reversed_arrow`, layout ranks the written left-hand name first). The jar
+  converts paired `<<X>>` stereotype text to `«X»` in rendered labels and
+  measures the svek label tables on the converted text (probed: link label `foo
+  <<bar>> baz` → `foo «bar» baz`, `a << b >> c` → `a «b» c`, `<<a>> and <<b>>`
+  → `«a» and «b»`; node label `<<inc>>` → «inc»; boundary title `<<shop>>` →
+  «shop»; a lone `<<` with no following `>>` stays literal). Our labels are
+  plain text in both backends (domain contract: "Plain text; include/extend
+  carry no inferred behavior"), so dot-mode `emit` rejects any node/link/
+  boundary label carrying the paired construct with `UnsupportedFeature` rather
+  than emitting a silently different DOT (regressions:
+  `emit_rejects_stereotype_labels`, `dot_mode_rejects_usecase_stereotype_labels`).
+  Orthogonal mode still renders the text literally. The acceptance fixtures use
+  plain-text `: include`/`: extend` labels, which the jar also renders literally
+  (DOT equality holds).
 
 ## Use-case visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
 

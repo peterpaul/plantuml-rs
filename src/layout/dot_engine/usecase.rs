@@ -51,12 +51,14 @@ const CLUSTER_RESERVED_COLORS: usize = 2;
 /// Cluster title height = line height minus 5 (probed: `HEIGHT="12"` at size 14).
 const CLUSTER_TITLE_HEIGHT: f64 = 5.0;
 
-/// svek lifts every use-case entity and its routed edge geometry half a pen width
-/// (default `penwidth/2 = 0.5`) above the dot engine's node centre, while actor
-/// stickmen sit exactly on the node centre. Probed against all eight fixtures:
-/// ellipse entities, ellipse labels, boundary frames/titles, splines, markers and
-/// edge labels are uniformly ~0.5 px below the jar; actors and the title match.
-/// Lifting the non-actor placed geometry reproduces the jar's vertical placement.
+/// svek draws use-case entities half a pen width (default `penwidth/2 = 0.5`)
+/// above the dot engine's node centres — use-case glyph placement is
+/// svek-specific: the other families run the same engine versions and match the
+/// jar without a lift. Probed against all eight fixtures: ellipse entities,
+/// ellipse labels, boundary frames/titles, splines, markers and edge labels sit
+/// uniformly ~0.5 px below the jar, while actor stickmen (which svek places
+/// exactly on the node centre) and the diagram title match. Lifting the
+/// non-actor placed geometry reproduces the jar's vertical placement.
 const SVEK_ENTITY_LIFT: f64 = 0.5;
 
 /// Stickman preferred width: `max(13, 13) · 2 + 2 · thickness(0.5)` (probed: a short
@@ -117,12 +119,30 @@ struct Allocation {
     counter: ColorCounter,
 }
 
+/// True when `text` carries the paired stereotype construct `<<…>>`: a `<<`
+/// followed later by `>>`. The jar converts that construct to `«…»` wherever it
+/// appears in rendered label text and measures the svek label tables on the
+/// converted text (probed against the pinned jar: link labels `<<include>>` →
+/// «include», `foo <<bar>> baz` → `foo «bar» baz`, `a << b >> c` → `a «b» c`,
+/// `<<a>> and <<b>>` → `«a» and «b»`; node label `<<inc>>` → «inc»; boundary
+/// title `<<shop>>` → «shop»). A lone `<<` with no following `>>` is not the
+/// construct — the jar renders it literally — so it stays supported.
+fn has_stereotype_pair(text: &str) -> bool {
+    match text.find("<<") {
+        // `<<` is two ASCII characters, so `open + 2` is a char boundary.
+        Some(open) => text[open + 2..].contains(">>"),
+        None => false,
+    }
+}
+
 /// Emits the svek DOT string for `model`.
 ///
-/// Returns `UnsupportedFeature` for note blocks and for any diagram font size other
-/// than the default. Nested boundaries, actors inside boundaries, notes inside
-/// boundaries and `left to right direction` with boundaries are rejected earlier by the
-/// frontend, which has no model for them.
+/// Returns `UnsupportedFeature` for note blocks, for `<<…>>` stereotype text in
+/// node/link/boundary labels (the jar converts it to `«…»` and measures the
+/// label tables on the converted text — see [`has_stereotype_pair`]) and for any
+/// diagram font size other than the default. Nested boundaries, actors inside
+/// boundaries, notes inside boundaries and `left to right direction` with
+/// boundaries are rejected earlier by the frontend, which has no model for them.
 pub(crate) fn emit(model: &UseCaseDiagram, font_size: f64) -> Result<String, Diagnostic> {
     if font_size != DEFAULT_FONT_SIZE {
         return Err(Diagnostic::new(
@@ -134,6 +154,19 @@ pub(crate) fn emit(model: &UseCaseDiagram, font_size: f64) -> Result<String, Dia
         return Err(Diagnostic::new(
             DiagnosticCode::UnsupportedFeature,
             "note blocks are not supported in dot-engine use-case output",
+        ));
+    }
+    if model
+        .nodes
+        .iter()
+        .map(|node| node.label.as_str())
+        .chain(model.links.iter().map(|link| link.label.as_str()))
+        .chain(model.boundaries.iter().map(|b| b.label.as_str()))
+        .any(has_stereotype_pair)
+    {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "stereotype text <<...>> in labels is not supported in dot-engine use-case output",
         ));
     }
 
@@ -978,6 +1011,64 @@ mod tests {
                 emit(&diagram, font_size).expect_err("non-default font sizes must be rejected");
             assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
         }
+        assert!(emit(&diagram, FONT_SIZE).is_ok());
+    }
+
+    /// The jar converts paired `<<…>>` stereotype text in labels to `«…»` and
+    /// measures the label tables on the converted text (probed: link labels
+    /// `foo <<bar>> baz` → `foo «bar» baz` and `a << b >> c` → `a «b» c`, node
+    /// label `<<inc>>` → `«inc»`, boundary title `<<shop>>` → `«shop»`; a lone
+    /// `<<` stays literal). Our labels are plain text, so the construct cannot
+    /// reproduce the jar's DOT — `emit` must reject it instead of diverging
+    /// silently.
+    #[test]
+    fn emit_rejects_stereotype_labels() {
+        let diagram = model(
+            vec![
+                node("A", UseCaseNodeKind::UseCase, None),
+                node("B", UseCaseNodeKind::UseCase, None),
+            ],
+            vec![link(
+                0,
+                1,
+                UseCaseLinkKind::Dependency,
+                "<<include>>",
+                false,
+            )],
+            Vec::new(),
+        );
+        let error = emit(&diagram, FONT_SIZE).expect_err("stereotype link labels must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+
+        // Node labels reach the model through the quoted declaration form (the
+        // frontend stereotype check only inspects unquoted tokens).
+        let diagram = model(
+            vec![node("<<inc>>", UseCaseNodeKind::UseCase, None)],
+            Vec::new(),
+            Vec::new(),
+        );
+        let error = emit(&diagram, FONT_SIZE).expect_err("stereotype node labels must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+
+        let diagram = model(
+            vec![node("U", UseCaseNodeKind::UseCase, Some(0))],
+            Vec::new(),
+            vec![boundary("<<shop>>")],
+        );
+        let error =
+            emit(&diagram, FONT_SIZE).expect_err("stereotype boundary titles must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+
+        // A lone `<<` is not the construct: the jar renders it literally, so it
+        // stays supported.
+        let diagram = model(
+            vec![
+                node("A", UseCaseNodeKind::UseCase, None),
+                node("B", UseCaseNodeKind::UseCase, None),
+            ],
+            vec![link(0, 1, UseCaseLinkKind::Dependency, "a << b", false)],
+            Vec::new(),
+        );
         assert!(emit(&diagram, FONT_SIZE).is_ok());
     }
 
