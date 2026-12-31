@@ -1,0 +1,5 @@
+@startuml
+A : hello
+B : world
+A --> B
+@enduml

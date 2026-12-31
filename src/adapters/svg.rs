@@ -89,6 +89,27 @@ impl Generator for SvgGenerator {
                         out.push_str("\"/>\n");
                     }
                 }
+                Primitive::Bezier {
+                    start,
+                    segments,
+                    dashed,
+                } => {
+                    out.push_str("<path fill=\"none\" d=\"");
+                    write!(out, "M{:.2},{:.2}", start.x, start.y).expect("String write");
+                    for [c1, c2, end] in segments {
+                        write!(
+                            out,
+                            " C{:.2},{:.2} {:.2},{:.2} {:.2},{:.2}",
+                            c1.x, c1.y, c2.x, c2.y, end.x, end.y
+                        )
+                        .expect("String write");
+                    }
+                    if *dashed {
+                        out.push_str("\" stroke-dasharray=\"6 4\"/>\n");
+                    } else {
+                        out.push_str("\"/>\n");
+                    }
+                }
                 Primitive::Polygon { points, fill } => {
                     write!(out, "<polygon fill=\"{}\" points=\"", xml(fill)?)
                         .expect("String write");
@@ -225,5 +246,41 @@ mod tests {
             ]
         );
         assert!(svg.contains("<text x=\"10.00\" y=\"20.00\" font-family=\"Liberation Sans\" font-size=\"14.00\" fill=\"#0f172a\" stroke=\"none\" xml:space=\"preserve\">plain</text>"));
+    }
+
+    fn bezier(dashed: bool) -> Primitive {
+        Primitive::Bezier {
+            start: pt(10.0, 20.0),
+            segments: vec![
+                [pt(25.0, 5.0), pt(35.0, 35.0), pt(50.0, 20.0)],
+                [pt(60.0, 10.0), pt(70.0, 30.0), pt(80.0, 25.0)],
+            ],
+            dashed,
+        }
+    }
+
+    #[test]
+    fn bezier_emits_cubic_path_with_fill_none() {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        scene.push(bezier(false)).unwrap();
+        let svg = String::from_utf8(SvgGenerator.generate(&scene, 0).unwrap().bytes).unwrap();
+        assert!(svg.contains("<path fill=\"none\" d=\"M10.00,20.00 C25.00,5.00 35.00,35.00 50.00,20.00 C60.00,10.00 70.00,30.00 80.00,25.00\"/>\n"));
+        assert!(!svg.contains("stroke-dasharray"));
+    }
+
+    #[test]
+    fn bezier_dash_attributes_mirror_polyline() {
+        let mut scene = Scene::new(&Limits::default(), &Presentation::default());
+        scene
+            .push(Primitive::Polyline {
+                points: vec![pt(0.0, 0.0), pt(5.0, 5.0)],
+                dashed: true,
+            })
+            .unwrap();
+        scene.push(bezier(true)).unwrap();
+        let svg = String::from_utf8(SvgGenerator.generate(&scene, 0).unwrap().bytes).unwrap();
+        // The dashed Bézier carries the same dash attribute as the dashed polyline above it.
+        assert_eq!(svg.matches("stroke-dasharray=\"6 4\"").count(), 2);
+        assert!(svg.contains("<path fill=\"none\" d=\"M10.00,20.00 C25.00,5.00 35.00,35.00 50.00,20.00 C60.00,10.00 70.00,30.00 80.00,25.00\" stroke-dasharray=\"6 4\"/>"));
     }
 }

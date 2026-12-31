@@ -1,0 +1,693 @@
+#![cfg(feature = "dot-engine")]
+
+use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
+use roxmltree::{Document, NodeType};
+
+const FIXTURES: [&str; 5] = [
+    "class-classes",
+    "class-class-packages",
+    "class-class-routing",
+    "class-cyclic-classes",
+    "class-accents",
+];
+
+fn fixture_dir() -> std::path::PathBuf {
+    std::path::PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/reference/dot-engine"
+    ))
+}
+
+fn render_dot(source: &str, options: &Options) -> Result<Vec<u8>, plantuml_rs::Diagnostic> {
+    Ok(plantuml_rs::render_svg(source, options)?
+        .into_iter()
+        .next()
+        .expect("one diagram")
+        .bytes)
+}
+
+fn render_fixture(name: &str) -> Vec<u8> {
+    let source = std::fs::read_to_string(fixture_dir().join(format!("{name}.puml"))).unwrap();
+    render_dot(
+        &source,
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            ..Options::default()
+        },
+    )
+    .unwrap_or_else(|d| panic!("{name} failed to render in dot mode: {d}"))
+}
+
+fn doc(bytes: &[u8]) -> Document<'_> {
+    // roxmltree needs a lifetime tied to the input; leak the string for the test's
+    // duration (small fixtures, test process only).
+    let text: &'static str = Box::leak(String::from_utf8(bytes.to_vec()).unwrap().into_boxed_str());
+    Document::parse(text).expect("parse svg")
+}
+
+fn local_name(tag: &str) -> &str {
+    tag.rsplit(':').next().unwrap_or(tag)
+}
+
+fn attr<'a, 'input>(node: roxmltree::Node<'a, 'input>, name: &str) -> Option<&'a str> {
+    node.attribute(name)
+}
+
+fn f(node: roxmltree::Node<'_, '_>, name: &str) -> f64 {
+    attr(node, name)
+        .unwrap_or_else(|| panic!("missing attribute {name}"))
+        .parse()
+        .unwrap_or_else(|_| panic!("bad float for {name}"))
+}
+
+fn close(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol
+}
+
+fn parse_path_bbox(d: &str) -> (f64, f64, f64, f64) {
+    // Only M/L/C/A appear in the outlines compared here; extrema are taken over
+    // coordinate pairs (endpoints for arcs).
+    let mut coords: Vec<(f64, f64)> = Vec::new();
+    let mut rest = d;
+    while !rest.is_empty() {
+        let c = rest.chars().next().unwrap();
+        if c.is_ascii_alphabetic() {
+            rest = &rest[c.len_utf8()..];
+            let mut args: Vec<f64> = Vec::new();
+            loop {
+                let rest_trim = rest.trim_start_matches(|ch: char| ch.is_whitespace() || ch == ',');
+                if rest_trim.is_empty()
+                    || rest_trim
+                        .chars()
+                        .next()
+                        .is_some_and(|ch| ch.is_ascii_alphabetic())
+                {
+                    rest = rest_trim;
+                    break;
+                }
+                match rest_trim
+                    .split(|ch: char| ch.is_whitespace() || ch == ',')
+                    .next()
+                    .unwrap()
+                    .parse::<f64>()
+                {
+                    Ok(v) => {
+                        args.push(v);
+                        rest = &rest_trim[rest_trim
+                            .find(|ch: char| {
+                                !(ch.is_ascii_digit()
+                                    || ch == '.'
+                                    || ch == '-'
+                                    || ch == '+'
+                                    || ch == 'e'
+                                    || ch == 'E')
+                            })
+                            .unwrap_or(rest_trim.len())..];
+                    }
+                    Err(_) => break,
+                }
+            }
+            match c {
+                'M' | 'L' | 'm' | 'l' => {
+                    for pair in args.as_chunks::<2>().0 {
+                        coords.push((pair[0], pair[1]));
+                    }
+                }
+                'C' | 'c' => {
+                    for pair in args.as_chunks::<2>().0 {
+                        coords.push((pair[0], pair[1]));
+                    }
+                }
+                'A' | 'a' => {
+                    // rx ry rotation large-arc sweep x y
+                    for chunk in args.as_chunks::<7>().0 {
+                        coords.push((chunk[5], chunk[6]));
+                    }
+                }
+                _ => {}
+            }
+        } else if c.is_whitespace() || c == ',' {
+            rest = &rest[1..];
+        } else {
+            break;
+        }
+    }
+    assert!(!coords.is_empty(), "path has no coordinates: {d}");
+    let x0 = coords.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+    let y0 = coords.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let x1 = coords.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max);
+    let y1 = coords.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    (x0, y0, x1 - x0, y1 - y0)
+}
+
+type Spline = (f64, f64, Vec<[(f64, f64); 3]>);
+
+fn parse_spline(d: &str) -> Option<Spline> {
+    let mut rest = d;
+    let mut nums: Vec<f64> = Vec::new();
+    let mut is_c = false;
+    while !rest.is_empty() {
+        let c = rest.chars().next().unwrap();
+        if c == 'M' {
+            is_c = false;
+            rest = &rest[1..];
+        } else if c == 'C' {
+            is_c = true;
+            rest = &rest[1..];
+        } else if c.is_whitespace() || c == ',' {
+            rest = &rest[1..];
+        } else if c.is_ascii_digit() || c == '-' || c == '+' || c == '.' {
+            let end = rest
+                .find(|ch: char| {
+                    !(ch.is_ascii_digit()
+                        || ch == '.'
+                        || ch == '-'
+                        || ch == '+'
+                        || ch == 'e'
+                        || ch == 'E')
+                })
+                .unwrap_or(rest.len());
+            nums.push(rest[..end].parse().ok()?);
+            rest = &rest[end..];
+        } else {
+            return None;
+        }
+        let _ = is_c;
+    }
+    if nums.len() < 8 || !(nums.len() - 2).is_multiple_of(6) {
+        return None;
+    }
+    let mut segments = Vec::new();
+    for chunk in nums[2..].as_chunks::<6>().0 {
+        segments.push([
+            (chunk[0], chunk[1]),
+            (chunk[2], chunk[3]),
+            (chunk[4], chunk[5]),
+        ]);
+    }
+    Some((nums[0], nums[1], segments))
+}
+
+#[derive(Debug, PartialEq)]
+struct Rect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+impl Rect {
+    fn close(&self, other: &Rect) -> bool {
+        // 0.02: graphviz-pure JSON rounds positions to 3 decimals, so the
+        // translation derived from the ink minimum is accurate to ~0.01 px.
+        close(self.x, other.x, 0.02)
+            && close(self.y, other.y, 0.02)
+            && close(self.w, other.w, 0.02)
+            && close(self.h, other.h, 0.02)
+    }
+}
+
+fn our_rects(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element
+            && local_name(node.tag_name().name()) == "rect"
+            && attr(node, "data-role") == Some("class")
+        {
+            out.push(Rect {
+                x: f(node, "x"),
+                y: f(node, "y"),
+                w: f(node, "width"),
+                h: f(node, "height"),
+            });
+        }
+    }
+    out
+}
+
+fn ref_rects(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for g in d.descendants() {
+        if g.node_type() == NodeType::Element
+            && local_name(g.tag_name().name()) == "g"
+            && attr(g, "class") == Some("entity")
+        {
+            for child in g.children() {
+                if child.node_type() == NodeType::Element
+                    && local_name(child.tag_name().name()) == "rect"
+                {
+                    out.push(Rect {
+                        x: f(child, "x"),
+                        y: f(child, "y"),
+                        w: f(child, "width"),
+                        h: f(child, "height"),
+                    });
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn our_clusters(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element
+            && local_name(node.tag_name().name()) == "path"
+            && attr(node, "data-role") == Some("package")
+        {
+            let (x, y, w, h) = parse_path_bbox(attr(node, "d").unwrap());
+            out.push(Rect { x, y, w, h });
+        }
+    }
+    out
+}
+
+fn ref_clusters(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for g in d.descendants() {
+        if g.node_type() == NodeType::Element
+            && local_name(g.tag_name().name()) == "g"
+            && attr(g, "class") == Some("cluster")
+        {
+            for child in g.children() {
+                if child.node_type() == NodeType::Element
+                    && local_name(child.tag_name().name()) == "path"
+                {
+                    let (x, y, w, h) = parse_path_bbox(attr(child, "d").unwrap());
+                    out.push(Rect { x, y, w, h });
+                    break;
+                }
+            }
+        }
+    }
+    out
+}
+
+fn our_splines(d: &Document) -> Vec<Spline> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element
+            && local_name(node.tag_name().name()) == "path"
+            && let Some(s) = attr(node, "d").and_then(parse_spline)
+        {
+            out.push(s);
+        }
+    }
+    out
+}
+
+fn ref_splines(d: &Document) -> Vec<Spline> {
+    let mut out = Vec::new();
+    for g in d.descendants() {
+        if g.node_type() == NodeType::Element
+            && local_name(g.tag_name().name()) == "g"
+            && attr(g, "class") == Some("link")
+        {
+            for child in g.descendants() {
+                if child.node_type() == NodeType::Element
+                    && local_name(child.tag_name().name()) == "path"
+                    && let Some(s) = attr(child, "d").and_then(parse_spline)
+                {
+                    out.push(s);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn spline_close(
+    a: &(f64, f64, Vec<[(f64, f64); 3]>),
+    b: &(f64, f64, Vec<[(f64, f64); 3]>),
+) -> bool {
+    close(a.0, b.0, 0.02)
+        && close(a.1, b.1, 0.02)
+        && a.2.len() == b.2.len()
+        && a.2.iter().zip(&b.2).all(|(s, t)| {
+            s.iter()
+                .zip(t.iter())
+                .all(|(p, q)| close(p.0, q.0, 0.02) && close(p.1, q.1, 0.02))
+        })
+}
+
+fn our_polygons(d: &Document) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element && local_name(node.tag_name().name()) == "polygon"
+        {
+            out.push(
+                attr(node, "points")
+                    .unwrap()
+                    .split_whitespace()
+                    .map(|p| {
+                        let mut it = p.split(',');
+                        (
+                            it.next().unwrap().parse().unwrap(),
+                            it.next().unwrap().parse().unwrap(),
+                        )
+                    })
+                    .collect(),
+            );
+        }
+    }
+    out
+}
+
+fn ref_polygons(d: &Document) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    for g in d.descendants() {
+        if g.node_type() == NodeType::Element
+            && local_name(g.tag_name().name()) == "g"
+            && attr(g, "class") == Some("link")
+        {
+            for child in g.children() {
+                if child.node_type() == NodeType::Element
+                    && local_name(child.tag_name().name()) == "polygon"
+                {
+                    let mut pts: Vec<(f64, f64)> = attr(child, "points")
+                        .unwrap()
+                        .split(',')
+                        .collect::<Vec<_>>()
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|pair| {
+                            (
+                                pair[0].trim().parse().unwrap(),
+                                pair[1].trim().parse().unwrap(),
+                            )
+                        })
+                        .collect();
+                    // The reference closes the polygon by repeating the first point.
+                    if pts.len() > 1 && pts.first() == pts.last() {
+                        pts.pop();
+                    }
+                    out.push(pts);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn polygon_close(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut used = vec![false; b.len()];
+    for p in a {
+        let mut found = false;
+        for (i, q) in b.iter().enumerate() {
+            if !used[i] && close(p.0, q.0, 0.02) && close(p.1, q.1, 0.02) {
+                used[i] = true;
+                found = true;
+                break;
+            }
+        }
+        if !found {
+            return false;
+        }
+    }
+    true
+}
+
+#[derive(Debug)]
+struct Label {
+    text: String,
+    x: f64,
+    y: f64,
+    size: f64,
+}
+
+fn labels(d: &Document) -> Vec<Label> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element && local_name(node.tag_name().name()) == "text" {
+            let text = node.text().unwrap_or("").trim().to_string();
+            if text.is_empty() {
+                continue;
+            }
+            out.push(Label {
+                text,
+                x: f(node, "x"),
+                y: f(node, "y"),
+                size: attr(node, "font-size").unwrap_or("14").parse().unwrap(),
+            });
+        }
+    }
+    out
+}
+
+fn title_of(name: &str) -> Option<String> {
+    let source = std::fs::read_to_string(fixture_dir().join(format!("{name}.puml"))).unwrap();
+    source.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("title ")
+            .map(str::trim)
+            .map(str::to_string)
+    })
+}
+
+fn assert_rects_equal(ours: &[Rect], theirs: &[Rect], what: &str) {
+    assert_eq!(
+        ours.len(),
+        theirs.len(),
+        "{what}: count differs: ours {ours:?} theirs {theirs:?}"
+    );
+    let mut used = vec![false; theirs.len()];
+    for o in ours {
+        assert!(
+            theirs
+                .iter()
+                .enumerate()
+                .any(|(i, t)| !used[i] && o.close(t) && {
+                    used[i] = true;
+                    true
+                }),
+            "{what}: no matching reference rect for ours {o:?} in {theirs:?}"
+        );
+    }
+}
+
+fn assert_geometry(name: &str) {
+    let ours_bytes = render_fixture(name);
+    let theirs_bytes = std::fs::read(fixture_dir().join(format!("{name}.svg"))).unwrap();
+    let ours = doc(&ours_bytes);
+    let theirs = doc(&theirs_bytes);
+    assert_rects_equal(&our_rects(&ours), &ref_rects(&theirs), "node rects");
+    assert_rects_equal(
+        &our_clusters(&ours),
+        &ref_clusters(&theirs),
+        "cluster frames",
+    );
+    let (ours_splines, theirs_splines) = (our_splines(&ours), ref_splines(&theirs));
+    assert_eq!(
+        ours_splines.len(),
+        theirs_splines.len(),
+        "{name}: spline count ours {ours_splines:?} theirs {theirs_splines:?}"
+    );
+    let mut used = vec![false; theirs_splines.len()];
+    for o in &ours_splines {
+        assert!(
+            theirs_splines
+                .iter()
+                .enumerate()
+                .any(|(i, t)| !used[i] && spline_close(o, t) && {
+                    used[i] = true;
+                    true
+                }),
+            "{name}: no matching reference spline for ours {o:?}"
+        );
+    }
+    let (ours_polys, theirs_polys) = (our_polygons(&ours), ref_polygons(&theirs));
+    assert_eq!(
+        ours_polys.len(),
+        theirs_polys.len(),
+        "{name}: arrowhead/diamond count ours {ours_polys:?} theirs {theirs_polys:?}"
+    );
+    let mut used = vec![false; theirs_polys.len()];
+    for o in &ours_polys {
+        assert!(
+            theirs_polys
+                .iter()
+                .enumerate()
+                .any(|(i, t)| !used[i] && polygon_close(o, t) && {
+                    used[i] = true;
+                    true
+                }),
+            "{name}: no matching reference arrowhead/diamond for ours {o:?} in {theirs_polys:?}"
+        );
+    }
+    // Label anchors, excluding the diagram title (asserted separately below).
+    let title = title_of(name);
+    let mut theirs_labels: Vec<Label> = labels(&theirs)
+        .into_iter()
+        .filter(|l| Some(&l.text) != title.as_ref())
+        .collect();
+    let mut ours_labels: Vec<Label> = labels(&ours)
+        .into_iter()
+        .filter(|l| Some(&l.text) != title.as_ref())
+        .collect();
+    // The diagram title: the jar fixes its baseline at 24.533 in every titled
+    // reference (the ink origin reserves TITLED_TOP_MARGIN below it); x is
+    // centred on our canvas by Scene::centre_titles, so only the baseline
+    // is asserted here.
+    if let Some(title) = &title {
+        let ours_title = labels(&ours)
+            .into_iter()
+            .find(|l| &l.text == title)
+            .unwrap_or_else(|| panic!("{name}: title {title:?} missing from ours"));
+        let theirs_title = labels(&theirs)
+            .into_iter()
+            .find(|l| &l.text == title)
+            .unwrap_or_else(|| panic!("{name}: title {title:?} missing from reference"));
+        assert!(
+            close(ours_title.y, theirs_title.y, 0.01),
+            "{name}: title baseline ours {} reference {}",
+            ours_title.y,
+            theirs_title.y
+        );
+    }
+    assert_eq!(
+        ours_labels.len(),
+        theirs_labels.len(),
+        "{name}: label count ours {ours_labels:?} theirs {theirs_labels:?}"
+    );
+    for t in theirs_labels.drain(..) {
+        let is_cardinality = t.size == 13.0 && (t.text == "1" || t.text == "many");
+        let tol = if is_cardinality { 0.01 } else { 0.02 };
+        let pos = ours_labels.iter().position(|o| {
+            o.text == t.text
+                && close(o.size, t.size, 0.01)
+                && close(o.x, t.x, tol)
+                && close(o.y, t.y, tol)
+        });
+        assert!(
+            pos.is_some(),
+            "{name}: label {t:?} not found within {tol} in ours {ours_labels:?}"
+        );
+        ours_labels.remove(pos.unwrap());
+    }
+}
+
+#[test]
+fn geometry_equality() {
+    for name in FIXTURES {
+        assert_geometry(name);
+    }
+}
+
+#[test]
+fn dot_mode_is_deterministic() {
+    for name in FIXTURES {
+        let first = render_fixture(name);
+        let second = render_fixture(name);
+        assert_eq!(
+            first, second,
+            "{name}: dot-mode output is not byte-identical across renders"
+        );
+    }
+}
+
+#[test]
+fn dot_mode_accent_labels() {
+    let bytes = render_fixture("class-accents");
+    let svg = String::from_utf8(bytes).unwrap();
+    assert!(
+        svg.contains("créer(): void"),
+        "accented member missing from SVG"
+    );
+    assert!(
+        svg.contains("Facture Émise"),
+        "accented class name missing from SVG"
+    );
+    assert_geometry("class-accents");
+}
+
+#[test]
+fn dot_mode_respects_limits() {
+    // A 10,000-node class graph over an elements budget of 1,000 must be rejected
+    // with a ResourceLimit diagnostic (mapped on our side; graphviz-pure has no
+    // limits API), and must never panic.
+    let mut source = String::from("@startuml\n");
+    for i in 0..10_000 {
+        source.push_str(&format!("class C{i}\n"));
+    }
+    source.push_str("@enduml\n");
+    let limits = Limits {
+        elements: 1_000,
+        ..Limits::default()
+    };
+    let result = render_dot(
+        &source,
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            limits,
+            ..Options::default()
+        },
+    );
+    let err = result.expect_err("over-budget dot-mode render must be rejected");
+    assert_eq!(
+        err.code,
+        DiagnosticCode::ResourceLimit,
+        "unexpected diagnostic: {err}"
+    );
+    // A small graph over a tiny budget is rejected the same way.
+    let err = render_dot(
+        "@startuml\nclass A\nclass B\nA --> B\n@enduml",
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            limits: Limits {
+                elements: 2,
+                ..Limits::default()
+            },
+            ..Options::default()
+        },
+    )
+    .expect_err("small over-budget render must be rejected");
+    assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}
+
+#[test]
+fn deeply_nested_packages_do_not_overflow_dot_mode() {
+    // Mirrors graph_groups.rs `deep_group_trees_are_iterative`: a small stack makes
+    // any recursion over the 10,000-level package tree overflow, so dot-mode
+    // allocation/emission must traverse packages with an explicit stack (the
+    // unit test `emit_deeply_nested_packages_is_iterative` proves `emit` itself
+    // handles this depth). The input is well inside the default element budget.
+    // graphviz-pure's own DOT parser has a fixed parse-stack depth and rejects
+    // nesting this deep with a `Syntax` diagnostic, so a successful render is
+    // impossible through the dependency; the regression here is that the
+    // pipeline returns that diagnostic instead of aborting on stack overflow.
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let depth: usize = 10_000;
+            let mut source = String::from("@startuml\n");
+            for k in 0..depth {
+                source.push_str(&format!("package P{k} {{\n"));
+                source.push_str(&format!("class C{k}\n"));
+            }
+            for _ in 0..depth {
+                source.push_str("}\n");
+            }
+            source.push_str("@enduml\n");
+            let result = render_dot(
+                &source,
+                &Options {
+                    layout: LayoutBackend::GraphvizDot,
+                    ..Options::default()
+                },
+            );
+            let err = result.expect_err("graphviz-pure cannot parse 10,000-deep nesting");
+            assert_eq!(
+                err.code,
+                DiagnosticCode::Syntax,
+                "unexpected diagnostic: {err}"
+            );
+        })
+        .unwrap();
+    worker.join().expect("no stack overflow");
+}

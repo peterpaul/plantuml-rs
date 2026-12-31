@@ -1,0 +1,17 @@
+@startuml
+package "Core Model" as core {
+class User {
++name: String
+}
+class Order
+namespace Billing {
+class Invoice
+}
+}
+package Storage {
+class Repository
+}
+User --> Order: places
+Order --> Invoice: bills
+Repository ..> Order
+@enduml

@@ -13,6 +13,9 @@ pub struct Args {
     /// Diagnostic format.
     #[usage(long, default = "text", choices("text", "json"))]
     pub diagnostics: String,
+    /// Layout backend for graph families.
+    #[usage(long, default = "orthogonal", choices("orthogonal", "dot"))]
+    pub layout: String,
     /// Allow local includes under this directory (repeatable).
     #[usage(long)]
     pub include_root: Vec<PathBuf>,

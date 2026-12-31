@@ -100,3 +100,8 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
 DEALINGS IN THE FONT SOFTWARE.
 
+Derivation note: the metrics table in src/layout/font_metrics.rs is derived data
+(horizontal advance widths and vertical metrics) generated from the bundled
+Liberation Sans faces. It is not an OFL Modified Version; the reserved font name
+"Liberation" is unchanged.
+

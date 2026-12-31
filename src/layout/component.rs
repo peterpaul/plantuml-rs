@@ -1,11 +1,12 @@
+use super::geometry::{Route, from_directed, from_grouped};
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_geometry_directed};
 use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, ComponentDiagram, ComponentLinkKind as Kind, ComponentNodeKind, Diagnostic, Limits,
-    Owner, Primitive, Scene, TextMeasurer,
+    Bounds, ComponentDiagram, ComponentLinkKind as Kind, ComponentNodeKind, Diagnostic,
+    DiagnosticCode, LayoutBackend, Limits, Owner, Primitive, Scene, TextMeasurer,
 };
 const PAD: f64 = 14.0;
 const ICON_WIDTH: f64 = 12.0;
@@ -28,7 +29,17 @@ pub(crate) fn layout(
     title: Option<&str>,
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
+    backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
+    match backend {
+        LayoutBackend::GraphvizDot => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout is not yet implemented for this diagram family",
+            ));
+        }
+        LayoutBackend::Orthogonal => {}
+    }
     let label_m = m.role(13.0);
     let mut sizes = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
@@ -118,21 +129,32 @@ pub(crate) fn layout(
         )?;
         (geometry, frames)
     };
-    for (k, (package, frame)) in c.packages.iter().zip(&frames).enumerate() {
+    // Renderers consume the engine-neutral placement; notes keep the engine edge geometry.
+    let placed = if frames.is_empty() {
+        from_directed(&geometry)
+    } else {
+        from_grouped(&geometry, &frames)
+    };
+    for (k, (package, cluster)) in c.packages.iter().zip(&placed.clusters).enumerate() {
         scene.with_owner(Owner::Group(k), |scene| {
-            scene.package(frame.bounds, frame.header)?;
+            scene.package(cluster.bounds, cluster.header)?;
             text::draw(
                 scene,
                 &text::bold(m),
                 &package.label,
-                frame.header.x + PACKAGE_HEADER_PAD.0,
-                frame.header.y + PACKAGE_HEADER_PAD.1,
+                cluster.header.x + PACKAGE_HEADER_PAD.0,
+                cluster.header.y + PACKAGE_HEADER_PAD.1,
             )
         })?;
     }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (i, (l, route)) in c.links.iter().zip(&geometry.edges).enumerate() {
-        let points = &route.points;
+    for (i, (l, edge)) in c.links.iter().zip(&placed.edges).enumerate() {
+        let Route::Polyline(points) = &edge.route else {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "spline routes are not implemented",
+            ));
+        };
         let dashed = matches!(l.kind, Kind::Dependency | Kind::DashedUndirected);
         scene.with_owner(Owner::Edge(i), |scene| {
             scene.line(points.clone(), dashed)?;
@@ -146,13 +168,13 @@ pub(crate) fn layout(
             }
             Ok(())
         })?;
-        if let Some(rect) = route.label {
+        if let Some(rect) = edge.label {
             scene.with_owner(Owner::EdgeLabel(i), |scene| {
                 text::draw(scene, &label_m, &l.label, rect.x, rect.y)
             })?;
         }
     }
-    for (id, (node, b)) in c.nodes.iter().zip(&geometry.nodes).enumerate() {
+    for (id, (node, b)) in c.nodes.iter().zip(&placed.nodes).enumerate() {
         scene.with_owner(Owner::Node(id), |scene| {
             if node.kind == ComponentNodeKind::Interface {
                 scene.push(Primitive::Ellipse {
@@ -202,7 +224,7 @@ pub(crate) fn layout(
         &mut scene,
         m,
         &c.notes,
-        &geometry.nodes[c.nodes.len()..],
+        &placed.nodes[c.nodes.len()..],
         &geometry.edges[c.links.len()..],
     )?;
     Ok(scene)

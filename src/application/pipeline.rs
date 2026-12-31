@@ -1,3 +1,5 @@
+#[cfg(not(feature = "dot-engine"))]
+use crate::LayoutBackend;
 use crate::{Diagnostic, DiagnosticCode, Options, SourceDocument};
 /// A compilation in a statically known stage. State payloads are private.
 #[derive(Debug)]
@@ -22,6 +24,13 @@ impl Pipeline<Loaded> {
             return Err(Diagnostic::new(
                 DiagnosticCode::ResourceLimit,
                 "source or dimension limit exceeded/invalid",
+            ));
+        }
+        #[cfg(not(feature = "dot-engine"))]
+        if options.layout == LayoutBackend::GraphvizDot {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout backend is not compiled in; rebuild with --features dot-engine",
             ));
         }
         Ok(Self {
@@ -141,6 +150,7 @@ impl Pipeline<Validated> {
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Activity(a) => crate::layout::activity::layout(
                     &a,
@@ -159,28 +169,36 @@ impl Pipeline<Validated> {
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::UseCase(u) => crate::layout::usecase::layout(
                     &u,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Object(o) => crate::layout::object::layout(
                     &o,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
                 crate::Diagram::Component(c) => crate::layout::component::layout(
                     &c,
                     d.title.as_deref(),
                     &text,
                     &self.options.limits,
+                    self.options.layout,
                 )?,
-                crate::Diagram::C4(c) => {
-                    crate::layout::c4::layout(&c, d.title.as_deref(), &text, &self.options.limits)?
-                }
+                crate::Diagram::C4(c) => crate::layout::c4::layout(
+                    &c,
+                    d.title.as_deref(),
+                    &text,
+                    &self.options.limits,
+                    self.options.layout,
+                )?,
             };
             scene.centre_titles();
             scenes.push(scene);

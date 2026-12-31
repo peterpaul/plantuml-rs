@@ -3,13 +3,15 @@
 //!
 //! Every text run is measured and drawn with the same effective style. Boundaries are group
 //! bands of [`layout_grouped`]; relation ends on a boundary attach to its border.
+use super::geometry::{Route, from_grouped};
 use super::graph_core::AttachmentPolicy;
 use super::graph_groups::{GraphEnd, GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::text::{self, Run, TextLayout, draw_run, measure_run, wrap};
 use crate::domain::scene::pt;
 use crate::{
     Bounds, C4BoundaryKind, C4Diagram, C4Element, C4ElementKind, C4Endpoint, C4Shape, Diagnostic,
-    FontStyle, FontWeight, Limits, Owner, Point, Primitive, Scene, TextMeasurer, TextMetrics,
+    DiagnosticCode, FontStyle, FontWeight, LayoutBackend, Limits, Owner, Point, Primitive, Scene,
+    TextMeasurer, TextMetrics,
 };
 use std::f64::consts::PI;
 /// Horizontal and vertical padding between an element outline and its text.
@@ -326,7 +328,17 @@ pub(crate) fn layout(
     title: Option<&str>,
     m: &TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
+    backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
+    match backend {
+        LayoutBackend::GraphvizDot => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout is not yet implemented for this diagram family",
+            ));
+        }
+        LayoutBackend::Orthogonal => {}
+    }
     let font = m.presentation.font_size;
     let mut boxes = Vec::with_capacity(c.elements.len());
     for e in &c.elements {
@@ -399,21 +411,28 @@ pub(crate) fn layout(
         pt(35.0, y),
         limits,
     )?;
-    for (k, (frame, header)) in frames.iter().zip(&headers).enumerate() {
+    // Renderers consume the engine-neutral placement.
+    let placed = from_grouped(&geometry, &frames);
+    for (k, (cluster, header)) in placed.clusters.iter().zip(&headers).enumerate() {
         scene.with_owner(Owner::Group(k), |scene| {
-            scene.line(closed(frame.bounds), true)?;
-            header.draw(scene, m, None, frame.header.x, frame.header.y)
+            scene.line(closed(cluster.bounds), true)?;
+            header.draw(scene, m, None, cluster.header.x, cluster.header.y)
         })?;
     }
     // Routes first; opaque elements are drawn over their terminal points.
-    for (i, ((r, route), label)) in c
+    for (i, ((r, edge), label)) in c
         .relations
         .iter()
-        .zip(&geometry.edges)
+        .zip(&placed.edges)
         .zip(&labels)
         .enumerate()
     {
-        let points = &route.points;
+        let Route::Polyline(points) = &edge.route else {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "spline routes are not implemented",
+            ));
+        };
         let n = points.len();
         scene.with_owner(Owner::Edge(i), |scene| {
             scene.line(points.clone(), false)?;
@@ -423,19 +442,13 @@ pub(crate) fn layout(
             }
             Ok(())
         })?;
-        if let Some(rect) = route.label {
+        if let Some(rect) = edge.label {
             scene.with_owner(Owner::EdgeLabel(i), |scene| {
                 label.draw(scene, m, Some(rect.x + rect.width / 2.0), 0.0, rect.y)
             })?;
         }
     }
-    for (id, ((e, eb), b)) in c
-        .elements
-        .iter()
-        .zip(&boxes)
-        .zip(&geometry.nodes)
-        .enumerate()
-    {
+    for (id, ((e, eb), b)) in c.elements.iter().zip(&boxes).zip(&placed.nodes).enumerate() {
         scene.with_owner(Owner::Node(id), |scene| {
             draw_element(scene, m, e, eb, *b, font)
         })?;

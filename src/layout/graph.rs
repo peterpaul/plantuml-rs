@@ -1,3 +1,4 @@
+use super::geometry::{Route, from_directed, from_grouped};
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, GraphGeometry, layout_geometry_directed};
 use super::graph_groups::{GroupEdgeSpec, GroupSpec, layout_grouped};
 use super::graph_notes;
@@ -6,8 +7,8 @@ use crate::domain::model::{Visibility, split_visibility};
 use crate::domain::scene::pt;
 use crate::domain::scene::{FontStyle, FontWeight};
 use crate::{
-    Bounds, ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, EdgeEnd, GraphDirection, Limits,
-    Owner, Primitive, RelationKind, Scene, TextMeasurer,
+    Bounds, ClassDiagram, ClassKind, Diagnostic, DiagnosticCode, EdgeEnd, GraphDirection,
+    LayoutBackend, Limits, Owner, Primitive, RelationKind, Scene, TextMeasurer,
 };
 use text::Run;
 /// Width of the visibility icon column, added to every member row when any member has a sign.
@@ -24,7 +25,23 @@ pub(crate) fn layout(
     title: Option<&str>,
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
+    backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
+    match backend {
+        #[cfg(feature = "dot-engine")]
+        LayoutBackend::GraphvizDot => {
+            return crate::layout::dot_engine::class::layout(c, title, m, limits);
+        }
+        // Unreachable: `Pipeline::new` rejects `GraphvizDot` without the feature.
+        #[cfg(not(feature = "dot-engine"))]
+        LayoutBackend::GraphvizDot => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout backend is not compiled in; rebuild with --features dot-engine",
+            ));
+        }
+        LayoutBackend::Orthogonal => {}
+    }
     let mut sizes = Vec::with_capacity(c.nodes.len());
     let mut header_heights = Vec::with_capacity(c.nodes.len());
     for node in &c.nodes {
@@ -110,22 +127,33 @@ pub(crate) fn layout(
         )?;
         (geometry, frames)
     };
-    let bounds = geometry.nodes.clone();
-    for (k, (package, frame)) in c.packages.iter().zip(&frames).enumerate() {
+    // Renderers consume the engine-neutral placement; notes keep the engine edge geometry.
+    let placed = if frames.is_empty() {
+        from_directed(&geometry)
+    } else {
+        from_grouped(&geometry, &frames)
+    };
+    let bounds = placed.nodes;
+    for (k, (package, cluster)) in c.packages.iter().zip(&placed.clusters).enumerate() {
         scene.with_owner(Owner::Group(k), |scene| {
-            scene.package(frame.bounds, frame.header)?;
+            scene.package(cluster.bounds, cluster.header)?;
             text::draw(
                 scene,
                 &text::bold(m),
                 &package.label,
-                frame.header.x + PACKAGE_HEADER_PAD.0,
-                frame.header.y + PACKAGE_HEADER_PAD.1,
+                cluster.header.x + PACKAGE_HEADER_PAD.0,
+                cluster.header.y + PACKAGE_HEADER_PAD.1,
             )
         })?;
     }
     // Edges first, then opaque nodes keep routes out of node interiors.
-    for (i, (e, route)) in c.relations.iter().zip(&geometry.edges).enumerate() {
-        let points = route.points.clone();
+    for (i, (e, edge)) in c.relations.iter().zip(&placed.edges).enumerate() {
+        let Route::Polyline(points) = &edge.route else {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "spline routes are not implemented",
+            ));
+        };
         let dashed = matches!(
             e.kind,
             RelationKind::Dependency | RelationKind::Realization | RelationKind::DashedUndirected
@@ -155,7 +183,7 @@ pub(crate) fn layout(
         for (text, rect, owner) in [
             (
                 e.from_cardinality.as_deref(),
-                route.from_label,
+                edge.from_label,
                 Owner::EndpointLabel {
                     edge: i,
                     end: EdgeEnd::Source,
@@ -164,14 +192,14 @@ pub(crate) fn layout(
             ),
             (
                 e.to_cardinality.as_deref(),
-                route.to_label,
+                edge.to_label,
                 Owner::EndpointLabel {
                     edge: i,
                     end: EdgeEnd::Target,
                     node: Some(e.to),
                 },
             ),
-            (Some(e.label.as_str()), route.label, Owner::EdgeLabel(i)),
+            (Some(e.label.as_str()), edge.label, Owner::EdgeLabel(i)),
         ] {
             if let (Some(text), Some(rect)) = (text, rect) {
                 scene.with_owner(owner, |scene| {

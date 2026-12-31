@@ -1,0 +1,14 @@
+@startuml
+title Cyclic classes
+class Order
+class Payment
+class Invoice
+class Customer
+Customer "1" *-- "many" Order : places
+Order --> Payment : requests
+Payment --> Invoice : produces
+Invoice --> Order : settles
+Invoice ..> Customer : notifies
+Payment --> Order : refund
+Order --> Order : revise
+@enduml

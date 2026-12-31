@@ -1,11 +1,12 @@
+use super::geometry::{Route, from_directed, from_grouped};
 use super::graph_core::{AttachmentPolicy, GraphEdgeSpec, layout_geometry_directed};
 use super::graph_groups::{GroupEdgeSpec, GroupGeometry, GroupSpec, layout_grouped};
 use super::graph_notes;
 use super::{head, text};
 use crate::domain::scene::pt;
 use crate::{
-    Bounds, Diagnostic, GraphDirection, Limits, Owner, Point, Primitive, Scene, StateDiagram,
-    StateNodeKind, TextMeasurer,
+    Bounds, Diagnostic, DiagnosticCode, GraphDirection, LayoutBackend, Limits, Owner, Point,
+    Primitive, Scene, StateDiagram, StateNodeKind, TextMeasurer,
 };
 const INITIAL: f64 = 18.0;
 const FINAL: f64 = 22.0;
@@ -87,7 +88,17 @@ pub(crate) fn layout(
     title: Option<&str>,
     m: &text::TextLayout<'_, impl TextMeasurer>,
     limits: &Limits,
+    backend: LayoutBackend,
 ) -> Result<Scene, Diagnostic> {
+    match backend {
+        LayoutBackend::GraphvizDot => {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "dot-engine layout is not yet implemented for this diagram family",
+            ));
+        }
+        LayoutBackend::Orthogonal => {}
+    }
     let label_m = m.role(13.0);
     let mut sizes = Vec::with_capacity(s.nodes.len());
     let mut headers = Vec::with_capacity(s.nodes.len());
@@ -147,17 +158,23 @@ pub(crate) fn layout(
         })?;
         y += text::dimensions(m, title)?.1 + 25.0;
     }
-    let (mut geometry, frames) = if s.composites.is_empty() {
+    let (geometry, frames) = if s.composites.is_empty() {
         let geometry =
             layout_geometry_directed(&sizes, &specs, &policies, s.direction, pt(35.0, y), limits)?;
         (geometry, Vec::new())
     } else {
         composite_layout(s, &sizes, &specs, &policies, m, pt(35.0, y), limits)?
     };
-    for (k, (frame, composite)) in frames.iter().zip(&s.composites).enumerate() {
+    // Renderers consume the engine-neutral placement; notes keep the engine edge geometry.
+    let mut placed = if frames.is_empty() {
+        from_directed(&geometry)
+    } else {
+        from_grouped(&geometry, &frames)
+    };
+    for (k, (cluster, composite)) in placed.clusters.iter().zip(&s.composites).enumerate() {
         scene.with_owner(Owner::Group(k), |scene| {
             scene.push(Primitive::Rect {
-                bounds: frame.bounds,
+                bounds: cluster.bounds,
                 fill: m.presentation.background_color.clone(),
                 role: "state-composite".into(),
             })?;
@@ -165,24 +182,33 @@ pub(crate) fn layout(
                 scene,
                 m,
                 &composite.label,
-                frame.header.x + 14.0,
-                frame.header.y + 8.0,
+                cluster.header.x + 14.0,
+                cluster.header.y + 8.0,
             )
         })?;
     }
-    let boxes = geometry.nodes.clone();
-    for (t, route) in s.transitions.iter().zip(&mut geometry.edges) {
-        let last = route.points.len() - 1;
+    let boxes = placed.nodes.clone();
+    for (t, edge) in s.transitions.iter().zip(&mut placed.edges) {
+        // Choice diamonds clip axis-aligned routes; spline routes are rejected before drawing.
+        let Route::Polyline(points) = &mut edge.route else {
+            continue;
+        };
+        let last = points.len() - 1;
         if matches!(s.nodes[t.from].kind, StateNodeKind::Choice) {
-            clip_to_diamond(&mut route.points, 0, 1, boxes[t.from]);
+            clip_to_diamond(points, 0, 1, boxes[t.from]);
         }
         if matches!(s.nodes[t.to].kind, StateNodeKind::Choice) {
-            clip_to_diamond(&mut route.points, last, last - 1, boxes[t.to]);
+            clip_to_diamond(points, last, last - 1, boxes[t.to]);
         }
     }
     // Routes are geometrically clear of nodes; drawing them first is presentation only.
-    for (i, (t, route)) in s.transitions.iter().zip(&geometry.edges).enumerate() {
-        let points = &route.points;
+    for (i, (t, edge)) in s.transitions.iter().zip(&placed.edges).enumerate() {
+        let Route::Polyline(points) = &edge.route else {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "spline routes are not implemented",
+            ));
+        };
         scene.with_owner(Owner::Edge(i), |scene| {
             scene.line(points.clone(), false)?;
             head(
@@ -192,7 +218,7 @@ pub(crate) fn layout(
                 false,
             )
         })?;
-        if let Some(rect) = route.label {
+        if let Some(rect) = edge.label {
             scene.with_owner(Owner::EdgeLabel(i), |scene| {
                 text::draw(scene, &label_m, &t.label, rect.x, rect.y)
             })?;
@@ -200,7 +226,7 @@ pub(crate) fn layout(
     }
     let line = m.presentation.line_color.clone();
     for (id, node) in s.nodes.iter().enumerate() {
-        let b = geometry.nodes[id];
+        let b = placed.nodes[id];
         scene.with_owner(Owner::Node(id), |scene| {
             match &node.kind {
                 StateNodeKind::Initial => scene.push(Primitive::Ellipse {
@@ -265,7 +291,7 @@ pub(crate) fn layout(
         &mut scene,
         m,
         &s.notes,
-        &geometry.nodes[s.nodes.len()..],
+        &placed.nodes[s.nodes.len()..],
         &geometry.edges[s.transitions.len()..],
     )?;
     Ok(scene)

@@ -1,0 +1,210 @@
+{
+  "source": "class-class-packages.puml",
+  "source_sha256": "0790d0ef5e5f49a9b1a1b3daf13afacc4c9bc369e15b4ad09a1fee6f9a6d7a46",
+  "nodes": [
+    {
+      "id": "ent0002",
+      "name": "core.User",
+      "x": 37.31,
+      "y": 42.0,
+      "width": 105.372,
+      "height": 65.609
+    },
+    {
+      "id": "ent0003",
+      "name": "core.Order",
+      "x": 56.11,
+      "y": 185.61,
+      "width": 67.786,
+      "height": 48.0
+    },
+    {
+      "id": "ent0005",
+      "name": "core.Billing.Invoice",
+      "x": 45.82,
+      "y": 333.61,
+      "width": 76.358,
+      "height": 48.0
+    },
+    {
+      "id": "ent0007",
+      "name": "Storage.Repository",
+      "x": 201.54,
+      "y": 50.81,
+      "width": 98.917,
+      "height": 48.0
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0001",
+      "name": "core",
+      "x": 6.0,
+      "y": 5.999999999999999,
+      "width": 156.0,
+      "height": 415.61
+    },
+    {
+      "id": "ent0004",
+      "name": "core.Billing",
+      "x": 30.0,
+      "y": 297.61,
+      "width": 108.0,
+      "height": 100.0
+    },
+    {
+      "id": "ent0006",
+      "name": "Storage",
+      "x": 186.0,
+      "y": 14.809999999999999,
+      "width": 130.0,
+      "height": 100.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk8",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            90.0,
+            107.95
+          ],
+          "segments": [
+            [
+              90.0,
+              131.9,
+              90.0,
+              159.04,
+              90.0,
+              180.5
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0003",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            89.04,
+            234.07
+          ],
+          "segments": [
+            [
+              87.92,
+              261.31,
+              86.286,
+              300.994,
+              85.166,
+              328.214
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk10",
+      "from": "ent0007",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            222.59,
+            99.24
+          ],
+          "segments": [
+            [
+              193.25,
+              123.44,
+              151.587,
+              157.809,
+              122.257,
+              181.999
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Core Model",
+      "x": 10.0,
+      "y": 22.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Billing",
+      "x": 34.0,
+      "y": 314.143,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Storage",
+      "x": 190.0,
+      "y": 31.343,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "User",
+      "x": 90.407,
+      "y": 63.729,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "name: String",
+      "x": 57.31,
+      "y": 92.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Order",
+      "x": 85.11,
+      "y": 207.339,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Invoice",
+      "x": 74.82,
+      "y": 355.339,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Repository",
+      "x": 230.54,
+      "y": 72.539,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "places",
+      "x": 91.0,
+      "y": 152.105,
+      "font_size": 13.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "bills",
+      "x": 88.71,
+      "y": 278.105,
+      "font_size": 13.0,
+      "owner": "lnk9"
+    }
+  ]
+}

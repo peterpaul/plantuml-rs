@@ -62,6 +62,23 @@ The application defines ports, domain types carry diagram meaning, and outer ada
 
 See [current additions, exact scope and examples](docs/family-expansion.md) for mind maps, activity control flow, common presentation, numbering, notes and class cardinalities. [Graph families](docs/graph-families.md) covers node-avoiding class routing, flat states, components, reference checks and measurements. [Structural expansion](docs/structural-expansion.md) covers cyclic ranks, lane reuse, objects and use cases.
 
+## Layout backends
+
+The default `Orthogonal` layout backend is built in. An opt-in `dot-engine` feature adds a Graphviz `dot`-style layout backend for graph families, still implemented entirely in native Rust (no Graphviz process):
+
+```toml
+[dependencies]
+plantuml-rs = { path = "../plantuml-rs", features = ["dot-engine"] }
+```
+
+```sh
+cargo run --release --features cli,dot-engine -- classes.puml --layout dot -o classes-dot.svg
+```
+
+Library code selects it with `Options::layout = LayoutBackend::GraphvizDot`; selecting it without the feature returns an `UnsupportedFeature` diagnostic. The CLI default remains `--layout orthogonal`. In this phase the dot backend lays out the class family; other graph families and C4 return an explicit `UnsupportedFeature` diagnostic in dot mode, while sequence, activity and mind-map families ignore the backend. Parity claims for the class family are scoped to the pinned PlantUML 1.2026.10 reference jar and `dot` 16.1.2 build — see [dot-engine evidence](tests/reference/dot-engine/EVIDENCE.md) and [compatibility](docs/compatibility.md).
+
+**License notice:** enabling `dot-engine` links [`graphviz-pure` 1.2.0](https://crates.io/crates/graphviz-pure), licensed under **EPL-2.0** (file-level weak copyleft with a source-availability obligation for modifications to covered files). That dependency is not part of the default build, and its license does not change the MIT/OFL-1.1 terms of this project's own code. See [dependency notes](docs/dependencies.md).
+
 ## Verify and measure
 
 ```sh

@@ -4,7 +4,7 @@ use plantuml_rs::{BundledFont, DiagnosticCode, FontStyle, FontWeight, TextMeasur
 const BOLD_SHA256: &str = "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173";
 const ITALIC_SHA256: &str = "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0";
 const REGULAR_SHA256: &str = "baccc64becc3eb7d104b7c84d99f5314a0a1f896e2b3ea6c2f22fc08d2003bee";
-const LICENSE_SHA256: &str = "93fed46019c38bbe566b479d22148e2e8a1e85ada614accb0211c37b2c61c19b";
+const LICENSE_SHA256: &str = "400baefefef3fd0e461bf5f0a3404a2831ae141c275447d643feaf74fdcd579a";
 
 fn asset(name: &str) -> Vec<u8> {
     let path = format!("{}/assets/fonts/{name}", env!("CARGO_MANIFEST_DIR"));
