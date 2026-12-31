@@ -145,24 +145,51 @@ Medians shown; p95 and all samples are in the raw files. Outputs of both engines
 
 ### Dot-engine class timings
 
-Class-family timings for the opt-in `dot-engine` backend against the orthogonal baseline, measured 2026-12-31 at source revision `52bba0a` (this change is documentation only). Host: Apple M5 Pro, macOS (Darwin 27.2.0, arm64), Rust 1.100.1, release profile with thin LTO and one codegen unit, bundled Liberation Sans. The five acceptance fixtures (`examples/diagrams/{classes,class-packages,class-routing,cyclic-classes}.puml` and `tests/reference/dot-engine/class-accents.puml`) were rendered through both backends; SVG byte counts matched the warm-library runs exactly, and every cold run exited 0.
+Class-family timings for the opt-in `dot-engine` backend against the orthogonal baseline, measured 2026-12-31 at source revision `3debc58` (documentation and test fixes only since the product code measured). Host: Apple M5 Pro, macOS (Darwin 27.2.0, arm64), Rust 1.100.1, release profile with thin LTO and one codegen unit, bundled Liberation Sans. The five acceptance fixtures (`examples/diagrams/{classes,class-packages,class-routing,cyclic-classes}.puml` and `tests/reference/dot-engine/class-accents.puml`) were rendered through both backends; SVG byte counts matched the warm-library runs exactly, and every cold run exited 0.
 
-Warm library: `render_svg` end-to-end (preprocess, parse, validate, layout, generate) in a single release test process, 5 warmups then 30 samples per backend per fixture; median is sorted sample 16 and p95 sorted sample 29, following the convention in [benchmarks.md](benchmarks.md#warm-library-rendering). Cold CLI: 11 fresh processes per backend per fixture, timed with Python `subprocess` + `perf_counter` around process launch, file read, render and stdout capture, no warmup; the median is reported. The first cold `classes` run of each backend was a page-in outlier (199 ms orthogonal, 293 ms dot); medians are unaffected.
+Warm library: `render_svg` end-to-end (preprocess, parse, validate, layout, generate) in a single release test process, 5 warmups then 30 samples per backend per fixture; median is sorted sample 16 and p95 sorted sample 29, following the convention in [benchmarks.md](benchmarks.md#warm-library-rendering). Cold CLI: 11 fresh processes per backend per fixture, timed with Python `subprocess` + `perf_counter` around process launch, file read, render and stdout capture, no warmup; the median is reported. The first cold `classes` run of each backend was a page-in outlier (42.6 ms orthogonal, 58.1 ms dot); medians are unaffected.
 
 | Fixture | Backend | Source bytes | SVG bytes | Warm median | Warm p95 | Cold median |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| classes | orthogonal | 242 | 2727 | 0.026 ms | 0.030 ms | 4.678 ms |
-| classes | dot | 242 | 2584 | 0.121 ms | 0.129 ms | 4.836 ms |
-| class-packages | orthogonal | 234 | 3243 | 0.025 ms | 0.025 ms | 2.536 ms |
-| class-packages | dot | 234 | 3587 | 0.277 ms | 0.296 ms | 2.934 ms |
-| class-routing | orthogonal | 479 | 6361 | 0.094 ms | 0.099 ms | 2.393 ms |
-| class-routing | dot | 479 | 6683 | 0.390 ms | 0.392 ms | 3.119 ms |
-| cyclic-classes | orthogonal | 305 | 3935 | 0.052 ms | 0.055 ms | 2.351 ms |
-| cyclic-classes | dot | 305 | 4697 | 0.293 ms | 0.298 ms | 2.962 ms |
-| class-accents | orthogonal | 156 | 1682 | 0.011 ms | 0.011 ms | 2.265 ms |
-| class-accents | dot | 156 | 1748 | 0.063 ms | 0.064 ms | 2.557 ms |
+| classes | orthogonal | 242 | 2727 | 0.085 ms | 0.107 ms | 2.358 ms |
+| classes | dot | 242 | 2584 | 0.255 ms | 0.323 ms | 2.669 ms |
+| class-packages | orthogonal | 234 | 3243 | 0.051 ms | 0.053 ms | 2.294 ms |
+| class-packages | dot | 234 | 3587 | 0.529 ms | 0.704 ms | 2.978 ms |
+| class-routing | orthogonal | 479 | 6361 | 0.153 ms | 0.173 ms | 2.364 ms |
+| class-routing | dot | 479 | 6683 | 0.518 ms | 0.641 ms | 3.181 ms |
+| cyclic-classes | orthogonal | 305 | 3935 | 0.065 ms | 0.070 ms | 2.275 ms |
+| cyclic-classes | dot | 305 | 4697 | 0.339 ms | 0.362 ms | 3.019 ms |
+| class-accents | orthogonal | 156 | 1682 | 0.011 ms | 0.012 ms | 2.228 ms |
+| class-accents | dot | 156 | 1748 | 0.067 ms | 0.067 ms | 2.525 ms |
 
-The dot backend is slower than the orthogonal baseline in the warm library on every fixture (it parses and lays out through `graphviz-pure` and extracts JSON geometry); cold CLI medians are dominated by process startup and differ by less than a millisecond. These are single-machine observations on small fixtures, recorded without raw sample files and not a general performance claim; do not present them as a ratio or a guarantee. Parity for these fixtures is recorded separately in [dot-engine evidence](../tests/reference/dot-engine/EVIDENCE.md).
+The dot backend is slower than the orthogonal baseline in the warm library on every fixture (it parses and lays out through `graphviz-pure` and extracts JSON geometry); cold CLI medians are dominated by process startup and differ by less than a millisecond. These are single-machine observations on small fixtures and not a general performance claim; do not present them as a ratio or a guarantee. Parity for these fixtures is recorded separately in [dot-engine evidence](../tests/reference/dot-engine/EVIDENCE.md).
+
+Raw samples (all runs, ms; warm arrays are in collection order, 30 each; cold arrays are sorted, 11 each):
+
+```text
+WARM classes orthogonal: 0.110, 0.107, 0.087, 0.096, 0.085, 0.103, 0.084, 0.093, 0.093, 0.085, 0.083, 0.088, 0.082, 0.082, 0.095, 0.086, 0.084, 0.089, 0.086, 0.082, 0.082, 0.083, 0.083, 0.082, 0.081, 0.082, 0.082, 0.084, 0.082, 0.091
+WARM classes dot: 0.341, 0.323, 0.265, 0.311, 0.282, 0.310, 0.282, 0.272, 0.266, 0.262, 0.259, 0.256, 0.256, 0.255, 0.255, 0.254, 0.254, 0.254, 0.256, 0.242, 0.219, 0.219, 0.218, 0.243, 0.249, 0.234, 0.223, 0.218, 0.218, 0.215
+WARM class-packages orthogonal: 0.052, 0.052, 0.053, 0.052, 0.052, 0.052, 0.051, 0.051, 0.056, 0.051, 0.051, 0.050, 0.050, 0.050, 0.050, 0.050, 0.051, 0.050, 0.051, 0.050, 0.051, 0.051, 0.050, 0.051, 0.051, 0.051, 0.052, 0.051, 0.047, 0.044
+WARM class-packages dot: 0.515, 0.512, 0.644, 0.994, 0.704, 0.619, 0.577, 0.558, 0.555, 0.544, 0.614, 0.578, 0.549, 0.543, 0.532, 0.533, 0.529, 0.517, 0.493, 0.478, 0.462, 0.456, 0.455, 0.449, 0.449, 0.449, 0.448, 0.448, 0.450, 0.448
+WARM class-routing orthogonal: 0.170, 0.173, 0.173, 0.167, 0.168, 0.167, 0.167, 0.167, 0.166, 0.167, 0.168, 0.168, 0.166, 0.167, 0.150, 0.147, 0.148, 0.148, 0.147, 0.148, 0.148, 0.147, 0.146, 0.147, 0.147, 0.148, 0.153, 0.147, 0.146, 0.146
+WARM class-routing dot: 0.642, 0.641, 0.639, 0.638, 0.614, 0.572, 0.572, 0.573, 0.571, 0.577, 0.571, 0.570, 0.557, 0.517, 0.516, 0.515, 0.517, 0.516, 0.518, 0.516, 0.515, 0.517, 0.514, 0.517, 0.513, 0.512, 0.511, 0.511, 0.518, 0.511
+WARM cyclic-classes orthogonal: 0.072, 0.070, 0.066, 0.066, 0.066, 0.066, 0.066, 0.066, 0.066, 0.069, 0.066, 0.066, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.065, 0.064, 0.065, 0.065, 0.064, 0.065, 0.066, 0.066
+WARM cyclic-classes dot: 0.364, 0.362, 0.343, 0.340, 0.340, 0.340, 0.339, 0.339, 0.339, 0.339, 0.339, 0.338, 0.339, 0.339, 0.345, 0.339, 0.323, 0.323, 0.323, 0.323, 0.323, 0.323, 0.323, 0.323, 0.322, 0.324, 0.323, 0.323, 0.325, 0.322
+WARM class-accents orthogonal: 0.012, 0.012, 0.012, 0.012, 0.012, 0.012, 0.012, 0.012, 0.012, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.012, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011, 0.011
+WARM class-accents dot: 0.067, 0.068, 0.067, 0.066, 0.067, 0.067, 0.067, 0.067, 0.066, 0.066, 0.067, 0.066, 0.067, 0.067, 0.066, 0.067, 0.066, 0.067, 0.066, 0.067, 0.067, 0.066, 0.067, 0.066, 0.066, 0.066, 0.067, 0.066, 0.066, 0.066
+COLD classes orthogonal: 2.103, 2.201, 2.204, 2.258, 2.268, 2.358, 2.439, 2.481, 2.513, 2.524, 42.581
+COLD classes dot: 2.410, 2.486, 2.602, 2.645, 2.667, 2.669, 2.825, 2.949, 3.005, 3.050, 58.067
+COLD class-packages orthogonal: 2.036, 2.103, 2.121, 2.136, 2.157, 2.294, 2.315, 2.341, 2.412, 2.418, 2.498
+COLD class-packages dot: 2.774, 2.836, 2.912, 2.912, 2.913, 2.978, 2.982, 2.993, 3.002, 3.117, 3.150
+COLD class-routing orthogonal: 2.219, 2.250, 2.262, 2.315, 2.330, 2.364, 2.382, 2.388, 2.389, 2.442, 2.475
+COLD class-routing dot: 2.993, 3.026, 3.034, 3.069, 3.070, 3.181, 3.211, 3.260, 3.263, 3.291, 3.459
+COLD cyclic-classes orthogonal: 2.188, 2.228, 2.242, 2.261, 2.270, 2.275, 2.338, 2.358, 2.366, 2.376, 2.443
+COLD cyclic-classes dot: 2.924, 2.941, 2.951, 2.954, 3.013, 3.019, 3.051, 3.107, 3.137, 3.181, 3.226
+COLD class-accents orthogonal: 2.092, 2.136, 2.153, 2.161, 2.207, 2.228, 2.257, 2.270, 2.274, 2.283, 2.312
+COLD class-accents dot: 2.431, 2.432, 2.444, 2.456, 2.492, 2.525, 2.578, 2.596, 2.601, 2.646, 2.768
+```
+
+Regeneration: the warm numbers came from a temporary integration test (`tests/dot_engine_timing_tmp.rs`, deleted after the run) calling `render_svg` 5 warmups + 30 samples per backend/fixture, run as `cargo test --release --offline --features dot-engine --test dot_engine_timing_tmp -- --nocapture`; the cold numbers came from release binaries built with `cargo build --release --offline --features cli` and `cargo build --release --offline --features cli,dot-engine` (copied to distinct names), timed 11 times each by a Python `subprocess`/`perf_counter` script over the five fixtures (orthogonal binary on the five files, dot binary with `--layout dot`). The raw arrays above are the complete output of those runs; no separate raw sample files were retained, and the temporary harness and script lived outside the committed tree.
 
 ## Edge crossing metric and ratchet
 
