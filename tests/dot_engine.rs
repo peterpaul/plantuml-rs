@@ -520,8 +520,7 @@ fn assert_geometry(name: &str) {
             "{name}: no matching reference arrowhead/diamond for ours {o:?} in {theirs_polys:?}"
         );
     }
-    // Label anchors, excluding the diagram title (centred by Scene::centre_titles on
-    // our canvas, which is not the jar's canvas).
+    // Label anchors, excluding the diagram title (asserted separately below).
     let title = title_of(name);
     let mut theirs_labels: Vec<Label> = labels(&theirs)
         .into_iter()
@@ -531,6 +530,26 @@ fn assert_geometry(name: &str) {
         .into_iter()
         .filter(|l| Some(&l.text) != title.as_ref())
         .collect();
+    // The diagram title: the jar fixes its baseline at 24.533 in every titled
+    // reference (the ink origin reserves TITLED_TOP_MARGIN below it); x is
+    // centred on our canvas by Scene::centre_titles, so only the baseline
+    // is asserted here.
+    if let Some(title) = &title {
+        let ours_title = labels(&ours)
+            .into_iter()
+            .find(|l| &l.text == title)
+            .unwrap_or_else(|| panic!("{name}: title {title:?} missing from ours"));
+        let theirs_title = labels(&theirs)
+            .into_iter()
+            .find(|l| &l.text == title)
+            .unwrap_or_else(|| panic!("{name}: title {title:?} missing from reference"));
+        assert!(
+            close(ours_title.y, theirs_title.y, 0.01),
+            "{name}: title baseline ours {} reference {}",
+            ours_title.y,
+            theirs_title.y
+        );
+    }
     assert_eq!(
         ours_labels.len(),
         theirs_labels.len(),

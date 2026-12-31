@@ -635,6 +635,9 @@ fn strip_url_suffix(text: &str) -> &str {
 /// Top margin of the ink when a title is present (probed: the topmost ink always lands
 /// at y = 45.609 in the reference SVGs).
 const TITLED_TOP_MARGIN: f64 = 45.609;
+/// Diagram title baseline (probed: 24.533 in every titled reference SVG; the ink
+/// origin above reserves TITLED_TOP_MARGIN below it, so the title never overlaps).
+const TITLE_BASELINE: f64 = 24.533;
 /// Ink margin when the minimum is achieved by a node box; 6 when a spline control point
 /// or a cluster frame achieves it (probed across all fixtures, see EVIDENCE.md).
 const NODE_INK_MARGIN: f64 = 7.0;
@@ -1079,8 +1082,13 @@ fn render_placed<M: TextMeasurer>(
 ) -> Result<Scene, Diagnostic> {
     let mut scene = Scene::new(limits, m.presentation);
     if let Some(title) = title {
+        // The jar fixes the title baseline; `draw_title` takes a top, so back the
+        // ascent out of it. (The orthogonal path instead draws at a fixed top and
+        // pushes the content down afterwards.)
+        let first_line = title.split('\n').next().unwrap_or("");
+        let top = TITLE_BASELINE - text::measure(&text::bold(m), first_line)?.ascent;
         scene.with_owner(Owner::Title, |scene| {
-            text::draw_title(scene, m, title, 30.0, 35.0)
+            text::draw_title(scene, m, title, 30.0, top)
         })?;
     }
     let font_size = m.presentation.font_size;
