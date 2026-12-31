@@ -179,11 +179,16 @@ pub(crate) fn emit(model: &ClassDiagram, font_size: f64) -> Result<String, Diagn
             push_node_line(&mut out, &sizes[index], allocation.node_colors[index]);
         }
     }
-    for index in 0..model.packages.len() {
-        if model.packages[index].parent.is_none() {
-            push_cluster(&mut out, index, model, &allocation, &sizes, font_size);
-        }
-    }
+    let (children, direct_nodes) = package_indices(model);
+    push_clusters(
+        &mut out,
+        model,
+        &allocation,
+        &sizes,
+        font_size,
+        &children,
+        &direct_nodes,
+    );
 
     // lines1: edges after all clusters, in the jar's ordered-link sequence; colors are
     // allocated per edge in that same order (four slots each, label slots included even
@@ -216,16 +221,30 @@ fn allocate(model: &ClassDiagram) -> Allocation {
     }
     let mut node_colors = vec![0; model.nodes.len()];
     let mut cluster_colors = vec![ClusterColors { frame: 0, title: 0 }; model.packages.len()];
-    for index in 0..model.packages.len() {
-        if model.packages[index].parent.is_none() {
-            allocate_package(
-                model,
-                index,
-                &mut counter,
-                &mut node_colors,
-                &mut cluster_colors,
-            );
+    let (children, direct_nodes) = package_indices(model);
+    // Pre-order DFS with an explicit stack (mirrors `layout_grouped`): depth is
+    // bounded only by the element budget, so recursion would overflow the stack
+    // on deeply nested packages. Pushing children in reverse keeps declaration
+    // order on pop, preserving the previous recursive allocation order.
+    let mut stack: Vec<usize> = model
+        .packages
+        .iter()
+        .enumerate()
+        .filter(|(_, package)| package.parent.is_none())
+        .map(|(index, _)| index)
+        .collect();
+    stack.reverse();
+    while let Some(index) = stack.pop() {
+        cluster_colors[index].frame = counter.value();
+        cluster_colors[index].title = counter.value();
+        // Note slots: allocated but never printed for class clusters.
+        for _ in 2..CLUSTER_COLORS {
+            counter.value();
         }
+        for &node_index in &direct_nodes[index] {
+            node_colors[node_index] = counter.value();
+        }
+        stack.extend(children[index].iter().copied().rev());
     }
     // Unpackaged root nodes, allocated after all clusters but printed before them.
     for (index, node) in model.nodes.iter().enumerate() {
@@ -240,30 +259,23 @@ fn allocate(model: &ClassDiagram) -> Allocation {
     }
 }
 
-/// One package: cluster colors, then its direct leaves, then nested packages.
-fn allocate_package(
-    model: &ClassDiagram,
-    index: usize,
-    counter: &mut ColorCounter,
-    node_colors: &mut [u32],
-    cluster_colors: &mut [ClusterColors],
-) {
-    cluster_colors[index].frame = counter.value();
-    cluster_colors[index].title = counter.value();
-    // Note slots: allocated but never printed for class clusters.
-    for _ in 2..CLUSTER_COLORS {
-        counter.value();
-    }
-    for (node_index, node) in model.nodes.iter().enumerate() {
-        if node.package == Some(index) {
-            node_colors[node_index] = counter.value();
+/// Parent→children package index and direct-node index, both in declaration
+/// order. Built once per traversal so package walks are O(n) instead of
+/// scanning every node/package at every level.
+fn package_indices(model: &ClassDiagram) -> (Vec<Vec<usize>>, Vec<Vec<usize>>) {
+    let mut children = vec![Vec::new(); model.packages.len()];
+    for (index, package) in model.packages.iter().enumerate() {
+        if let Some(parent) = package.parent {
+            children[parent].push(index);
         }
     }
-    for child in 0..model.packages.len() {
-        if model.packages[child].parent == Some(index) {
-            allocate_package(model, child, counter, node_colors, cluster_colors);
+    let mut direct_nodes = vec![Vec::new(); model.packages.len()];
+    for (index, node) in model.nodes.iter().enumerate() {
+        if let Some(package) = node.package {
+            direct_nodes[package].push(index);
         }
     }
+    (children, direct_nodes)
 }
 
 /// The jar's `getOrderedLinks`/`addLinkNew`: links sharing an unordered entity pair
@@ -298,38 +310,58 @@ fn ordered_relation_indices(relations: &[ClassRelation]) -> Vec<usize> {
     order
 }
 
-fn push_cluster(
+/// Emits top-level clusters and their nested packages in pre-order, using an
+/// explicit enter/exit stack (mirrors `layout_grouped`): depth is bounded only
+/// by the element budget, so recursion would overflow on deeply nested
+/// packages. Children are pushed in reverse so they emit in declaration order,
+/// and each `Exit` closes its cluster after its children, exactly as the
+/// previous recursive `push_cluster` did.
+fn push_clusters(
     out: &mut String,
-    index: usize,
     model: &ClassDiagram,
     allocation: &Allocation,
     sizes: &[Dimensions],
     font_size: f64,
+    children: &[Vec<usize>],
+    direct_nodes: &[Vec<usize>],
 ) {
-    let colors = allocation.cluster_colors[index];
-    out.push_str(&format!(
-        "subgraph cluster{frame}p0 {{label=\"\";subgraph cluster{frame} {{style=solid;color=\"{color}\";labeljust=\"c\";label=<<TABLE BGCOLOR=\"{title}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>;\n",
-        frame = colors.frame,
-        color = hex_color(colors.frame),
-        title = hex_color(colors.title),
-        width = trunc(font_metrics::measure_bold(&model.packages[index].label, font_size).width),
-        height = trunc(line_height(font_size) - CLUSTER_TITLE_HEIGHT),
-    ));
-    out.push_str(&format!(
-        "subgraph cluster{}p1 {{label=\"\";\n",
-        colors.frame
-    ));
-    for (node_index, node) in model.nodes.iter().enumerate() {
-        if node.package == Some(index) {
-            push_node_line(out, &sizes[node_index], allocation.node_colors[node_index]);
+    enum Frame {
+        Enter(usize),
+        Exit,
+    }
+    let mut stack: Vec<Frame> = model
+        .packages
+        .iter()
+        .enumerate()
+        .filter(|(_, package)| package.parent.is_none())
+        .map(|(index, _)| Frame::Enter(index))
+        .collect();
+    stack.reverse();
+    while let Some(frame) = stack.pop() {
+        match frame {
+            Frame::Exit => out.push_str("\n}}}\n"),
+            Frame::Enter(index) => {
+                let colors = allocation.cluster_colors[index];
+                out.push_str(&format!(
+                    "subgraph cluster{frame}p0 {{label=\"\";subgraph cluster{frame} {{style=solid;color=\"{color}\";labeljust=\"c\";label=<<TABLE BGCOLOR=\"{title}\" FIXEDSIZE=\"TRUE\" WIDTH=\"{width}\" HEIGHT=\"{height}\"><TR><TD></TD></TR></TABLE>>;\n",
+                    frame = colors.frame,
+                    color = hex_color(colors.frame),
+                    title = hex_color(colors.title),
+                    width = trunc(font_metrics::measure_bold(&model.packages[index].label, font_size).width),
+                    height = trunc(line_height(font_size) - CLUSTER_TITLE_HEIGHT),
+                ));
+                out.push_str(&format!(
+                    "subgraph cluster{}p1 {{label=\"\";\n",
+                    colors.frame
+                ));
+                for &node_index in &direct_nodes[index] {
+                    push_node_line(out, &sizes[node_index], allocation.node_colors[node_index]);
+                }
+                stack.push(Frame::Exit);
+                stack.extend(children[index].iter().copied().rev().map(Frame::Enter));
+            }
         }
     }
-    for child in 0..model.packages.len() {
-        if model.packages[child].parent == Some(index) {
-            push_cluster(out, child, model, allocation, sizes, font_size);
-        }
-    }
-    out.push_str("\n}}}\n");
 }
 
 fn push_node_line(out: &mut String, dimensions: &Dimensions, color: u32) {
@@ -1838,5 +1870,43 @@ mod tests {
                 "{name}: emitted DOT differs from reference"
             );
         }
+    }
+
+    #[test]
+    fn emit_deeply_nested_packages_is_iterative() {
+        // A small stack makes any recursion over the 10,000-level package tree
+        // overflow (allocation and cluster emission both used to recurse per
+        // level). The element budget admits 10,000 packages plus a node each,
+        // so emission must traverse iteratively. Color order pins the
+        // pre-order traversal: package k takes frame 6+5k and its node 10+5k.
+        let worker = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(|| {
+                let depth: usize = 10_000;
+                let model = ClassDiagram {
+                    nodes: (0..depth)
+                        .map(|k| node(&format!("C{k}"), &[], Some(k)))
+                        .collect(),
+                    packages: (0..depth)
+                        .map(|k| package(&format!("P{k}"), &format!("P{k}"), k.checked_sub(1)))
+                        .collect(),
+                    relations: Vec::new(),
+                    direction: GraphDirection::TopToBottom,
+                    notes: Vec::new(),
+                };
+                let dot = emit(&model, FONT_SIZE).unwrap();
+                assert_eq!(
+                    dot.matches("subgraph cluster").count(),
+                    3 * depth,
+                    "each package emits p0, inner and p1 subgraphs"
+                );
+                assert!(
+                    dot.contains("sh50005 [shape=rect"),
+                    "innermost node must carry color 10 + 5*9999"
+                );
+                assert!(dot.ends_with("\n}"));
+            })
+            .unwrap();
+        worker.join().expect("no stack overflow");
     }
 }

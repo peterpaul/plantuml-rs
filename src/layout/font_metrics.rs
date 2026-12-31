@@ -16,9 +16,9 @@
 //! and a row exists only for blocks the face's cmap maps.
 
 #![allow(dead_code)]
-// The dot-engine backend consumes this module once Tasks 6-7 land; until then only
-// tests exercise it, and the Bold/Italic tables stay unused because `measure` anchors
-// on the Regular face.
+// Consumed by the dot-engine class backend (`layout::dot_engine::class`):
+// `measure` anchors on the Regular face and `measure_bold` on Bold for cluster
+// titles; the Italic table is unused.
 
 /// Anchor metrics in device units at a given text size.
 pub(crate) struct AnchorMetrics {

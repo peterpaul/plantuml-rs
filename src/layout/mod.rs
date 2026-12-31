@@ -72,7 +72,8 @@ pub(crate) fn head(
     })
 }
 /// Arrowhead at `tip` with the same geometry as [`head`], oriented along `tangent` instead of
-/// a chord. Unused until the dot engine's spline arrowheads land.
+/// a chord. Unused: the dot engine draws spline arrowheads with its own probed
+/// constants in `layout::dot_engine::class` instead of these helpers.
 #[allow(dead_code)]
 pub(crate) fn head_tangent(
     scene: &mut Scene,
@@ -103,7 +104,8 @@ pub(crate) fn head_tangent(
     })
 }
 /// Ownership diamond with the same geometry as [`diamond`], oriented along `tangent` instead
-/// of a route chord. Unused until the dot engine's spline arrowheads land.
+/// of a route chord. Unused: the dot engine draws spline diamonds with its own
+/// probed constants in `layout::dot_engine::class` instead of these helpers.
 #[allow(dead_code)]
 pub(crate) fn diamond_tangent(
     scene: &mut Scene,

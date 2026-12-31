@@ -630,3 +630,45 @@ fn dot_mode_respects_limits() {
     .expect_err("small over-budget render must be rejected");
     assert_eq!(err.code, DiagnosticCode::ResourceLimit);
 }
+
+#[test]
+fn deeply_nested_packages_do_not_overflow_dot_mode() {
+    // Mirrors graph_groups.rs `deep_group_trees_are_iterative`: a small stack makes
+    // any recursion over the 10,000-level package tree overflow, so dot-mode
+    // allocation/emission must traverse packages with an explicit stack (the
+    // unit test `emit_deeply_nested_packages_is_iterative` proves `emit` itself
+    // handles this depth). The input is well inside the default element budget.
+    // graphviz-pure's own DOT parser has a fixed parse-stack depth and rejects
+    // nesting this deep with a `Syntax` diagnostic, so a successful render is
+    // impossible through the dependency; the regression here is that the
+    // pipeline returns that diagnostic instead of aborting on stack overflow.
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let depth: usize = 10_000;
+            let mut source = String::from("@startuml\n");
+            for k in 0..depth {
+                source.push_str(&format!("package P{k} {{\n"));
+                source.push_str(&format!("class C{k}\n"));
+            }
+            for _ in 0..depth {
+                source.push_str("}\n");
+            }
+            source.push_str("@enduml\n");
+            let result = render_dot(
+                &source,
+                &Options {
+                    layout: LayoutBackend::GraphvizDot,
+                    ..Options::default()
+                },
+            );
+            let err = result.expect_err("graphviz-pure cannot parse 10,000-deep nesting");
+            assert_eq!(
+                err.code,
+                DiagnosticCode::Syntax,
+                "unexpected diagnostic: {err}"
+            );
+        })
+        .unwrap();
+    worker.join().expect("no stack overflow");
+}

@@ -249,7 +249,8 @@ printed) → for each top-level package in declaration order: cluster +4 (frame 
 title BGCOLOR, noteTop, noteBottom), then its direct leaf nodes +1 each, then nested
 packages recursively → unpackaged root nodes +1 each (allocated after all clusters, but
 PRINTED before clusters) → edges +4 each (line color, label BGCOLOR, taillabel BGCOLOR,
-headlabel BGCOLOR — only the slots for present texts). Node uid = `sh{:04}` of its color;
+headlabel BGCOLOR — all four slots are allocated unconditionally, whether or not
+the corresponding text is present; absent texts simply emit no label). Node uid = `sh{:04}` of its color;
 cluster id = `cluster{color}`. Verified end-to-end on class-packages (nodes 10/11/16/21,
 clusters 6/12/17, edges from 22), mixed (root nodes 11/12 printed before cluster6), and
 class-routing (nodes 6–10, edges 11+).
@@ -357,7 +358,8 @@ Implemented in `src/layout/dot_engine/class.rs::layout` (wired from
   vector (this preserves the remaining curve shape; trimming the endpoint alone
   was 18 px off on `class-classes`). Filled heads (association/dependency) trim 5
   with a 9-back, ±4 polygon whose dip is the trimmed endpoint; hollow heads
-  (inheritance/realization, at the model's `to` end) trim 18 with an 18-back, ±6
+  (inheritance/realization, at the model's `to` end — or at the DOT start when the
+  arrow is reversed) trim 18 with an 18-back, ±6
   triangle; diamonds (composition/aggregation, at the DOT start) trim 12 with
   sides 6 back, ±4. These differ from `layout::head`/`diamond`/`head_tangent`/
   `diamond_tangent` (9/±4.5 and 14/±4), which are therefore left unused by this
@@ -395,9 +397,13 @@ Implemented in `src/layout/dot_engine/class.rs::layout` (wired from
   `Allocation` → `ResourceLimit`, everything else → `UnsupportedFeature`; malformed
   or unexpected JSON geometry is `UnsupportedFeature` rather than a panic. The
   six families' `Route::Spline` → `UnsupportedFeature("spline routes are not
-  implemented")` branches were already uniform and are unchanged; only the
-  `#[allow(dead_code)]` on `Route::Spline` was removed, since the dot engine now
-  constructs it.
+  implemented")` branches were already uniform and are unchanged, except the state
+  clip loop, which `continue`s past spline routes and lets the draw loop below
+  reject them (unreachable in practice: the orthogonal engine only emits
+  polylines). The `#[allow(dead_code)]` on `Route::Spline` was not removed: it
+  persists as `#[cfg_attr(not(feature = "dot-engine"), allow(dead_code))]` in
+  `src/layout/geometry.rs`, since the variant is constructed only under that
+  feature.
 
 ## Task 7 visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
 
