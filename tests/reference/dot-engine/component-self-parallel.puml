@@ -1,0 +1,8 @@
+@startuml
+[Worker] as W
+component Store
+W --> W : poll
+W --> Store : write
+W --> Store : retry
+Store --> W : ack
+@enduml

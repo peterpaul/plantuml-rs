@@ -1,0 +1,164 @@
+{
+  "source": "component-reverse.puml",
+  "source_sha256": "9cb39d0d6c8760a86ff39b373f3b0e95477992fd8c959e325fcd18375888b4d9",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Client",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 65.72,
+      "y": 7.0,
+      "width": 75.793,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "Server",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 132.61,
+      "width": 81.234,
+      "height": 47.609
+    },
+    {
+      "id": "ent0003",
+      "name": "Logger",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 60.82,
+      "y": 241.22,
+      "width": 83.593,
+      "height": 47.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            89.584,
+            59.547
+          ],
+          "segments": [
+            [
+              85.034,
+              68.697,
+              82.08,
+              74.85,
+              77.62,
+              84.61
+            ],
+            [
+              70.4,
+              100.39,
+              62.77,
+              118.41,
+              57.02,
+              132.31
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            124.735,
+            59.052
+          ],
+          "segments": [
+            [
+              130.625,
+              67.832,
+              133.61,
+              74.12,
+              136.62,
+              84.61
+            ],
+            [
+              152.39,
+              139.62,
+              129.02,
+              206.25,
+              113.86,
+              240.77
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "association",
+      "splines": [
+        {
+          "start": [
+            59.55,
+            180.55
+          ],
+          "segments": [
+            [
+              68.78,
+              198.43,
+              81.49,
+              223.07,
+              90.71,
+              240.94
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Client",
+      "x": 80.72,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Server",
+      "x": 22.0,
+      "y": 167.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Logger",
+      "x": 75.82,
+      "y": 275.753,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "response",
+      "x": 78.62,
+      "y": 99.105,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "traces",
+      "x": 142.67,
+      "y": 161.915,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+@startuml
+component "Edge & <Gateway>" as Edge
+[Queue]
+Edge --> [Queue] : enqueue <job> & more
+[Queue] ..> [Archive] : copy\nlater
+@enduml

@@ -1,0 +1,251 @@
+{
+  "source": "component-packages.puml",
+  "source_sha256": "7cb9e4321684c191c14c56dc29bf3ad64e519ce7a857f29efcf498c46e224968",
+  "nodes": [
+    {
+      "id": "ent0002",
+      "name": "Frontend.P",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 121.05,
+      "y": 218.609,
+      "width": 81.234,
+      "height": 47.609
+    },
+    {
+      "id": "ent0003",
+      "name": "Frontend.Api",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 154.67,
+      "y": 102.609,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0005",
+      "name": "Backend.Compiler",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 113.66,
+      "y": 368.219,
+      "width": 96.014,
+      "height": 47.609
+    },
+    {
+      "id": "ent0006",
+      "name": "Backend.E",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 119.5,
+      "y": 493.829,
+      "width": 84.338,
+      "height": 47.609
+    },
+    {
+      "id": "ent0007",
+      "name": "Driver",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 86.809,
+      "width": 77.331,
+      "height": 47.609
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0001",
+      "name": "Frontend",
+      "x": 103.67,
+      "y": 44.609,
+      "width": 117.99999999999999,
+      "height": 237.60999999999999
+    },
+    {
+      "id": "ent0004",
+      "name": "Backend",
+      "x": 97.67,
+      "y": 332.219,
+      "width": 127.99999999999999,
+      "height": 225.21999999999997
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk8",
+      "from": "ent0003",
+      "to": "ent0002",
+      "type": "association",
+      "splines": [
+        {
+          "start": [
+            162.61,
+            119.339
+          ],
+          "segments": [
+            [
+              162.46,
+              138.449,
+              162.07,
+              188.479,
+              161.84,
+              218.219
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0007",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            66.4,
+            134.819
+          ],
+          "segments": [
+            [
+              87.52,
+              158.449,
+              116.728,
+              191.132,
+              137.778,
+              214.682
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk10",
+      "from": "ent0002",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            161.67,
+            266.479
+          ],
+          "segments": [
+            [
+              161.67,
+              294.209,
+              161.67,
+              335.469,
+              161.67,
+              363.119
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0005",
+      "to": "ent0006",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            161.67,
+            416.279
+          ],
+          "segments": [
+            [
+              161.67,
+              438.379,
+              161.67,
+              466.419,
+              161.67,
+              488.489
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Build pipeline components",
+      "x": 27.387,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Frontend",
+      "x": 107.67,
+      "y": 61.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Backend",
+      "x": 101.67,
+      "y": 348.753,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Parser",
+      "x": 136.05,
+      "y": 253.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Source API",
+      "x": 127.263,
+      "y": 142.143,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Compiler",
+      "x": 128.66,
+      "y": 402.753,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Emitter",
+      "x": 134.5,
+      "y": 528.363,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Driver",
+      "x": 22.0,
+      "y": 121.343,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "run",
+      "x": 115.06,
+      "y": 185.104,
+      "font_size": 13.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "tokens",
+      "x": 162.67,
+      "y": 312.714,
+      "font_size": 13.0,
+      "owner": "lnk10"
+    },
+    {
+      "text": "ast",
+      "x": 162.67,
+      "y": 460.324,
+      "font_size": 13.0,
+      "owner": "lnk11"
+    }
+  ]
+}

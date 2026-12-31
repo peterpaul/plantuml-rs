@@ -67,6 +67,11 @@ pub struct ComponentLink {
     pub to: usize,
     pub kind: ComponentLinkKind,
     pub label: String,
+    /// The arrow was written in a reversed form (`<--`, `<..`), so `to` is the written
+    /// left-hand name. Semantic direction stays `from -> to`; the dot-engine backend
+    /// ranks the written left-hand name first. Added for PlantUML-compatible rank
+    /// order: exhaustive struct literals must set it.
+    pub reversed_arrow: bool,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }

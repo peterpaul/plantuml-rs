@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 12] = [
+const FIXTURES: [&str; 19] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -16,6 +16,13 @@ const FIXTURES: [&str; 12] = [
     "state-pseudostates",
     "state-composites",
     "state-declaration-order",
+    "component-basic",
+    "component-packages",
+    "component-topology",
+    "component-aliases",
+    "component-labels",
+    "component-reverse",
+    "component-self-parallel",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
@@ -599,25 +606,39 @@ fn assert_geometry(name: &str) {
     let ours = doc(&ours_bytes);
     let theirs = doc(&theirs_bytes);
     let state = is_state(name);
+    let is_component = name.starts_with("component-");
     assert_rects_equal(
-        &our_rects(&ours, if state { "state" } else { "class" }),
+        &our_rects(
+            &ours,
+            if state {
+                "state"
+            } else if is_component {
+                "component"
+            } else {
+                "class"
+            },
+        ),
         &ref_rects(&theirs),
         "node rects",
     );
+    // Component packages use the class package-tab cluster rendering.
     assert_rects_equal(
         &our_clusters(&ours, state),
         &ref_clusters(&theirs, state),
         "cluster frames",
     );
-    // Pseudostate glyphs (state fixtures only): class references carry icon
-    // ellipses (visibility circles) that the class path draws as other primitives.
-    if state {
+    // Glyph ellipses: state pseudostates and component lollipop interfaces.
+    // (Class references carry icon ellipses that the class path draws as other
+    // primitives, so class fixtures are excluded.)
+    if state || is_component {
         assert_multiset_close(
             &ellipses(&ours),
             &ellipses(&theirs),
             ellipse_close,
             "ellipses",
         );
+    }
+    if state {
         assert_rects_equal(&our_bars(&ours), &ref_bars(&theirs), "fork/join bars");
     }
     let (ours_splines, theirs_splines) = (our_splines(&ours), ref_splines(&theirs));
@@ -892,4 +913,47 @@ fn composite_depth_beyond_the_limit_is_rejected() {
     )
     .expect_err("17-level composite nesting must be rejected");
     assert_eq!(err.code, DiagnosticCode::ResourceLimit);
+}
+
+#[test]
+fn deeply_nested_component_packages_do_not_overflow_dot_mode() {
+    // Component packages are flat in the frontend: a second nested `package`
+    // is rejected with UnsupportedFeature before any backend runs. On a
+    // 256 KB stack the pipeline must return that clean diagnostic rather
+    // than overflow, and dot-engine allocation/emission iterate packages
+    // with plain loops (the unit test `emit_many_packages_is_iterative`
+    // proves `emit` itself handles 10,000 packages at this stack size).
+    let worker = std::thread::Builder::new()
+        .stack_size(256 * 1024)
+        .spawn(|| {
+            let depth: usize = 10_000;
+            let mut source = String::from("@startuml\n");
+            for k in 0..depth {
+                source.push_str(&format!("package P{k} {{\n"));
+                source.push_str(&format!("component C{k}\n"));
+            }
+            for _ in 0..depth {
+                source.push_str("}\n");
+            }
+            source.push_str("@enduml\n");
+            let result = render_dot(
+                &source,
+                &Options {
+                    layout: LayoutBackend::GraphvizDot,
+                    ..Options::default()
+                },
+            );
+            let err = result.expect_err("nested component packages must be rejected");
+            assert!(
+                matches!(
+                    err.code,
+                    DiagnosticCode::Syntax
+                        | DiagnosticCode::ResourceLimit
+                        | DiagnosticCode::UnsupportedFeature
+                ),
+                "unexpected diagnostic: {err}"
+            );
+        })
+        .unwrap();
+    worker.join().expect("no stack overflow");
 }

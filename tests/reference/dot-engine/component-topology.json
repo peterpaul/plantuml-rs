@@ -1,0 +1,227 @@
+{
+  "source": "component-topology.puml",
+  "source_sha256": "7d4b12f64a607cf1bd3dae993e1526d41264f3aa617081d238d9833a0d8d95b7",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "North",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 107.89,
+      "y": 7.0,
+      "width": 74.234,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "East",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 132.61,
+      "width": 68.014,
+      "height": 47.609
+    },
+    {
+      "id": "ent0003",
+      "name": "South",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 106.71,
+      "y": 258.22,
+      "width": 76.586,
+      "height": 47.609
+    },
+    {
+      "id": "ent0004",
+      "name": "Island",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 217.33,
+      "y": 7.0,
+      "width": 77.358,
+      "height": 47.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            125.45,
+            55.06
+          ],
+          "segments": [
+            [
+              106.85,
+              77.16,
+              82.27,
+              106.385,
+              63.7,
+              128.445
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            60.57,
+            180.67
+          ],
+          "segments": [
+            [
+              79.16,
+              202.77,
+              103.752,
+              231.983,
+              122.312,
+              254.053
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            158.42,
+            257.76
+          ],
+          "segments": [
+            [
+              163.07,
+              248.78,
+              167.88,
+              238.27,
+              171.01,
+              228.22
+            ],
+            [
+              183.65,
+              187.53,
+              181.09,
+              175.11,
+              178.01,
+              132.61
+            ],
+            [
+              176.45,
+              111.11,
+              177.4,
+              105.2,
+              171.01,
+              84.61
+            ],
+            [
+              167.88,
+              74.56,
+              165.369,
+              68.49,
+              160.719,
+              59.51
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            145.01,
+            54.81
+          ],
+          "segments": [
+            [
+              145.01,
+              102.28,
+              145.01,
+              205.65,
+              145.01,
+              253.08
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "North",
+      "x": 122.89,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "East",
+      "x": 22.0,
+      "y": 167.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "South",
+      "x": 121.71,
+      "y": 292.753,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Island",
+      "x": 232.33,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "ne",
+      "x": 100.23,
+      "y": 99.105,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "es",
+      "x": 100.23,
+      "y": 224.715,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "sn",
+      "x": 181.53,
+      "y": 161.915,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "skip",
+      "x": 146.01,
+      "y": 161.915,
+      "font_size": 13.0,
+      "owner": "lnk8"
+    }
+  ]
+}

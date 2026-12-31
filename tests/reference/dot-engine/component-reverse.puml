@@ -1,0 +1,8 @@
+@startuml
+component Client
+component Server
+component Logger
+Client <-- Server : response
+Client <.. Logger : traces
+Server -- Logger
+@enduml

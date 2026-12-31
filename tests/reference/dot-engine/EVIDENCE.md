@@ -540,6 +540,129 @@ the same two-pass sort within their cluster.
 - Region syntax, history pseudostates and entry/exit stereotypes are rejected
   by the frontend with `UnsupportedFeature` before any backend runs.
 
+## Component-diagram probes — svek component DOT and scene geometry (probed 2026-12-31)
+
+Method: the seven acceptance inputs (`component-basic`, `component-packages`,
+`component-topology`, `component-aliases`, `component-labels`,
+`component-reverse`, `component-self-parallel`) plus ad-hoc probes
+(`q-order-bracket*`, `q-iface-*`, `p-stereo*`, `r-iface-two*`, `s-iface-*`,
+`t-*`) run through `tools/dot_engine_reference.py` with the pinned jar/JDK/
+`dot` 16.1.2 (scratch outputs outside the repository, `--no-evidence`). Every
+value below was verified numerically against the generated `.dot`/`.svg`
+files; the emitter in `src/layout/dot_engine/component.rs` reproduces them,
+and `component_fixture_dot_equality` pins all seven fixtures byte-for-byte
+after `normalize_dot`.
+
+### Header, node shapes and interiors
+
+Header lines are identical to class/state: `digraph unix {`,
+`nodesep=0.486111;`, `ranksep=0.833333;`, `remincross=true;`,
+`searchsize=500;`, plus `rankdir=LR;` only for `left to right direction`.
+Node attribute sets, by kind:
+
+| Kind | DOT | Size (px) |
+| --- | --- | --- |
+| Component | `shape=rect,label="",color="#......"` | width `max_line_width + 40`, height `30 + lines × lineH(14)` (47.609375 for one line, 65.21875 for two) |
+| Lollipop interface | `shape=plaintext,label=<<TABLE …>>` (no `color`, `width` or `height`) | 3×3 table: top/bottom middle cell `WIDTH="1.0" HEIGHT="17.609375"`, middle row side cells `WIDTH=max((label_width − 18)/2, 0.5) HEIGHT="1.0"`, centre `BGCOLOR="#......" FIXEDSIZE="TRUE" WIDTH="18.0" HEIGHT="18.0" PORT="h"`; plaintext node ends with an extra blank line |
+
+Component interior (scene mapping, probed on all fixtures): label lines at
+`rect.x + 15`, first baseline `rect.y + 34.534`, stepping one line height
+(17.609375) per line. Header icon: body 15×10 at `(right − 20, top + 5)`,
+two tabs 4×2 at `(body.x − 2, body.y + 2)` and `(body.x − 2, body.y + 6)`,
+all filled with the node fill.
+
+Interface interior: a 16×16 ellipse centred on the plaintext node box, and
+the label centred horizontally on the box, first baseline `centre_y + 31.533`.
+Every incident edge uses the `:h` port on the interface end, on either side
+(`sh0011:h->sh0010`, `sh0010->sh0011:h`). Interface ink counts as "other"
+ink in `extract_placed` (package frames also count as other ink, margin 6);
+no acceptance fixture has an interface as the topmost ink, so the plaintext
+table's extra height above the ellipse is not exercised by the parity tier.
+
+### Links
+
+Every link emits exactly
+`shNNNN->shMMMM[arrowtail=none,arrowhead=none,minlen=1,color="#......"]`
+plus an optional label TABLE; no `tailport`/`headport` (except the interface
+`:h` ports), no cardinalities, no `style`. DOT start is the *written*
+left-hand name: for a reversed arrow (`<--`, `<..`) the model's `to` is the
+written left-hand name, so the filled head lands at the DOT start (probed:
+`component-reverse`, where the polygon sits on the first spline point). The
+model therefore records `ComponentLink::reversed_arrow`, plumbed from the
+frontend like `ClassRelation::reversed_arrow`. Label TABLE: size 13, margin 1
+(6 for self-loops), `WIDTH = trunc(max_line_width + 2·margin)`,
+`HEIGHT = trunc(lineH(13) × lines + 2·margin)` (multi-line: widest line /
+line count, probed `"copy\nlater"` → 29×34). Scene labels use the state
+per-line rule (each line centred in the float box, first baseline
+`box_top + margin + (2576−450)/2048·13`, stepping one line height), which
+reproduces the single-line class rule. Dashed: `..>` and `..` only;
+filled head at the model's `to` end for `-->`/`..>`.
+
+### Color allocation, package structure and node order
+
+Counter starts at 1; first `value()` = 2. Order: root cluster +4 (never
+printed) → packages in declaration order (frame, title, two reserved colors,
+then direct nodes in model order) → unpackaged root nodes → edges +4 each
+(line, label, tail, head slots, allocated unconditionally). Emission prints
+unpackaged root nodes first, then package clusters, then edges. Packages use
+the class `p0`/`p1` protection wrappers with a bold title
+(`WIDTH=trunc(measure_bold(label, 14))`, `HEIGHT=12`). Packages are flat
+(no parent field); emission and allocation iterate with plain loops.
+
+Node order is **first-mention (model) order** throughout — unlike state
+diagrams there is no two-pass explicit-first rule (probes `q-order-bracket`:
+`[A] --> [B]` then `[Worker] as W` then `component Store` emits A, B, Worker,
+Store; `q-order-bracket2` emits Store, A, B, Worker). No frontend plumbing
+was needed.
+
+### Known gaps / probed quirks (gated with `UnsupportedFeature`)
+
+- Graph notes and non-default diagram font sizes return `UnsupportedFeature`
+  in dot mode (same convention as class/state).
+- Stereotypes (`<<name>>`) change box sizing and interior alignment in
+  ways not reproduced here (e.g. `Foo <<stereo>>` is 96.482×65.219 with the
+  name centred on the stereotype, not left-aligned at +15), so `emit`
+  rejects any node with a stereotype.
+- Interface quirks: a lone interface self-loop becomes a class box in the
+  jar, and parallel links between one unordered pair switch an interface to
+  an 18×18 `shape=rect` node without `:h` ports (probed `s-iface-self`,
+  `t-two-identical`). `emit` rejects interface self-loops and parallel
+  links to an interface rather than reproducing the incompletely probed
+  trigger. Multi-line interface labels are likewise rejected.
+- Interface bodies, ports and sockets have no model representation; the
+  frontend rejects them (`{`/`}` tokens, decorated `--o` links) before any
+  backend runs.
+- Bare identifiers used only as link endpoints (`A --> B`) are lollipops in
+  the jar but are `UnknownIdentifier` for this frontend unless declared, so
+  that jar behaviour is unreachable through the model.
+
+## Component visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
+
+Method: built `cargo build --release --features cli,dot-engine`, rendered all
+seven acceptance fixtures with `--layout dot`, rasterized both sides with
+`rsvg-convert` 2.63.5, and compared ink masks (opaque pixels below the
+background threshold, transparent reference background excluded) plus
+side-by-side inspection.
+
+- Ink IoU (ours vs reference, top-left cropped to the reference size):
+  `component-basic` 69.7%, `component-packages` 74.3%,
+  `component-topology` 81.2%, `component-aliases` 89.9%,
+  `component-labels` 88.3%, `component-reverse` 85.2%,
+  `component-self-parallel` 84.5%.
+- Node ink positions agree to ≤0.01 px (e.g. `component-basic` first box:
+  ours `x=126.27 y=45.61 104.59×47.61`, reference `x=126.26 y=45.609
+  104.586×47.609`); the lower IoU comes from presentation (stroke colour,
+  fill, font rendering) and our scene bounds carrying ~10 px of extra
+  right/bottom padding beyond the ink — the same padding class/state
+  renders carry. Geometry parity is the `geometry_equality` tier's claim,
+  not this one.
+- Side-by-side inspection of `component-packages` confirms package frames
+  with tabs, the lollipop interface, header icons, edge labels and arrow
+  directions all in the reference places. The reference raster shows no
+  package frames because they are light strokes on a transparent
+  background rendered against black; our opaque white background shows
+  them as intended.
+
 ## State visual tier — dot-mode SVGs vs reference SVGs (2026-12-31)
 
 Method: rendered all six fixtures through the dot-engine backend
@@ -615,3 +738,14 @@ asserted because `Scene::centre_titles` centres on our canvas, not the jar's.
 - Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
 - Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `355f19271ff1ae728ab9b5d8c63ecaf9d5d47f4f` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
 - Generated by `tools/dot_engine_reference.py` on 2026-12-31 10:26 UTC
+
+## Generation record — 2026-12-31 13:29 UTC
+
+- Inputs: tests/reference/dot-engine/component-basic.puml, tests/reference/dot-engine/component-packages.puml, tests/reference/dot-engine/component-topology.puml, tests/reference/dot-engine/component-aliases.puml, tests/reference/dot-engine/component-labels.puml, tests/reference/dot-engine/component-reverse.puml, tests/reference/dot-engine/component-self-parallel.puml
+- Input SHA-256: `component-basic.puml` = `9f129390d55fc398d42f4baad40699f87e3326f911642f1c5d6f2cc0aa60228a`, `component-packages.puml` = `7cb9e4321684c191c14c56dc29bf3ad64e519ce7a857f29efcf498c46e224968`, `component-topology.puml` = `7d4b12f64a607cf1bd3dae993e1526d41264f3aa617081d238d9833a0d8d95b7`, `component-aliases.puml` = `273faa18e6527142fc77b1b0ac16b5f68966aab9832e20779fc1b148db016ed2`, `component-labels.puml` = `bfe0270083c8300e562f98674b11ca3a531e1f4aacf258bbbd79d70eba68203d`, `component-reverse.puml` = `9cb39d0d6c8760a86ff39b373f3b0e95477992fd8c959e325fcd18375888b4d9`, `component-self-parallel.puml` = `f8424790b896f1f443edc90a5e2194a34dd48b6ea851e1c0a707d08d456cf6b2`
+- plantuml.jar SHA-256: `e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686` (verified before run)
+- GRAPHVIZ_DOT: `/opt/homebrew/bin/dot` — dot - graphviz version 16.1.2 (20261121.0218) — SHA-256 `ec1c4d4a212fad1880bcfeef5ab0f7516cce4149d57038559e0935f75348a6ed`
+- JDK: `/opt/homebrew/opt/openjdk@21/bin/java` — openjdk version "21.0.13.1" 2026-11-17
+- Bounder mechanism: driver-forced `StringBounderEmbeddedFont(FileFormat.SVG)` (see the seam section above)
+- Driver revision: `tools/dot_engine_reference/ReferenceDriver.java` at git `6e01f7774485bde18d4df23e638589aa55f4340f` (dirty: yes), SHA-256 `f93803412e85e07d6b8a272c4d8117ab006be835d4a32e2444e5f56f3c35bb9a`
+- Generated by `tools/dot_engine_reference.py` on 2026-12-31 13:29 UTC

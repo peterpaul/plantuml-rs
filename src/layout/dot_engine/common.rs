@@ -697,7 +697,10 @@ pub(crate) fn trim_spline(
     let start_len = match start_marker {
         Some(Marker::Diamond) => Some(DIAMOND_LENGTH),
         Some(Marker::HollowHead) => Some(HOLLOW_HEAD_LENGTH),
-        _ => None,
+        // Component reversed arrows carry a filled head at the DOT start, trimmed
+        // by its dip like a filled head at the end.
+        Some(Marker::FilledHead) => Some(FILLED_HEAD_DIP),
+        None => None,
     };
     if let Some(length) = start_len {
         start = shift_point(start, dir_start, length);
@@ -800,6 +803,11 @@ pub(crate) enum FamilyStyle {
     /// label box and the block vertically centred on the single-line baseline, so a
     /// single-line label lands exactly where the class rule places it.
     State,
+    /// Component: class-style package-tab clusters (bold left-aligned title), with
+    /// edge labels drawn per line like [`FamilyStyle::State`] — probed on
+    /// `component-labels`, whose two-line label steps one line height per line
+    /// with each line centred in the label box.
+    Component,
 }
 
 /// A placed edge's family-supplied inputs: the shared renderer draws the spline, the
@@ -857,7 +865,7 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
     for (index, (cluster, info)) in placed.clusters.iter().zip(clusters).enumerate() {
         scene.with_owner(Owner::Group(index), |scene| {
             match style {
-                FamilyStyle::Class => {
+                FamilyStyle::Class | FamilyStyle::Component => {
                     let header_width =
                         font_metrics::measure_bold(info.label, font_size).width + 12.0;
                     let header = Bounds {
@@ -945,6 +953,9 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
             if let Some(Marker::HollowHead) = info.start_marker {
                 hollow_head(scene, start_tip, dir_start)?;
             }
+            if let Some(Marker::FilledHead) = info.start_marker {
+                filled_head(scene, start_tip, dir_start)?;
+            }
             if let Some(Marker::FilledHead) = info.end_marker {
                 filled_head(scene, end_tip, dir_end)?;
             }
@@ -968,7 +979,7 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
                             let top = baseline - text::measure(&label_m, text)?.ascent;
                             text::draw(scene, &label_m, text, rect.x + margin, top)
                         }
-                        FamilyStyle::State => {
+                        FamilyStyle::State | FamilyStyle::Component => {
                             // Probed against the pinned jar (see EVIDENCE.md): every line is
                             // centred in the float label box (`max line width + 2·margin`),
                             // and the first baseline sits `margin + this` below the box top,

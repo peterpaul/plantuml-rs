@@ -1,0 +1,16 @@
+@startuml
+title Build pipeline components
+package Frontend {
+[Parser] as P
+interface "Source API" as Api
+}
+package Backend {
+component Compiler
+[Emitter] as E
+}
+[Driver]
+Api -- P
+Driver --> P : run
+P --> Compiler : tokens
+Compiler --> E : ast
+@enduml

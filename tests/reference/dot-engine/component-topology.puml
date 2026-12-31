@@ -1,0 +1,10 @@
+@startuml
+component North
+component East
+component South
+component Island
+North --> East : ne
+East --> South : es
+South --> North : sn
+North ..> South : skip
+@enduml

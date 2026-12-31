@@ -1,0 +1,131 @@
+{
+  "source": "component-labels.puml",
+  "source_sha256": "bfe0270083c8300e562f98674b11ca3a531e1f4aacf258bbbd79d70eba68203d",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Edge",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 161.413,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "Queue",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 46.69,
+      "y": 132.61,
+      "width": 82.034,
+      "height": 47.609
+    },
+    {
+      "id": "ent0004",
+      "name": "Archive",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 44.37,
+      "y": 274.22,
+      "width": 86.683,
+      "height": 47.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            87.71,
+            55.06
+          ],
+          "segments": [
+            [
+              87.71,
+              77.16,
+              87.71,
+              105.21,
+              87.71,
+              127.27
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            87.71,
+            180.47
+          ],
+          "segments": [
+            [
+              87.71,
+              206.34,
+              87.71,
+              243.06,
+              87.71,
+              268.94
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Edge & <Gateway>",
+      "x": 22.0,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Queue",
+      "x": 61.69,
+      "y": 167.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Archive",
+      "x": 59.37,
+      "y": 308.753,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "enqueue <job> & more",
+      "x": 88.71,
+      "y": 99.105,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "copy",
+      "x": 88.71,
+      "y": 224.715,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "later",
+      "x": 89.795,
+      "y": 241.067,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

@@ -385,6 +385,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             to,
             kind: link.kind,
             label: link.label,
+            reversed_arrow: link.reverse,
             span: link.line.span,
             context: link.line.context,
         });
@@ -448,6 +449,7 @@ mod tests {
             to,
             kind: ComponentLinkKind::Directed,
             label: String::new(),
+            reversed_arrow: false,
             span: span.clone(),
             context: vec![crate::DiagnosticContext {
                 message: "included".into(),

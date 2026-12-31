@@ -1,0 +1,14 @@
+@startuml
+title Order processing components
+component "Public API" as API
+[Worker] as W
+component Store
+[Audit Log]
+API --> W : submit
+W ..> Store : persist
+API --> W : retry
+W --> W : poll
+Store <.. [Audit Log] : reads
+API -- [Audit Log]
+API .. Store : health
+@enduml
