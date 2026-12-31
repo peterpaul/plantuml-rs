@@ -67,14 +67,14 @@ fn dot_backend_renders_state_diagrams() {
 #[cfg(feature = "dot-engine")]
 #[test]
 fn dot_backend_stub_diagnostic() {
-    // Families without a dot layout yet (component here) still report the
+    // Families without a dot layout yet (c4 here) still report the
     // not-yet-implemented stub diagnostic from layout.
     let options = Options {
         layout: LayoutBackend::GraphvizDot,
         ..Options::default()
     };
     let err = plantuml_rs::render_svg(
-        "@startuml\ncomponent A\ncomponent B\nA --> B\n@enduml",
+        "@startuml\n!include <C4/C4_Context>\ntitle Stub check\nPerson(user, \"User\")\n@enduml",
         &options,
     )
     .unwrap_err();
