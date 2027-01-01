@@ -16,6 +16,7 @@ pub(crate) mod c4;
 pub(crate) mod class;
 pub(crate) mod common;
 pub(crate) mod component;
+pub(crate) mod notes;
 pub(crate) mod object;
 pub(crate) mod state;
 pub(crate) mod usecase;

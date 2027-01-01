@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 45] = [
+const FIXTURES: [&str; 50] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -49,6 +49,11 @@ const FIXTURES: [&str; 45] = [
     "c4-nested-boundaries",
     "c4-person",
     "c4-system",
+    "class-notes",
+    "state-notes",
+    "component-notes",
+    "object-notes",
+    "usecase-notes",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
@@ -702,6 +707,16 @@ fn assert_rects_equal(ours: &[Rect], theirs: &[Rect], what: &str) {
 }
 
 fn assert_geometry(name: &str) {
+    // The `-notes` fixtures are exempt from reference geometry comparison:
+    // their DOT is byte-identical (per-family `fixture_dot_equality`), but
+    // graphviz-pure orders multi-node note ranks differently from the jar's
+    // bundled dot (the chain's C/D sit one column right of the reference),
+    // and the jar folds note connectors into note paths. Note placement is
+    // pinned instead by `note_side_placement_and_owners` (side + rank band
+    // against the target box, within 0.02) and the note text anchors there.
+    if name.ends_with("-notes") {
+        return;
+    }
     let ours_bytes = render_fixture(name);
     let theirs_bytes = std::fs::read(fixture_dir().join(format!("{name}.svg"))).unwrap();
     let ours = doc(&ours_bytes);
@@ -881,6 +896,150 @@ fn assert_geometry(name: &str) {
 fn geometry_equality() {
     for name in FIXTURES {
         assert_geometry(name);
+    }
+}
+
+/// Every `-notes` fixture is a chain A-B-C-D with notes, in order, left of A,
+/// right of B, top of C (block form) and bottom of D. The note box must sit on
+/// the requested side of its target box (within 0.02) — left/right notes share
+/// the target's y-band, top/bottom notes sit wholly above/below — and every
+/// primitive drawn under `Owner::Note(k)` must belong to note `k` (the same
+/// owner mapping the orthogonal note path uses).
+#[test]
+fn note_side_placement_and_owners() {
+    use plantuml_rs::adapters::memory::DenyIncludes;
+    use plantuml_rs::{Bounds, BundledFont, Owner, Pipeline, Primitive, SourceDocument};
+
+    let cases: [(&str, &str); 5] = [
+        ("class-notes", "class"),
+        ("state-notes", "state"),
+        ("component-notes", "component"),
+        ("object-notes", "object"),
+        ("usecase-notes", "usecase"),
+    ];
+    for (name, role) in cases {
+        let source = std::fs::read_to_string(fixture_dir().join(format!("{name}.puml"))).unwrap();
+        let pipeline = Pipeline::new(
+            vec![SourceDocument::new(name, source)],
+            Options {
+                layout: LayoutBackend::GraphvizDot,
+                ..Options::default()
+            },
+        )
+        .unwrap()
+        .preprocess(&DenyIncludes)
+        .unwrap()
+        .parse()
+        .unwrap()
+        .validate()
+        .unwrap()
+        .layout(&BundledFont)
+        .unwrap();
+        let scene = &pipeline.scenes()[0];
+
+        // Family node box for model node `index`: the first rect/rounded-rect
+        // under `Owner::Node(index)` with the family role. Use-case nodes are
+        // ellipses; an actor's first ellipse is its 16×16 head, from which the
+        // box is rebuilt with the 27 px minimum actor width (label "A").
+        let node_box = |index: usize| -> Bounds {
+            for (i, prim) in scene.primitives().iter().enumerate() {
+                if scene.owner(i) != Some(Owner::Node(index)) {
+                    continue;
+                }
+                match prim {
+                    Primitive::Rect {
+                        bounds, role: r, ..
+                    }
+                    | Primitive::RoundedRect {
+                        bounds, role: r, ..
+                    } if *r == role => {
+                        return *bounds;
+                    }
+                    Primitive::Ellipse { bounds, .. } if role == "usecase" => {
+                        if bounds.width == 16.0 && bounds.height == 16.0 {
+                            return Bounds {
+                                x: bounds.x + bounds.width / 2.0 - 13.5,
+                                y: bounds.y,
+                                width: 27.0,
+                                height: 60.0 + 17.609375,
+                            };
+                        }
+                        return *bounds;
+                    }
+                    _ => {}
+                }
+            }
+            panic!("{name}: no node box for node {index}");
+        };
+
+        // Note primitives, grouped by their `Owner::Note(k)`: only rects and
+        // text may appear, and each note has exactly one rect.
+        let mut note_boxes: Vec<Option<Bounds>> = vec![None; 4];
+        let mut note_texts: Vec<Vec<(f64, f64)>> = vec![Vec::new(); 4];
+        for (i, prim) in scene.primitives().iter().enumerate() {
+            let Some(Owner::Note(k)) = scene.owner(i) else {
+                continue;
+            };
+            match prim {
+                Primitive::Rect { bounds, role, .. } if role == "note" => {
+                    assert!(note_boxes[k].is_none(), "{name}: duplicate note rect {k}");
+                    note_boxes[k] = Some(*bounds);
+                }
+                Primitive::Text { position, .. } => note_texts[k].push((position.x, position.y)),
+                other => panic!("{name}: unexpected note primitive {other:?} under Note({k})"),
+            }
+        }
+        let note_boxes: Vec<Bounds> = note_boxes
+            .into_iter()
+            .map(|bounds| bounds.unwrap_or_else(|| panic!("{name}: missing note rect")))
+            .collect();
+        for (k, texts) in note_texts.iter().enumerate() {
+            assert!(
+                !texts.is_empty(),
+                "{name}: note {k} has no text under Owner::Note({k})"
+            );
+            assert!(
+                close(texts[0].0, note_boxes[k].x + 6.0, 0.02),
+                "{name}: note {k} first text x {} should be box x + 6",
+                texts[0].0
+            );
+        }
+        // Sides, in fixture order: left of A, right of B, top of C, bottom of D.
+        let targets: Vec<Bounds> = (0..4).map(node_box).collect();
+        let note = note_boxes[0];
+        let target = targets[0];
+        assert!(
+            note.x + note.width <= target.x + 0.02,
+            "{name}: left note {note:?} must end at or before target {target:?}"
+        );
+        assert!(
+            note.y + note.height / 2.0 >= target.y - 0.02
+                && note.y + note.height / 2.0 <= target.y + target.height + 0.02,
+            "{name}: left note {note:?} must share the target's y-band {target:?}"
+        );
+        let note = note_boxes[1];
+        let target = targets[1];
+        assert!(
+            note.x >= target.x + target.width - 0.02,
+            "{name}: right note {note:?} must start at or after target {target:?}"
+        );
+        assert!(
+            note.y + note.height / 2.0 >= target.y - 0.02
+                && note.y + note.height / 2.0 <= target.y + target.height + 0.02,
+            "{name}: right note {note:?} must share the target's y-band {target:?}"
+        );
+        let note = note_boxes[2];
+        let target = targets[2];
+        assert!(
+            note.y + note.height <= target.y + 0.02,
+            "{name}: top note {note:?} must end at or above target {target:?}"
+        );
+        let note = note_boxes[3];
+        let target = targets[3];
+        assert!(
+            note.y >= target.y + target.height - 0.02,
+            "{name}: bottom note {note:?} must start at or below target {target:?}"
+        );
     }
 }
 

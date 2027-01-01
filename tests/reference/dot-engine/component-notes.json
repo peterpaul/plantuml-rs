@@ -1,0 +1,273 @@
+{
+  "source": "component-notes.puml",
+  "source_sha256": "1a6272efd31022acaed0035601ddfa3b2556d531d550db40fba53e3e8c35b8bc",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 107.96,
+      "y": 45.609,
+      "width": 49.338,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 107.96,
+      "y": 153.219,
+      "width": 49.338,
+      "height": 47.609
+    },
+    {
+      "id": "ent0003",
+      "name": "C",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 159.57,
+      "y": 260.829,
+      "width": 50.11,
+      "height": 47.609
+    },
+    {
+      "id": "ent0004",
+      "name": "D",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 159.57,
+      "y": 368.439,
+      "width": 50.11,
+      "height": 47.609
+    },
+    {
+      "id": "ent0009",
+      "name": "GMN8",
+      "kind": "entity",
+      "shape": "path",
+      "x": 6.0,
+      "y": 56.239,
+      "width": 101.65,
+      "height": 26.351999999999997
+    },
+    {
+      "id": "ent0012",
+      "name": "GMN11",
+      "kind": "entity",
+      "shape": "path",
+      "x": 316.03,
+      "y": 163.849,
+      "width": 75.20300000000003,
+      "height": 26.352000000000004
+    },
+    {
+      "id": "ent0015",
+      "name": "GMN14",
+      "kind": "entity",
+      "shape": "path",
+      "x": 192.52,
+      "y": 155.669,
+      "width": 88.22200000000001,
+      "height": 104.83000000000001
+    },
+    {
+      "id": "ent0018",
+      "name": "GMN17",
+      "kind": "entity",
+      "shape": "path",
+      "x": 139.8,
+      "y": 416.239,
+      "width": 89.65599999999998,
+      "height": 86.16200000000003
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            132.63,
+            93.589
+          ],
+          "segments": [
+            [
+              132.63,
+              111.199,
+              132.63,
+              130.309,
+              132.63,
+              147.899
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            144.04,
+            201.199
+          ],
+          "segments": [
+            [
+              152.71,
+              218.809,
+              162.372,
+              238.434,
+              171.032,
+              256.024
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            184.63,
+            308.809
+          ],
+          "segments": [
+            [
+              184.63,
+              326.419,
+              184.63,
+              345.529,
+              184.63,
+              363.119
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0002",
+      "to": "ent0012",
+      "type": "association",
+      "splines": [
+        {
+          "start": [
+            151.7,
+            152.969
+          ],
+          "segments": [
+            [
+              162.25,
+              141.629,
+              176.4,
+              129.279,
+              192.13,
+              123.219
+            ],
+            [
+              229.04,
+              109.009,
+              243.57,
+              110.809,
+              281.13,
+              123.219
+            ],
+            [
+              305.24,
+              131.189,
+              327.87,
+              150.619,
+              341.23,
+              163.809
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Component notes",
+      "x": 140.12,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 122.96,
+      "y": 80.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 122.96,
+      "y": 187.753,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "C",
+      "x": 174.57,
+      "y": 295.363,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "D",
+      "x": 174.57,
+      "y": 402.973,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "left note",
+      "x": 12.0,
+      "y": 74.734,
+      "font_size": 13.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "right note",
+      "x": 322.03,
+      "y": 182.344,
+      "font_size": 13.0,
+      "owner": "ent0012"
+    },
+    {
+      "text": "top line one",
+      "x": 198.52,
+      "y": 174.164,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "top line two",
+      "x": 198.52,
+      "y": 190.516,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "bottom note",
+      "x": 145.8,
+      "y": 494.544,
+      "font_size": 13.0,
+      "owner": "ent0018"
+    }
+  ]
+}

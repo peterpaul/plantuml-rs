@@ -1,0 +1,273 @@
+{
+  "source": "state-notes.puml",
+  "source_sha256": "e70e8baef8ddbcae2d2bbd5ffb9e30c30b924d9052675eebc0abe7da9594cc94",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 108.63,
+      "y": 45.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 108.63,
+      "y": 155.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0003",
+      "name": "C",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 160.63,
+      "y": 265.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0004",
+      "name": "D",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 160.63,
+      "y": 375.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0009",
+      "name": "GMN8",
+      "kind": "entity",
+      "shape": "path",
+      "x": 6.0,
+      "y": 57.429,
+      "width": 102.22,
+      "height": 26.352000000000004
+    },
+    {
+      "id": "ent0012",
+      "name": "GMN11",
+      "kind": "entity",
+      "shape": "path",
+      "x": 317.03,
+      "y": 167.429,
+      "width": 75.20300000000003,
+      "height": 26.352000000000004
+    },
+    {
+      "id": "ent0015",
+      "name": "GMN14",
+      "kind": "entity",
+      "shape": "path",
+      "x": 193.52,
+      "y": 159.259,
+      "width": 88.22200000000001,
+      "height": 106.20000000000002
+    },
+    {
+      "id": "ent0018",
+      "name": "GMN17",
+      "kind": "entity",
+      "shape": "path",
+      "x": 140.8,
+      "y": 425.879,
+      "width": 89.65599999999998,
+      "height": 86.082
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            133.63,
+            95.849
+          ],
+          "segments": [
+            [
+              133.63,
+              113.629,
+              133.63,
+              132.679,
+              133.63,
+              150.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            145.3,
+            205.849
+          ],
+          "segments": [
+            [
+              153.86,
+              223.629,
+              163.27,
+              243.175,
+              171.83,
+              260.945
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            185.63,
+            315.849
+          ],
+          "segments": [
+            [
+              185.63,
+              333.629,
+              185.63,
+              352.679,
+              185.63,
+              370.449
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0002",
+      "to": "ent0012",
+      "type": "association",
+      "splines": [
+        {
+          "start": [
+            153.38,
+            155.169
+          ],
+          "segments": [
+            [
+              163.82,
+              143.819,
+              177.67,
+              131.659,
+              193.13,
+              125.609
+            ],
+            [
+              229.96,
+              111.189,
+              244.64,
+              112.999,
+              282.13,
+              125.609
+            ],
+            [
+              306.39,
+              133.769,
+              328.98,
+              153.629,
+              342.29,
+              167.109
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "State notes",
+      "x": 162.385,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 128.961,
+      "y": 65.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 128.961,
+      "y": 175.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "C",
+      "x": 180.575,
+      "y": 285.143,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "D",
+      "x": 180.575,
+      "y": 395.143,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "left note",
+      "x": 12.0,
+      "y": 75.924,
+      "font_size": 13.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "right note",
+      "x": 323.03,
+      "y": 185.924,
+      "font_size": 13.0,
+      "owner": "ent0012"
+    },
+    {
+      "text": "top line one",
+      "x": 199.52,
+      "y": 177.754,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "top line two",
+      "x": 199.52,
+      "y": 194.106,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "bottom note",
+      "x": 146.8,
+      "y": 504.104,
+      "font_size": 13.0,
+      "owner": "ent0018"
+    }
+  ]
+}

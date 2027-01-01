@@ -12,7 +12,7 @@
 //! draws all node text itself, so the DOT carries only dimensions and the scene
 //! mapping reproduces the centred underlined name block and the left-aligned
 //! fields. Only the default diagram font size (14) is reproduced; other sizes,
-//! note blocks, stereotype captions and `map` nodes (probed: graphviz inflates
+//! stereotype captions and `map` nodes (probed: graphviz inflates
 //! svek's plaintext table boxes, which graphviz-pure extraction cannot
 //! reproduce) are rejected with `UnsupportedFeature` (see [`emit`]).
 //!
@@ -69,6 +69,7 @@ struct Dimensions {
 }
 
 /// The four colors the jar allocates per edge, in allocation order.
+#[derive(Clone, Copy)]
 struct EdgeColors {
     line: u32,
     label: u32,
@@ -80,7 +81,9 @@ struct EdgeColors {
 struct Allocation {
     /// Node colors by node index (uid derives from the color as `sh{:04}`).
     node_colors: Vec<u32>,
-    /// Counter state after node allocation; edges continue from here.
+    /// Note colors by note index, allocated after all nodes.
+    note_colors: Vec<u32>,
+    /// Counter state after node/note allocation; edges continue from here.
     counter: ColorCounter,
 }
 
@@ -90,20 +93,14 @@ struct Allocation {
 /// model carries no font size; the caller passes `Presentation::font_size`).
 /// Edge/cardinality labels use the fixed [`LABEL_SIZE`].
 ///
-/// Returns `UnsupportedFeature` for note blocks, stereotype captions, `map`
-/// nodes, and any diagram font size other than the default (see
-/// [`DEFAULT_FONT_SIZE`]).
+/// Returns `UnsupportedFeature` for stereotype captions, `map` nodes, and any
+/// diagram font size other than the default (see [`DEFAULT_FONT_SIZE`]). Graph
+/// notes are emitted by [`super::notes`].
 pub(crate) fn emit(model: &ObjectDiagram, font_size: f64) -> Result<String, Diagnostic> {
     if font_size != DEFAULT_FONT_SIZE {
         return Err(Diagnostic::new(
             DiagnosticCode::UnsupportedFeature,
             "non-default diagram font sizes are not supported in dot-engine object output",
-        ));
-    }
-    if !model.notes.is_empty() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::UnsupportedFeature,
-            "note blocks are not supported in dot-engine object output",
         ));
     }
     if model.nodes.iter().any(|node| node.stereotype.is_some()) {
@@ -129,7 +126,7 @@ pub(crate) fn emit(model: &ObjectDiagram, font_size: f64) -> Result<String, Diag
         .iter()
         .map(|node| node_dimensions(node, font_size, line_h))
         .collect();
-    let mut allocation = allocate(model);
+    let allocation = allocate(model);
 
     let mut out = String::new();
     out.push_str("digraph unix {\n");
@@ -144,23 +141,98 @@ pub(crate) fn emit(model: &ObjectDiagram, font_size: f64) -> Result<String, Diag
         out.push_str("rankdir=LR;\n");
     }
 
-    // printCluster1/printCluster2 emit no clusters for object diagrams: the root
-    // nodes print first, in declaration order.
+    // Edge colors are allocated once: family edges first, in the jar's
+    // ordered-link sequence, then note connectors in note order (four slots
+    // each, label slots included even when the text is absent) — even though
+    // the horizontal connectors print first, in lines0.
+    let order = ordered_link_indices(&model.links);
+    let mut edge_colors = vec![
+        EdgeColors {
+            line: 0,
+            label: 0,
+            tail: 0,
+            head: 0
+        };
+        model.links.len()
+    ];
+    let mut counter = allocation.counter;
+    for &index in &order {
+        edge_colors[index] = EdgeColors {
+            line: counter.value(),
+            label: counter.value(),
+            tail: counter.value(),
+            head: counter.value(),
+        };
+    }
+    let mut note_edge_colors = vec![
+        EdgeColors {
+            line: 0,
+            label: 0,
+            tail: 0,
+            head: 0
+        };
+        model.notes.len()
+    ];
+    for colors in &mut note_edge_colors {
+        *colors = EdgeColors {
+            line: counter.value(),
+            label: counter.value(),
+            tail: counter.value(),
+            head: counter.value(),
+        };
+    }
+
+    // lines0: horizontal (left/right) note connectors, in note order.
+    for (index, note) in model.notes.iter().enumerate() {
+        if matches!(
+            note.side,
+            crate::GraphNoteSide::Left | crate::GraphNoteSide::Right
+        ) {
+            super::notes::push_connector(
+                &mut out,
+                note,
+                index,
+                model.nodes.len(),
+                &allocation.node_colors,
+                &allocation.note_colors,
+                note_edge_colors[index].line,
+            );
+        }
+    }
+    // printCluster1/printCluster2 emit no clusters for object diagrams: the
+    // root nodes print first, in declaration order, then note nodes.
     for index in 0..model.nodes.len() {
         push_node_line(&mut out, &sizes[index], allocation.node_colors[index]);
     }
+    for (index, note) in model.notes.iter().enumerate() {
+        super::notes::note_node(&mut out, note, allocation.note_colors[index]);
+    }
 
-    // Edges after all clusters, in the jar's ordered-link sequence; colors are
-    // allocated per edge in that same order (four slots each, label slots
-    // included even when the text is absent).
-    for link_index in ordered_link_indices(&model.links) {
-        let colors = EdgeColors {
-            line: allocation.counter.value(),
-            label: allocation.counter.value(),
-            tail: allocation.counter.value(),
-            head: allocation.counter.value(),
-        };
-        push_edge_line(&mut out, &model.links[link_index], &allocation, colors);
+    // Edges after all clusters, in the jar's ordered-link sequence, then
+    // vertical (top/bottom) note connectors in note order.
+    for link_index in order {
+        push_edge_line(
+            &mut out,
+            &model.links[link_index],
+            &allocation,
+            edge_colors[link_index],
+        );
+    }
+    for (index, note) in model.notes.iter().enumerate() {
+        if matches!(
+            note.side,
+            crate::GraphNoteSide::Top | crate::GraphNoteSide::Bottom
+        ) {
+            super::notes::push_connector(
+                &mut out,
+                note,
+                index,
+                model.nodes.len(),
+                &allocation.node_colors,
+                &allocation.note_colors,
+                note_edge_colors[index].line,
+            );
+        }
     }
 
     out.push('\n');
@@ -175,8 +247,12 @@ fn allocate(model: &ObjectDiagram) -> Allocation {
         counter.value();
     }
     let node_colors = model.nodes.iter().map(|_| counter.value()).collect();
+    // Note nodes, allocated after all family nodes (probed: note colors
+    // follow the last family node, before any edge color).
+    let note_colors: Vec<u32> = model.notes.iter().map(|_| counter.value()).collect();
     Allocation {
         node_colors,
+        note_colors,
         counter,
     }
 }
@@ -312,6 +388,7 @@ pub(crate) fn layout<M: TextMeasurer>(
 ) -> Result<Scene, Diagnostic> {
     let element_count = model.nodes.len()
         + model.links.len()
+        + model.notes.len()
         + model.nodes.iter().map(|n| n.fields.len()).sum::<usize>();
     if element_count > limits.elements {
         return Err(Diagnostic::new(
@@ -339,17 +416,28 @@ pub(crate) fn layout<M: TextMeasurer>(
     // edge position -> link index, and the DOT endpoints each link must connect.
     // Recomputes the same deterministic allocation `emit` used.
     let allocation = allocate(model);
-    let node_uids: Vec<String> = allocation
+    // Combined node space: family nodes first, then note nodes (in note
+    // order). Note boxes count as other ink (probed: a left note pins at
+    // x = 6.0, not 7.0), so their glyph flags are set.
+    let mut node_uids: Vec<String> = allocation
         .node_colors
         .iter()
         .map(|&color| uid(color))
         .collect();
+    node_uids.extend(allocation.note_colors.iter().map(|&color| uid(color)));
     // Object nodes are all node boxes; no pseudostate glyphs.
-    let node_glyphs = vec![false; model.nodes.len()];
+    let mut node_glyphs = vec![false; model.nodes.len()];
+    node_glyphs.resize(node_glyphs.len() + model.notes.len(), true);
     // Object diagrams emit no clusters.
     let cluster_frames: Vec<String> = Vec::new();
-    let edge_order = ordered_link_indices(&model.links);
-    let edge_endpoints: Vec<(usize, usize)> = model
+    // Combined edge-slot space: family links first, then note connectors.
+    // JSON edge order is the print order: horizontal note connectors
+    // (lines0), family edges (lines1), vertical note connectors (lines1).
+    let (horizontal, vertical) = super::notes::note_slots(&model.notes, model.links.len());
+    let mut edge_order: Vec<usize> = horizontal;
+    edge_order.extend(ordered_link_indices(&model.links));
+    edge_order.extend(vertical);
+    let mut edge_endpoints: Vec<(usize, usize)> = model
         .links
         .iter()
         .map(|link| {
@@ -360,6 +448,13 @@ pub(crate) fn layout<M: TextMeasurer>(
             }
         })
         .collect();
+    edge_endpoints.extend(
+        model
+            .notes
+            .iter()
+            .enumerate()
+            .map(|(index, note)| super::notes::connector(note, index, model.nodes.len()).0),
+    );
     let placed = common::extract_placed(
         common::PlacedIdentity {
             node_uids: &node_uids,
@@ -392,7 +487,7 @@ fn render_placed<M: TextMeasurer>(
 ) -> Result<Scene, Diagnostic> {
     let mut scene = Scene::new(limits, m.presentation);
     let clusters: Vec<common::CommonCluster> = Vec::new();
-    let edges: Vec<common::CommonEdge> = model
+    let mut edges: Vec<common::CommonEdge> = model
         .links
         .iter()
         .map(|link| common::CommonEdge {
@@ -410,6 +505,22 @@ fn render_placed<M: TextMeasurer>(
             end_marker: marker_at_end(link),
         })
         .collect();
+    // Note connectors follow the family links in placed order: dashed
+    // splines with no markers or labels.
+    edges.extend(model.notes.iter().enumerate().map(|(index, note)| {
+        let (start, end) = super::notes::connector(note, index, model.nodes.len()).0;
+        common::CommonEdge {
+            label: "",
+            from_cardinality: None,
+            to_cardinality: None,
+            reversed: false,
+            from_node: start,
+            to_node: end,
+            dashed: true,
+            start_marker: None,
+            end_marker: None,
+        }
+    }));
     common::render_placed_common(
         &mut scene,
         title,
@@ -461,6 +572,13 @@ fn render_placed<M: TextMeasurer>(
             Ok(())
         })?;
     }
+    // Note boxes sit above their connectors, after the family nodes.
+    super::notes::draw(
+        &mut scene,
+        m,
+        &model.notes,
+        &placed.nodes[model.nodes.len()..],
+    )?;
     Ok(scene)
 }
 
@@ -722,7 +840,7 @@ mod tests {
     }
 
     #[test]
-    fn emit_rejects_notes() {
+    fn emit_note_emits_note_node_and_connector() {
         let mut diagram = model(vec![object("A", Vec::new())], Vec::new());
         diagram.notes.push(GraphNote {
             target: 0,
@@ -731,8 +849,17 @@ mod tests {
             span: span(),
             context: Vec::new(),
         });
-        let error = emit(&diagram, FONT_SIZE).expect_err("notes must be rejected");
-        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+        let dot = emit(&diagram, FONT_SIZE).expect("notes must emit");
+        assert!(
+            dot.starts_with(
+                "digraph unix {\nnodesep=0.486111;\nranksep=0.833333;\nremincross=true;\nsearchsize=500;\nsh0007->sh0006[arrowtail=none,arrowhead=none,minlen=0,color=\"#000008\"];\n"
+            ),
+            "left-note connector must lead the DOT: {dot}"
+        );
+        assert!(
+            dot.contains("sh0007 [shape=rect,label=\"\""),
+            "note node line missing: {dot}"
+        );
     }
 
     #[test]
@@ -779,6 +906,7 @@ mod tests {
             "object-topology",
             "object-aliases",
             "object-escapes",
+            "object-notes",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

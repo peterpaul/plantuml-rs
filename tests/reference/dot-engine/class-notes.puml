@@ -1,0 +1,22 @@
+@startuml
+title Class notes
+class A {
+  +id: String
+  +submit()
+}
+class B {
+  +save()
+}
+class C
+class D
+A --> B
+B --> C
+C --> D
+note left of A : left note
+note right of B : right note
+note top of C
+top line one
+top line two
+end note
+note bottom of D : bottom note
+@enduml

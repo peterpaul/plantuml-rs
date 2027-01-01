@@ -1,0 +1,287 @@
+{
+  "source": "object-notes.puml",
+  "source_sha256": "12659e5878e8262dde461ecaa37bf2d167d30a1d86e8a076b7165991de48ecd3",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 108.31,
+      "y": 45.609,
+      "width": 46.638,
+      "height": 47.219
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 82.72,
+      "y": 152.829,
+      "width": 97.825,
+      "height": 47.219
+    },
+    {
+      "id": "ent0003",
+      "name": "C",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 183.57,
+      "y": 260.049,
+      "width": 24.11,
+      "height": 37.609
+    },
+    {
+      "id": "ent0004",
+      "name": "D",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 183.57,
+      "y": 357.659,
+      "width": 24.11,
+      "height": 37.609
+    },
+    {
+      "id": "ent0009",
+      "name": "GMN8",
+      "kind": "entity",
+      "shape": "path",
+      "x": 6.0,
+      "y": 56.049,
+      "width": 101.98,
+      "height": 26.351999999999997
+    },
+    {
+      "id": "ent0012",
+      "name": "GMN11",
+      "kind": "entity",
+      "shape": "path",
+      "x": 339.03,
+      "y": 163.259,
+      "width": 75.20300000000003,
+      "height": 26.352000000000004
+    },
+    {
+      "id": "ent0015",
+      "name": "GMN14",
+      "kind": "entity",
+      "shape": "path",
+      "x": 207.16,
+      "y": 155.089,
+      "width": 96.58200000000002,
+      "height": 104.68
+    },
+    {
+      "id": "ent0018",
+      "name": "GMN17",
+      "kind": "entity",
+      "shape": "path",
+      "x": 150.8,
+      "y": 395.669,
+      "width": 89.65599999999998,
+      "height": 85.952
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            131.63,
+            93.309
+          ],
+          "segments": [
+            [
+              131.63,
+              110.859,
+              131.63,
+              129.869,
+              131.63,
+              147.399
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            146.31,
+            200.479
+          ],
+          "segments": [
+            [
+              157.75,
+              218.429,
+              170.733,
+              238.793,
+              181.313,
+              255.393
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0003",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            195.63,
+            297.839
+          ],
+          "segments": [
+            [
+              195.63,
+              314.819,
+              195.63,
+              335.169,
+              195.63,
+              352.239
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0002",
+      "to": "ent0012",
+      "type": "association",
+      "splines": [
+        {
+          "start": [
+            160.11,
+            152.329
+          ],
+          "segments": [
+            [
+              175.38,
+              140.999,
+              195.13,
+              128.699,
+              215.13,
+              122.829
+            ],
+            [
+              253.08,
+              111.699,
+              266.56,
+              110.449,
+              304.13,
+              122.829
+            ],
+            [
+              327.92,
+              130.669,
+              350.29,
+              149.649,
+              363.72,
+              162.789
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Object notes",
+      "x": 168.72,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 126.96,
+      "y": 62.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "id = 1",
+      "x": 114.31,
+      "y": 85.752,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 126.964,
+      "y": 169.363,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "name = \"Bee\"",
+      "x": 88.72,
+      "y": 192.972,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "C",
+      "x": 190.57,
+      "y": 276.583,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "D",
+      "x": 190.57,
+      "y": 374.193,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "left note",
+      "x": 12.0,
+      "y": 74.544,
+      "font_size": 13.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "right note",
+      "x": 345.03,
+      "y": 181.754,
+      "font_size": 13.0,
+      "owner": "ent0012"
+    },
+    {
+      "text": "top line one",
+      "x": 221.52,
+      "y": 173.584,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "top line two",
+      "x": 221.52,
+      "y": 189.936,
+      "font_size": 13.0,
+      "owner": "ent0015"
+    },
+    {
+      "text": "bottom note",
+      "x": 156.8,
+      "y": 473.764,
+      "font_size": 13.0,
+      "owner": "ent0018"
+    }
+  ]
+}

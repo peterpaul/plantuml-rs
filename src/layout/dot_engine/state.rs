@@ -109,7 +109,9 @@ struct Allocation {
     node_colors: Vec<u32>,
     /// Cluster colors by composite index.
     cluster_colors: Vec<ClusterColors>,
-    /// Counter state after node/cluster allocation; edges continue from here.
+    /// Note colors by note index, allocated after all nodes.
+    note_colors: Vec<u32>,
+    /// Counter state after node/cluster/note allocation; edges continue from here.
     counter: ColorCounter,
 }
 
@@ -117,19 +119,13 @@ struct Allocation {
 ///
 /// `font_size` is the resolved state-diagram font size used for node text and cluster
 /// titles; edge labels use the fixed [`LABEL_SIZE`]. Returns `UnsupportedFeature` for
-/// note blocks and for any diagram font size other than the default (see
-/// [`DEFAULT_FONT_SIZE`]).
+/// any diagram font size other than the default (see [`DEFAULT_FONT_SIZE`]). Graph
+/// notes are emitted by [`super::notes`].
 pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagnostic> {
     if font_size != DEFAULT_FONT_SIZE {
         return Err(Diagnostic::new(
             DiagnosticCode::UnsupportedFeature,
             "non-default diagram font sizes are not supported in dot-engine state output",
-        ));
-    }
-    if !model.notes.is_empty() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::UnsupportedFeature,
-            "note blocks are not supported in dot-engine state output",
         ));
     }
 
@@ -175,6 +171,24 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             head: counter.value(),
         };
     }
+    // Note connector colors follow the transition colors, in note order.
+    let mut note_edge_colors = vec![
+        EdgeColors {
+            line: 0,
+            label: 0,
+            tail: 0,
+            head: 0
+        };
+        model.notes.len()
+    ];
+    for colors in &mut note_edge_colors {
+        *colors = EdgeColors {
+            line: counter.value(),
+            label: counter.value(),
+            tail: counter.value(),
+            head: counter.value(),
+        };
+    }
     for &index in order
         .iter()
         .filter(|&&i| model.transitions[i].arrow == StateArrow::Direct)
@@ -186,9 +200,27 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             edge_colors[index],
         );
     }
+    // Horizontal (left/right) note connectors print in lines0, after the
+    // Direct edges, in note order.
+    for (index, note) in model.notes.iter().enumerate() {
+        if matches!(
+            note.side,
+            crate::GraphNoteSide::Left | crate::GraphNoteSide::Right
+        ) {
+            super::notes::push_connector(
+                &mut out,
+                note,
+                index,
+                model.nodes.len(),
+                &allocation.node_colors,
+                &allocation.note_colors,
+                note_edge_colors[index].line,
+            );
+        }
+    }
 
     // Block-level nodes in the jar's two-pass order (explicit declarations
-    // first, then implicit nodes in first-mention order).
+    // first, then implicit nodes in first-mention order), then note nodes.
     for index in two_pass_order(&block_level_indices(model), model) {
         push_node_line(
             &mut out,
@@ -196,6 +228,9 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             &sizes[index],
             allocation.node_colors[index],
         );
+    }
+    for (index, note) in model.notes.iter().enumerate() {
+        super::notes::note_node(&mut out, note, allocation.note_colors[index]);
     }
     let (children, direct_nodes) = composite_indices(model);
     push_clusters(
@@ -218,6 +253,24 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             &allocation,
             edge_colors[index],
         );
+    }
+    // Vertical (top/bottom) note connectors print in lines1, after the
+    // Standard edges, in note order.
+    for (index, note) in model.notes.iter().enumerate() {
+        if matches!(
+            note.side,
+            crate::GraphNoteSide::Top | crate::GraphNoteSide::Bottom
+        ) {
+            super::notes::push_connector(
+                &mut out,
+                note,
+                index,
+                model.nodes.len(),
+                &allocation.node_colors,
+                &allocation.note_colors,
+                note_edge_colors[index].line,
+            );
+        }
     }
 
     out.push('\n');
@@ -265,9 +318,13 @@ fn allocate(model: &StateDiagram) -> Allocation {
     for index in two_pass_order(&block_level_indices(model), model) {
         node_colors[index] = counter.value();
     }
+    // Note nodes, allocated after all family nodes (probed: note colors
+    // follow the last family node, before any edge color).
+    let note_colors: Vec<u32> = model.notes.iter().map(|_| counter.value()).collect();
     Allocation {
         node_colors,
         cluster_colors,
+        note_colors,
         counter,
     }
 }
@@ -509,6 +566,7 @@ pub(crate) fn layout<M: TextMeasurer>(
 ) -> Result<Scene, Diagnostic> {
     let element_count = model.nodes.len()
         + model.transitions.len()
+        + model.notes.len()
         + model
             .nodes
             .iter()
@@ -543,41 +601,59 @@ pub(crate) fn layout<M: TextMeasurer>(
     // position → relation index: the DOT prints lines0 (`->`) then lines1 (`-->`),
     // each in ordered-link order.
     let allocation = allocate(model);
-    let node_uids: Vec<String> = allocation
+    // Combined node space: family nodes first, then note nodes (in note
+    // order). Note boxes count as other ink (probed: a left note pins at
+    // x = 6.0, not 7.0), so their glyph flags are set.
+    let mut node_uids: Vec<String> = allocation
         .node_colors
         .iter()
         .map(|&color| uid(color))
         .collect();
+    node_uids.extend(allocation.note_colors.iter().map(|&color| uid(color)));
     // Pseudostates are drawn as glyphs, not node boxes: their ink counts toward the
     // margin as "other" ink (probed: titled state fixtures pin the topmost ink at
     // 44.609 = TITLE_BLOCK_HEIGHT + 6).
-    let node_glyphs: Vec<bool> = model
+    let mut node_glyphs: Vec<bool> = model
         .nodes
         .iter()
         .map(|node| !matches!(node.kind, StateNodeKind::Simple { .. }))
         .collect();
+    node_glyphs.resize(node_glyphs.len() + model.notes.len(), true);
     let cluster_frames: Vec<String> = allocation
         .cluster_colors
         .iter()
         .map(|colors| format!("cluster{}", colors.frame))
         .collect();
     let order = ordered_edges(model);
-    let edge_order: Vec<usize> = order
+    // Combined edge-slot space: transitions first, then note connectors.
+    // JSON edge order is the print order: Direct transitions, horizontal
+    // note connectors, Standard transitions, vertical note connectors.
+    let (horizontal, vertical) = super::notes::note_slots(&model.notes, model.transitions.len());
+    let mut edge_order: Vec<usize> = order
         .iter()
         .copied()
         .filter(|&i| model.transitions[i].arrow == StateArrow::Direct)
-        .chain(
-            order
-                .iter()
-                .copied()
-                .filter(|&i| model.transitions[i].arrow == StateArrow::Standard),
-        )
         .collect();
-    let edge_endpoints: Vec<(usize, usize)> = model
+    edge_order.extend(horizontal);
+    edge_order.extend(
+        order
+            .iter()
+            .copied()
+            .filter(|&i| model.transitions[i].arrow == StateArrow::Standard),
+    );
+    edge_order.extend(vertical);
+    let mut edge_endpoints: Vec<(usize, usize)> = model
         .transitions
         .iter()
         .map(|transition| (transition.from, transition.to))
         .collect();
+    edge_endpoints.extend(
+        model
+            .notes
+            .iter()
+            .enumerate()
+            .map(|(index, note)| super::notes::connector(note, index, model.nodes.len()).0),
+    );
     let placed = common::extract_placed(
         common::PlacedIdentity {
             node_uids: &node_uids,
@@ -616,7 +692,7 @@ fn render_placed<M: TextMeasurer>(
             label: &composite.label,
         })
         .collect();
-    let edges: Vec<common::CommonEdge> = model
+    let mut edges: Vec<common::CommonEdge> = model
         .transitions
         .iter()
         .map(|transition| common::CommonEdge {
@@ -633,6 +709,22 @@ fn render_placed<M: TextMeasurer>(
             end_marker: Some(Marker::FilledHead),
         })
         .collect();
+    // Note connectors follow the transitions in placed order: dashed splines
+    // with no markers or labels.
+    edges.extend(model.notes.iter().enumerate().map(|(index, note)| {
+        let (start, end) = super::notes::connector(note, index, model.nodes.len()).0;
+        common::CommonEdge {
+            label: "",
+            from_cardinality: None,
+            to_cardinality: None,
+            reversed: false,
+            from_node: start,
+            to_node: end,
+            dashed: true,
+            start_marker: None,
+            end_marker: None,
+        }
+    }));
     common::render_placed_common(
         &mut scene,
         title,
@@ -743,6 +835,13 @@ fn render_placed<M: TextMeasurer>(
             Ok(())
         })?;
     }
+    // Note boxes sit above their connectors, after the family nodes.
+    super::notes::draw(
+        &mut scene,
+        m,
+        &model.notes,
+        &placed.nodes[model.nodes.len()..],
+    )?;
     Ok(scene)
 }
 
@@ -983,7 +1082,11 @@ mod tests {
     }
 
     #[test]
-    fn emit_note_is_unsupported() {
+    fn emit_note_emits_note_node_and_connector() {
+        // Pinned against the jar (see EVIDENCE.md, graph-notes probes): the
+        // note takes the next color after the family nodes and its
+        // horizontal connector (minlen=0) prints in lines0, before the node
+        // block, note->target for a left note.
         let mut model = StateDiagram {
             nodes: vec![simple("A", &[], None)],
             transitions: Vec::new(),
@@ -998,8 +1101,17 @@ mod tests {
             span: span(),
             context: Vec::new(),
         });
-        let error = emit(&model, FONT_SIZE).expect_err("notes must be rejected");
-        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+        let dot = emit(&model, FONT_SIZE).expect("notes must emit");
+        assert!(
+            dot.starts_with(
+                "digraph unix {\nnodesep=0.486111;\nranksep=0.833333;\nremincross=true;\nsearchsize=500;\nsh0007->sh0006[arrowtail=none,arrowhead=none,minlen=0,color=\"#000008\"];\n"
+            ),
+            "left-note connector must lead the DOT: {dot}"
+        );
+        assert!(
+            dot.contains("sh0007 [shape=rect,label=\"\""),
+            "note node line missing: {dot}"
+        );
     }
 
     #[test]
@@ -1036,6 +1148,7 @@ mod tests {
             "state-pseudostates",
             "state-composites",
             "state-declaration-order",
+            "state-notes",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =
