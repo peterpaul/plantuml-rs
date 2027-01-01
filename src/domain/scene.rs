@@ -245,6 +245,13 @@ impl Scene {
     /// marking them pre-centred so [`Scene::centre_titles`] leaves their x
     /// alone. For titles the layout already centred on its own frame (the C4
     /// dot-engine title), whose owner must still be `Owner::Title`.
+    #[cfg_attr(
+        not(feature = "dot-engine"),
+        allow(
+            dead_code,
+            reason = "only the dot-engine C4 layout uses pre-centred titles"
+        )
+    )]
     pub(crate) fn with_precentred_title<T>(
         &mut self,
         f: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,

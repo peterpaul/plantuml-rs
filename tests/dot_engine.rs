@@ -1025,10 +1025,10 @@ fn assert_geometry(name: &str) {
         // c4-context, 2 in c4-container-example), so a newly diverging
         // non-zaent spline fails here rather than being absorbed.
         let expected_exempt = if name == "c4-context" { 1 } else { 2 };
-        let (mut strict_ours, mut exempt_ours): (Vec<_>, Vec<_>) = ours_splines
+        let (strict_ours, exempt_ours): (Vec<_>, Vec<_>) = ours_splines
             .iter()
             .partition(|s| !spline_touches_frame(s, &zaent_frames));
-        let (mut strict_theirs, mut exempt_theirs): (Vec<_>, Vec<_>) = theirs_splines
+        let (strict_theirs, exempt_theirs): (Vec<_>, Vec<_>) = theirs_splines
             .iter()
             .partition(|s| !spline_touches_frame(s, &zaent_frames));
         assert_eq!(
