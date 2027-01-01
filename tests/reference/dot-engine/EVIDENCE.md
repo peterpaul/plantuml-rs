@@ -1411,12 +1411,17 @@ legend. No `SVEK_ENTITY_LIFT`: C4 boxes sit exactly on the node centres.
 
 - **Spline divergence (c4-container-example, c4-context).** The jar's
   bundled dot routes some edges to boundary-endpoint (`zaent`) glyph nodes
-  differently from graphviz-pure (same DOT): c4-container-example edge
-  17→23 and 21→23 diverge mid-curve (one ref spline ends ~109 px short
-  with a backtrack), and c4-context edge 6→8 stops at the cluster frame
-  instead of the glyph node. Spline/arrowhead parity is therefore exempt
-  for those two fixtures in `tests/dot_engine.rs`; rects, clusters,
-  labels and legend remain strict there.
+  differently from graphviz-pure (same DOT): c4-container-example edges
+  customer→ops and banking→ops (both to `zaent0004`) diverge mid-curve,
+  and c4-context edge auditor→bank (`sh0014→zaent0003`) stops at the
+  cluster frame instead of the glyph node (the other zaent edges,
+  audit→ent and customer→ops, match). The exemption in
+  `tests/dot_engine.rs` is scoped to exactly these: splines whose endpoint
+  lies within 12 px of a cluster frame border are exempt (pinned counts:
+  1 in c4-context, 2 in c4-container-example), every other spline and
+  arrowhead is compared strictly at 0.02, and arrowhead matching may leave
+  at most that many unmatched. Rects, clusters, labels and legend remain
+  strict there.
 - **Label `lp` rounding.** graphviz-pure JSON rounds `lp` to five
   significant figures, so some c4 edge labels land up to ~0.03 px off;
   the harness uses 0.03 tolerance for c4 labels (0.02 elsewhere).

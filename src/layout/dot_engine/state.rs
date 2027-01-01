@@ -1176,7 +1176,8 @@ mod tests {
             notes: Vec::new(),
             composites: vec![composite("L", None)],
         };
-        let error = emit(&model, FONT_SIZE).expect_err("transition-first composite must be rejected");
+        let error =
+            emit(&model, FONT_SIZE).expect_err("transition-first composite must be rejected");
         assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
 
         // Same shape, but A was mentioned before the transition: allowed.

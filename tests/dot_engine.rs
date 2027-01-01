@@ -581,6 +581,42 @@ fn polygon_close(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
     true
 }
 
+/// Distance from a point to a segment.
+fn point_segment_distance(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len_sq = dx * dx + dy * dy;
+    let t = if len_sq == 0.0 {
+        0.0
+    } else {
+        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len_sq).clamp(0.0, 1.0)
+    };
+    let (cx, cy) = (a.0 + t * dx, a.1 + t * dy);
+    ((p.0 - cx).powi(2) + (p.1 - cy).powi(2)).sqrt()
+}
+
+/// Whether either endpoint of a spline sits on (within 12 px of) a cluster
+/// frame border — the signature of an edge routed to a boundary-endpoint
+/// `zaent` glyph node, where the jar's bundled dot and graphviz-pure diverge
+/// (see EVIDENCE.md). Non-zaent splines terminate at element boxes and never
+/// satisfy this against the fixture's frames.
+fn spline_touches_frame(spline: &Spline, frames: &[Rect]) -> bool {
+    let end = spline.2.last().map(|seg| seg[2]).unwrap_or((0.0, 0.0));
+    let endpoints = [(spline.0, spline.1), end];
+    endpoints.iter().any(|&p| {
+        frames.iter().any(|f| {
+            let corners = [
+                (f.x, f.y),
+                (f.x + f.w, f.y),
+                (f.x + f.w, f.y + f.h),
+                (f.x, f.y + f.h),
+            ];
+            corners
+                .windows(2)
+                .any(|pair| point_segment_distance(p, pair[0], pair[1]) <= 12.0)
+        })
+    })
+}
+
 /// Pseudostate glyph geometry: `(cx, cy, rx, ry)` of an `<ellipse>`. The same
 /// selector works for both documents: ellipses only ever carry glyph geometry.
 type Ellipse = (f64, f64, f64, f64);
@@ -924,10 +960,12 @@ fn assert_geometry(name: &str) {
         assert_rects_equal(&our_bars(&ours), &ref_bars(&theirs), "fork/join bars");
     }
     // c4-container-example and c4-context: the jar's bundled dot routes
-    // edges to boundary-endpoint glyph nodes differently from graphviz-pure
-    // (same DOT; see EVIDENCE.md), so spline geometry is exempt there;
-    // every other fixture is compared strictly.
-    let spline_exempt = matches!(name, "c4-container-example" | "c4-context");
+    // only the edges to boundary-endpoint (`zaent`) glyph nodes differently
+    // from graphviz-pure (same DOT; see EVIDENCE.md). The exemption below is
+    // scoped to frame-adjacent splines only — every other spline, and the
+    // arrowheads on them, is compared strictly at 0.02.
+    let zaent_fixture = matches!(name, "c4-container-example" | "c4-context");
+    let zaent_frames = ref_clusters(&theirs, state, is_usecase, is_c4);
     // Single-note fixtures (`<family>-note-<side>`): the family spline(s)
     // match the reference exactly; ours carries one extra dashed connector
     // spline where the reference folds the connector into the note spike.
@@ -980,7 +1018,48 @@ fn assert_geometry(name: &str) {
             ours_splines[0],
             theirs_splines[0]
         );
-    } else if !spline_exempt {
+    } else if zaent_fixture {
+        // Partition by frame adjacency: strict (non-zaent) splines must
+        // match one-for-one at 0.02; only the frame-adjacent (`zaent`)
+        // splines are exempt — and their counts are pinned (1 in
+        // c4-context, 2 in c4-container-example), so a newly diverging
+        // non-zaent spline fails here rather than being absorbed.
+        let expected_exempt = if name == "c4-context" { 1 } else { 2 };
+        let (mut strict_ours, mut exempt_ours): (Vec<_>, Vec<_>) = ours_splines
+            .iter()
+            .partition(|s| !spline_touches_frame(s, &zaent_frames));
+        let (mut strict_theirs, mut exempt_theirs): (Vec<_>, Vec<_>) = theirs_splines
+            .iter()
+            .partition(|s| !spline_touches_frame(s, &zaent_frames));
+        assert_eq!(
+            exempt_ours.len(),
+            expected_exempt,
+            "{name}: frame-adjacent (zaent) spline count ours {exempt_ours:?}"
+        );
+        assert_eq!(
+            exempt_theirs.len(),
+            expected_exempt,
+            "{name}: frame-adjacent (zaent) spline count theirs {exempt_theirs:?}"
+        );
+        assert_eq!(
+            strict_ours.len(),
+            strict_theirs.len(),
+            "{name}: strict spline count ours {strict_ours:?} theirs {strict_theirs:?}"
+        );
+        let mut used = vec![false; strict_theirs.len()];
+        for o in &strict_ours {
+            assert!(
+                strict_theirs
+                    .iter()
+                    .enumerate()
+                    .any(|(i, t)| !used[i] && spline_close(o, t) && {
+                        used[i] = true;
+                        true
+                    }),
+                "{name}: no matching reference spline for non-zaent ours {o:?}"
+            );
+        }
+    } else {
         assert_eq!(
             ours_splines.len(),
             theirs_splines.len(),
@@ -1037,9 +1116,37 @@ fn assert_geometry(name: &str) {
             );
         }
     }
-    // Arrowheads sit on spline endpoints, so they inherit the
-    // c4-container-example spline divergence.
-    else if !spline_exempt {
+    // Arrowheads sit on spline endpoints, so they inherit the divergence
+    // of frame-adjacent (`zaent`) splines only. Greedy strict matching at
+    // 0.02 must leave at most `expected_exempt` (the pinned frame-adjacent
+    // spline count) unmatched on each side; positional matching is
+    // impossible because BiRel draws two arrowheads for one spline.
+    else if zaent_fixture {
+        assert_eq!(
+            ours_polys.len(),
+            theirs_polys.len(),
+            "{name}: arrowhead/diamond count ours {ours_polys:?} theirs {theirs_polys:?}"
+        );
+        let expected_exempt = if name == "c4-context" { 1 } else { 2 };
+        let mut used = vec![false; theirs_polys.len()];
+        let mut unmatched_ours = 0;
+        for o in &ours_polys {
+            if !theirs_polys.iter().enumerate().any(|(i, t)| {
+                !used[i] && polygon_close(o, t) && {
+                    used[i] = true;
+                    true
+                }
+            }) {
+                unmatched_ours += 1;
+            }
+        }
+        let unmatched_theirs = used.iter().filter(|u| !**u).count();
+        assert!(
+            unmatched_ours <= expected_exempt && unmatched_theirs <= expected_exempt,
+            "{name}: {unmatched_ours} ours / {unmatched_theirs} reference arrowheads \
+             unmatched, more than the {expected_exempt} frame-adjacent (zaent) splines"
+        );
+    } else {
         assert_eq!(
             ours_polys.len(),
             theirs_polys.len(),
@@ -1436,7 +1543,9 @@ fn c4_dot_title_has_title_owner() {
         .primitives()
         .iter()
         .enumerate()
-        .filter(|(i, prim)| scene.owner(*i) == Some(Owner::Title) && matches!(prim, Primitive::Text { .. }))
+        .filter(|(i, prim)| {
+            scene.owner(*i) == Some(Owner::Title) && matches!(prim, Primitive::Text { .. })
+        })
         .map(|(_, prim)| prim)
         .collect();
     assert!(
