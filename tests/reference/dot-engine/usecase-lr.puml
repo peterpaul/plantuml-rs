@@ -1,0 +1,8 @@
+@startuml
+left to right direction
+actor Customer
+usecase Checkout
+usecase Pay
+Customer --> Checkout
+Checkout ..> Pay : include
+@enduml

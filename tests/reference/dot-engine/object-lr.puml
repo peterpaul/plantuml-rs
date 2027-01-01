@@ -1,0 +1,10 @@
+@startuml
+left to right direction
+object "customer : Customer" as Customer {
+  name = "Ada"
+}
+object "order : Order" as Order {
+  total = 42
+}
+Customer "1" --> "*" Order : places
+@enduml

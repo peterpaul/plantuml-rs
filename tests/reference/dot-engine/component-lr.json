@@ -1,0 +1,124 @@
+{
+  "source": "component-lr.puml",
+  "source_sha256": "47a184432bb88b224cd1a99e0a97feeb6fc33dc23b0307928bf1422de42ae327",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "API",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 104.586,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "W",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 211.59,
+      "y": 7.0,
+      "width": 85.11,
+      "height": 47.609
+    },
+    {
+      "id": "ent0003",
+      "name": "Store",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 396.7,
+      "y": 7.0,
+      "width": 73.462,
+      "height": 47.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            111.97,
+            30.81
+          ],
+          "segments": [
+            [
+              143.1,
+              30.81,
+              177.22,
+              30.81,
+              206.38,
+              30.81
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            297.16,
+            30.81
+          ],
+          "segments": [
+            [
+              327.36,
+              30.81,
+              362.67,
+              30.81,
+              391.41,
+              30.81
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Public API",
+      "x": 22.0,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Worker",
+      "x": 226.59,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Store",
+      "x": 411.7,
+      "y": 41.533,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "submit",
+      "x": 142.59,
+      "y": 27.305,
+      "font_size": 13.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "persist",
+      "x": 327.7,
+      "y": 27.305,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}

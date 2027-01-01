@@ -1018,6 +1018,7 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
         for name in [
             "component-basic",
+            "component-lr",
             "component-packages",
             "component-topology",
             "component-aliases",

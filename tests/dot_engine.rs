@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 56] = [
+const FIXTURES: [&str; 62] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -15,6 +15,7 @@ const FIXTURES: [&str; 56] = [
     "state-labels",
     "state-pseudostates",
     "state-composites",
+    "state-composite-entry",
     "state-composite-exit",
     "state-declaration-order",
     "component-basic",
@@ -55,7 +56,12 @@ const FIXTURES: [&str; 56] = [
     "component-notes",
     "object-notes",
     "usecase-notes",
+    "class-lr",
     "class-note-right",
+    "component-lr",
+    "object-lr",
+    "state-lr",
+    "usecase-lr",
     "state-note-left",
     "component-note-top",
     "object-note-bottom",
@@ -63,7 +69,8 @@ const FIXTURES: [&str; 56] = [
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
-/// `state` role, rect cluster frames, pseudostate glyphs); everything else is class.
+/// `state` role, rect cluster frames, pseudostate glyphs); other families use
+/// the class draw conventions unless a family-specific helper applies.
 fn is_state(name: &str) -> bool {
     name.starts_with("state-")
 }
@@ -1424,10 +1431,8 @@ fn note_side_placement_and_owners() {
 /// 2026-12-31, EVIDENCE.md), so dot mode rejects it with `UnsupportedFeature`
 /// instead of diverging silently; orthogonal mode still renders it. The
 /// discriminator is boundary-crossing, not statement order or first-mention:
-/// an exit-only transition clusters in the jar and renders in dot mode.
-/// (The entry shape `state A / state L { A --> B }` also clusters in the
-/// jar, but our frontend's `adopt()` pulls A inside the composite, making
-/// it model-identical to case B; dot mode rejects it safe-side, as before.)
+/// exit-only and entry-only transitions cluster in the jar and render in dot
+/// mode.
 #[test]
 fn dot_mode_rejects_self_contained_composite() {
     for source in [
@@ -1453,9 +1458,9 @@ fn dot_mode_rejects_self_contained_composite() {
         );
     }
 
-    // Exit-only crossing (B inside, C outside): clusters in the jar, so
-    // dot mode renders it.
-    let source = "@startuml\nstate L {\n  state A\n  state B\n  A --> B\n}\nB --> C\n@enduml\n";
+    // Entry-only crossing (A outside, B inside): clusters in the jar, so
+    // dot mode renders it (pinned by the state-composite-entry fixture).
+    let source = "@startuml\nstate A\nstate L {\n  A --> B\n}\n@enduml\n";
     assert!(
         render_dot(
             source,
@@ -1465,8 +1470,44 @@ fn dot_mode_rejects_self_contained_composite() {
             },
         )
         .is_ok(),
-        "crossing composite must render in dot mode"
+        "entry composite must render in dot mode"
     );
+}
+
+/// A block-level state referenced inside a composite stays outside it
+/// (probed: the jar keeps `A` outside the cluster in
+/// `state A / state L { A --> B }`); only first-mentioned states join it.
+#[test]
+fn entry_shape_keeps_outside_state_outside_composite() {
+    use plantuml_rs::adapters::memory::DenyIncludes;
+    use plantuml_rs::{Diagram, Pipeline, SourceDocument};
+    let source = "@startuml\nstate A\nstate L {\n  A --> B\n}\n@enduml\n";
+    let validated = Pipeline::new(
+        vec![SourceDocument::new("entry", source)],
+        Options::default(),
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap();
+    let Diagram::State(model) = &validated.diagrams()[0].model else {
+        panic!("entry shape is not a state diagram");
+    };
+    let a = model
+        .nodes
+        .iter()
+        .find(|n| n.alias.as_deref() == Some("A"))
+        .unwrap();
+    let b = model
+        .nodes
+        .iter()
+        .find(|n| n.alias.as_deref() == Some("B"))
+        .unwrap();
+    assert_eq!(a.composite, None, "A was declared at block level");
+    assert_eq!(b.composite, Some(0), "B was first-mentioned inside L");
 }
 
 /// Person sprites are drawn for every Person, caption or not. The

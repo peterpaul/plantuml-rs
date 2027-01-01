@@ -1,0 +1,104 @@
+{
+  "source": "class-lr.puml",
+  "source_sha256": "e7899778ef6085dc4894dd329a9cc6f3615af28c5c320e48af54dcf5d3c646ac",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 105.372,
+      "height": 65.609
+    },
+    {
+      "id": "ent0002",
+      "name": "Order",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 211.37,
+      "y": 7.0,
+      "width": 110.807,
+      "height": 65.609
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            112.7,
+            39.81
+          ],
+          "segments": [
+            [
+              142.73,
+              39.81,
+              175.46,
+              39.81,
+              205.94,
+              39.81
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Customer",
+      "x": 42.979,
+      "y": 28.729,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "name: String",
+      "x": 27.0,
+      "y": 57.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Order",
+      "x": 264.031,
+      "y": 28.729,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "total: Decimal",
+      "x": 231.37,
+      "y": 57.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "places",
+      "x": 143.37,
+      "y": 36.305,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "1",
+      "x": 120.31,
+      "y": 54.404,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "*",
+      "x": 198.47,
+      "y": 54.353,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    }
+  ]
+}

@@ -1318,11 +1318,13 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
         for name in [
             "state-basic",
+            "state-lr",
             "state-topology",
             "state-self-parallel",
             "state-labels",
             "state-pseudostates",
             "state-composites",
+            "state-composite-entry",
             "state-composite-exit",
             "state-declaration-order",
             "state-notes",

@@ -1,0 +1,104 @@
+{
+  "source": "object-lr.puml",
+  "source_sha256": "0621c997df0259a0003cb5b2fd20db546086effe4a43203c098e41180a5769d0",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 143.924,
+      "height": 47.219
+    },
+    {
+      "id": "ent0002",
+      "name": "Order",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 249.92,
+      "y": 7.0,
+      "width": 94.138,
+      "height": 47.219
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            151.3,
+            30.61
+          ],
+          "segments": [
+            [
+              183.62,
+              30.61,
+              215.92,
+              30.61,
+              244.55,
+              30.61
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "customer : Customer",
+      "x": 14.0,
+      "y": 23.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "name = \"Ada\"",
+      "x": 13.0,
+      "y": 47.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "order : Order",
+      "x": 256.92,
+      "y": 23.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "total = 42",
+      "x": 255.92,
+      "y": 47.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "places",
+      "x": 181.92,
+      "y": 27.105,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "1",
+      "x": 159.133,
+      "y": 44.948,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "*",
+      "x": 236.908,
+      "y": 45.357,
+      "font_size": 13.0,
+      "owner": "lnk3"
+    }
+  ]
+}

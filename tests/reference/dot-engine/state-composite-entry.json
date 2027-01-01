@@ -1,0 +1,85 @@
+{
+  "source": "state-composite-entry.puml",
+  "source_sha256": "81a5b2f510b96233dfd2a964eb20ed139a093ec0d74d4d27ae24595c8ab183e9",
+  "nodes": [
+    {
+      "id": "ent0003",
+      "name": "L.B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 23.0,
+      "y": 117.0,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 23.0,
+      "y": 7.0,
+      "width": 50.0,
+      "height": 50.0
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0002",
+      "name": "L",
+      "x": 7.0,
+      "y": 81.0,
+      "width": 82.0,
+      "height": 102.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            48.0,
+            57.24
+          ],
+          "segments": [
+            [
+              48.0,
+              75.02,
+              48.0,
+              94.08,
+              48.0,
+              111.84
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "L",
+      "x": 44.107,
+      "y": 99.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "B",
+      "x": 43.331,
+      "y": 136.533,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "A",
+      "x": 43.331,
+      "y": 26.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    }
+  ]
+}

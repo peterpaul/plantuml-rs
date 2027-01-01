@@ -1297,6 +1297,7 @@ mod tests {
             "class-class-routing",
             "class-cyclic-classes",
             "class-accents",
+            "class-lr",
             "class-notes",
             "class-note-right",
         ] {

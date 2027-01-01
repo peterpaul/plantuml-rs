@@ -1,0 +1,6 @@
+@startuml
+state A
+state L {
+  A --> B
+}
+@enduml

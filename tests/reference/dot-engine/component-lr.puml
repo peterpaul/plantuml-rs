@@ -1,0 +1,8 @@
+@startuml
+left to right direction
+component "Public API" as API
+[Worker] as W
+component Store
+API --> W : submit
+W ..> Store : persist
+@enduml

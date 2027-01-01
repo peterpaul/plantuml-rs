@@ -902,6 +902,7 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
         for name in [
             "object-basic",
+            "object-lr",
             "object-fields",
             "object-ownership",
             "object-self-parallel",

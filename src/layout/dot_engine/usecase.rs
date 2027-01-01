@@ -1219,6 +1219,7 @@ mod tests {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/reference/dot-engine");
         for name in [
             "usecase-basic",
+            "usecase-lr",
             "usecase-boundary",
             "usecase-direction",
             "usecase-escapes",

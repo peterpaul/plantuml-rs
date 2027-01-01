@@ -1,0 +1,10 @@
+@startuml
+left to right direction
+class Customer {
+  +name: String
+}
+class Order {
+  +total: Decimal
+}
+Customer "1" --> "*" Order : places
+@enduml

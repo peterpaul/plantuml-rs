@@ -1,0 +1,158 @@
+{
+  "source": "state-lr.puml",
+  "source_sha256": "15b1ed5401b21b2ad8aff03920e36bea440b710043c3bb8ef49fbe9223e311f4",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Idle",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 87.0,
+      "y": 7.0,
+      "width": 120.358,
+      "height": 50.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Running",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 294.36,
+      "y": 7.0,
+      "width": 72.151,
+      "height": 50.0
+    },
+    {
+      "id": "ent0003",
+      "name": "Done",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 458.51,
+      "y": 7.0,
+      "width": 53.469,
+      "height": 50.0
+    },
+    {
+      "id": "ent0004",
+      "name": ".start.",
+      "kind": "start_entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 22.0,
+      "width": 20.0,
+      "height": 20.0
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk5",
+      "from": "ent0004",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            26.29,
+            32.0
+          ],
+          "segments": [
+            [
+              39.13,
+              32.0,
+              58.38,
+              32.0,
+              81.72,
+              32.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            207.78,
+            32.0
+          ],
+          "segments": [
+            [
+              236.26,
+              32.0,
+              264.38,
+              32.0,
+              288.87,
+              32.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            366.88,
+            32.0
+          ],
+          "segments": [
+            [
+              394.74,
+              32.0,
+              427.91,
+              32.0,
+              453.06,
+              32.0
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Waiting for work",
+      "x": 97.0,
+      "y": 26.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Running",
+      "x": 304.36,
+      "y": 26.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Done",
+      "x": 468.51,
+      "y": 26.533,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "start",
+      "x": 238.36,
+      "y": 28.495,
+      "font_size": 13.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "finish",
+      "x": 397.51,
+      "y": 28.495,
+      "font_size": 13.0,
+      "owner": "lnk7"
+    }
+  ]
+}

@@ -84,8 +84,9 @@ impl Builder {
         Ok(self.nodes.len() - 1)
     }
     /// Records that a reference to an existing node occurs inside the open composite. A
-    /// simple state that has no container yet joins it; a state inside a nested composite
-    /// may be referenced by an enclosing body.
+    /// state declared at block level stays outside: probed (`state A / state L {
+    /// A --> B }`), the jar keeps A outside the cluster and only first-mentions B
+    /// inside it. A state inside a nested composite may be referenced by an enclosing body.
     fn adopt(&mut self, id: usize) -> Result<(), Diagnostic> {
         let Some(open) = self.current() else {
             return Ok(());
@@ -96,10 +97,7 @@ impl Builder {
             ));
         }
         match self.nodes[id].composite {
-            None => {
-                self.nodes[id].composite = Some(open);
-                Ok(())
-            }
+            None => Ok(()),
             Some(other) if other == open || self.encloses(open, other) => Ok(()),
             Some(_) => Err(unsupported(
                 "a state cannot be shared between composite states",

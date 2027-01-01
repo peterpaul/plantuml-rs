@@ -1,0 +1,117 @@
+{
+  "source": "usecase-lr.puml",
+  "source_sha256": "462972c4ff97b9e2e49cad3982c56993049bdc0465bd1d5249edb1282bb23e56",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "Customer",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 28.341,
+      "y": 6.0,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "Checkout",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 127.68,
+      "y": 28.86,
+      "width": 89.642,
+      "height": 30.904
+    },
+    {
+      "id": "ent0003",
+      "name": "Pay",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 320.32,
+      "y": 28.86,
+      "width": 40.116,
+      "height": 30.904
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            67.12,
+            44.31
+          ],
+          "segments": [
+            [
+              84.79,
+              44.31,
+              102.54,
+              44.31,
+              122.29,
+              44.31
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            217.52,
+            44.31
+          ],
+          "segments": [
+            [
+              250.92,
+              44.31,
+              290.22,
+              44.31,
+              315.17,
+              44.31
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Customer",
+      "x": 6.0,
+      "y": 80.033,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Checkout",
+      "x": 142.929,
+      "y": 49.616,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Pay",
+      "x": 328.316,
+      "y": 49.616,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "include",
+      "x": 248.33,
+      "y": 40.805,
+      "font_size": 13.0,
+      "owner": "lnk5"
+    }
+  ]
+}
