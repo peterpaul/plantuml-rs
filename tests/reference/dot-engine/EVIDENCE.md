@@ -1382,9 +1382,10 @@ legend. No `SVEK_ENTITY_LIFT`: C4 boxes sit exactly on the node centres.
   BiRel both ends. Labels from the JSON `lp`/`label` box: first baseline =
   box.y + 1 + jar_ascent(12), step line_height(12), #666; label lines
   word-split, techn/descr single text per line.
-- **Title.** @14 bold #000, baseline 24.533, x = (LF_maxX + 9 − tw)/2 − 0.5,
-  drawn without `Owner::Title` (the pipeline's `centre_titles` would
-  overwrite the jar position).
+- **Title.** @14 bold #000, baseline 24.533, x = (LF_maxX + 9 − tw)/2 − 0.5
+  (clamped at 0 on element-less diagrams, where LF_maxX is 0). Carries
+  `Owner::Title` like the orthogonal path, but is marked pre-centred so the
+  pipeline's `centre_titles` leaves the jar position alone.
 - **Legend.** Not in DOT. `LF_width = LF_maxX − 6`;
   `lx = LF_width − content_w − 3`;
   `content_w = max(name_offset + name_w) + 2·nbsp14`; name_offset 42.482

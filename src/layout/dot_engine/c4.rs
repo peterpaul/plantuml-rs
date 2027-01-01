@@ -768,9 +768,10 @@ fn render<M: TextMeasurer>(
     let lf_max_x = compute_lf_max_x(model, m, placed)?;
     let lf_max_y = compute_lf_max_y(placed);
     if let Some(title) = title {
-        // Deliberately no `Owner::Title`: the pipeline's `centre_titles` would
-        // overwrite the jar's LF-centred position.
-        draw_title(&mut scene, m, title, lf_max_x)?;
+        // Pre-centred: the title sits at the jar's LF-centred x, not the final
+        // canvas width, so `centre_titles` must skip it — while it still
+        // carries `Owner::Title`, as the orthogonal path maps it.
+        scene.with_precentred_title(|scene| draw_title(scene, m, title, lf_max_x))?;
     }
     for (index, &boundary) in preorder.iter().enumerate() {
         let bounds = placed.clusters[index].bounds;
@@ -808,7 +809,10 @@ fn compute_lf_max_x<M: TextMeasurer>(
     m: &crate::layout::text::TextLayout<'_, M>,
     placed: &PlacedGraph,
 ) -> Result<f64, Diagnostic> {
-    let mut max_x = f64::NEG_INFINITY;
+    // Fold from 0.0, not NEG_INFINITY: an element-less diagram (no nodes,
+    // clusters or edges) must yield a finite 0.0, or `draw_title` would
+    // compute an infinite x and `Scene::push` would reject it.
+    let mut max_x: f64 = 0.0;
     for (index, node) in placed.nodes.iter().enumerate() {
         let is_silhouette = index < model.elements.len()
             && matches!(
@@ -1066,7 +1070,9 @@ fn draw_title<M: TextMeasurer>(
             baseline += prev.ascent + prev.descent + 4.0;
         }
         let metrics = measure_with(m, spec, line)?;
-        let x = (lf_max_x + 9.0 - metrics.width) / 2.0 - 0.5;
+        // Clamp at 0: on an element-less diagram `lf_max_x` is 0 and a title
+        // wider than 9 px would otherwise compute a negative x.
+        let x = ((lf_max_x + 9.0 - metrics.width) / 2.0 - 0.5).max(0.0);
         text::draw_run(
             scene,
             &m.role(spec.size),

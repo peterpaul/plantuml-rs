@@ -1358,6 +1358,71 @@ fn c4_person_sprites_present_and_positioned() {
     }
 }
 
+/// Element-less C4 diagrams render in dot mode, titled or not: with no nodes,
+/// clusters or edges the layout frame's max X folds to 0.0 (not
+/// `f64::NEG_INFINITY`), so the title x stays finite instead of failing in
+/// `Scene::push` as a `ResourceLimit`.
+#[test]
+fn c4_empty_diagrams_render_in_dot_mode() {
+    let options = Options {
+        layout: LayoutBackend::GraphvizDot,
+        ..Options::default()
+    };
+    let titled = render_dot(
+        "@startuml\n!include <C4/C4_Context>\ntitle Empty context\n@enduml\n",
+        &options,
+    );
+    assert!(
+        titled.is_ok(),
+        "titled element-less C4 must render in dot mode: {titled:?}"
+    );
+    let untitled = render_dot("@startuml\n!include <C4/C4_Context>\n@enduml\n", &options);
+    assert!(
+        untitled.is_ok(),
+        "untitled element-less C4 must render in dot mode: {untitled:?}"
+    );
+}
+
+/// The dot-engine C4 title carries `Owner::Title`, exactly as the orthogonal
+/// path maps it; it is pre-centred (jar LF position) so `centre_titles` does
+/// not re-centre it on the canvas width (the x parity is asserted against the
+/// reference in `assert_geometry`).
+#[test]
+fn c4_dot_title_has_title_owner() {
+    use plantuml_rs::adapters::memory::DenyIncludes;
+    use plantuml_rs::{BundledFont, Owner, Pipeline, Primitive, SourceDocument};
+
+    let source = std::fs::read_to_string(fixture_dir().join("c4-context.puml")).unwrap();
+    let pipeline = Pipeline::new(
+        vec![SourceDocument::new("c4-context", source)],
+        Options {
+            layout: LayoutBackend::GraphvizDot,
+            ..Options::default()
+        },
+    )
+    .unwrap()
+    .preprocess(&DenyIncludes)
+    .unwrap()
+    .parse()
+    .unwrap()
+    .validate()
+    .unwrap()
+    .layout(&BundledFont)
+    .unwrap();
+    let scene = &pipeline.scenes()[0];
+    let titles: Vec<&Primitive> = scene
+        .primitives()
+        .iter()
+        .enumerate()
+        .filter(|(i, prim)| scene.owner(*i) == Some(Owner::Title) && matches!(prim, Primitive::Text { .. }))
+        .map(|(_, prim)| prim)
+        .collect();
+    assert!(
+        !titles.is_empty(),
+        "c4-context dot-mode scene must carry Text primitives under Owner::Title"
+    );
+}
+
 #[test]
 fn dot_mode_is_deterministic() {
     for name in FIXTURES {

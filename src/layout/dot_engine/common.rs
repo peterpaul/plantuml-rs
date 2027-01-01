@@ -363,6 +363,15 @@ pub(crate) fn extract_placed(
         edge_order,
         edge_endpoints,
     } = identity;
+    if node_uids.is_empty() && cluster_frames.is_empty() && edge_endpoints.is_empty() {
+        // An empty graph: graphviz-pure omits `bb`/`objects` entirely, so
+        // there is no geometry to extract (title only, if any).
+        return Ok(PlacedGraph {
+            nodes: Vec::new(),
+            clusters: Vec::new(),
+            edges: Vec::new(),
+        });
+    }
     let Some((_bb_x1, bb_y1, _bb_x2, bb_y2)) = get_string(value, "bb").and_then(parse_quad) else {
         return Err(geometry_error());
     };

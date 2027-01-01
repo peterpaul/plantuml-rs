@@ -198,7 +198,13 @@ pub enum Owner {
 pub struct Scene {
     primitives: Vec<Primitive>,
     owners: Vec<Option<Owner>>,
+    /// Parallel to `primitives`: whether the primitive's x was already centred
+    /// by the layout (e.g. the C4 dot-engine title, centred on the jar's layout
+    /// frame rather than the final canvas width). `centre_titles` skips these.
+    precentred: Vec<bool>,
     current: Option<Owner>,
+    /// Whether primitives pushed under `current` are pre-centred.
+    current_precentred: bool,
     bounds: Bounds,
     limits: Limits,
     presentation: crate::Presentation,
@@ -228,8 +234,26 @@ impl Scene {
         f: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
         let previous = self.current.replace(owner);
+        let previous_precentred = std::mem::replace(&mut self.current_precentred, false);
         let result = f(self);
         self.current = previous;
+        self.current_precentred = previous_precentred;
+        result
+    }
+
+    /// Runs `f` with `Owner::Title` as the owner of every primitive it pushes,
+    /// marking them pre-centred so [`Scene::centre_titles`] leaves their x
+    /// alone. For titles the layout already centred on its own frame (the C4
+    /// dot-engine title), whose owner must still be `Owner::Title`.
+    pub(crate) fn with_precentred_title<T>(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,
+    ) -> Result<T, Diagnostic> {
+        let previous = self.current.replace(Owner::Title);
+        let previous_precentred = std::mem::replace(&mut self.current_precentred, true);
+        let result = f(self);
+        self.current = previous;
+        self.current_precentred = previous_precentred;
         result
     }
     /// Moves every title text so that it is centred on the canvas width.
@@ -238,7 +262,15 @@ impl Scene {
     /// x. Only positions change here: the canvas and every other primitive stay as laid out.
     pub(crate) fn centre_titles(&mut self) {
         let width = self.bounds.width;
-        for (primitive, owner) in self.primitives.iter_mut().zip(&self.owners) {
+        for ((primitive, owner), &precentred) in self
+            .primitives
+            .iter_mut()
+            .zip(&self.owners)
+            .zip(&self.precentred)
+        {
+            if precentred {
+                continue;
+            }
             if let (
                 Primitive::Text {
                     position, metrics, ..
@@ -264,7 +296,9 @@ impl Scene {
         Self {
             primitives: Vec::new(),
             owners: Vec::new(),
+            precentred: Vec::new(),
             current: None,
+            current_precentred: false,
             bounds: Bounds {
                 x: 0.0,
                 y: 0.0,
@@ -295,6 +329,7 @@ impl Scene {
         self.bounds.height = self.bounds.height.max(bottom);
         self.primitives.push(p);
         self.owners.push(self.current);
+        self.precentred.push(self.current_precentred);
         Ok(())
     }
     pub(crate) fn line(&mut self, points: Vec<Point>, dashed: bool) -> Result<(), Diagnostic> {
