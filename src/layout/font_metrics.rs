@@ -16,9 +16,10 @@
 //! and a row exists only for blocks the face's cmap maps.
 
 #![allow(dead_code)]
-// Consumed by the dot-engine class backend (`layout::dot_engine::class`):
-// `measure` anchors on the Regular face and `measure_bold` on Bold for cluster
-// titles; the Italic table is unused.
+// Consumed by the dot-engine layout backends (`layout::dot_engine::*`):
+// `measure` anchors on the Regular face, `measure_bold` on Bold for cluster titles
+// and boundary type captions, `measure_italic` on Italic for C4 «kind» captions and
+// `[techn]` lines.
 
 /// Anchor metrics in device units at a given text size.
 pub(crate) struct AnchorMetrics {
@@ -1245,8 +1246,8 @@ pub(crate) fn measure(text: &str, size: f64) -> AnchorMetrics {
 }
 
 /// Measures `text` with the Bold anchor face, mirroring [`measure`]. Used by the dot
-/// engine for cluster titles, which the reference jar draws bold; every other label in
-/// the anchor convention stays Regular.
+/// engine for cluster titles and boundary type captions, which the reference jar draws
+/// bold.
 pub(crate) fn measure_bold(text: &str, size: f64) -> AnchorMetrics {
     let scale = size / f64::from(BOLD_UPEM);
     let width = text
@@ -1258,5 +1259,22 @@ pub(crate) fn measure_bold(text: &str, size: f64) -> AnchorMetrics {
         ascent: f64::from(BOLD_ASCENT) * scale,
         descent: f64::from(BOLD_DESCENT) * scale,
         line_gap: f64::from(BOLD_LINE_GAP) * scale,
+    }
+}
+
+/// Measures `text` with the Italic anchor face, mirroring [`measure`]. Used by the
+/// dot engine for the C4 «kind» captions and `[techn]` lines, which the reference jar
+/// draws italic.
+pub(crate) fn measure_italic(text: &str, size: f64) -> AnchorMetrics {
+    let scale = size / f64::from(ITALIC_UPEM);
+    let width = text
+        .chars()
+        .map(|c| f64::from(advance_units(ITALIC_BLOCKS, ITALIC_UPEM, c)) * scale)
+        .sum();
+    AnchorMetrics {
+        width,
+        ascent: f64::from(ITALIC_ASCENT) * scale,
+        descent: f64::from(ITALIC_DESCENT) * scale,
+        line_gap: f64::from(ITALIC_LINE_GAP) * scale,
     }
 }

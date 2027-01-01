@@ -1,0 +1,409 @@
+{
+  "source": "c4-system.puml",
+  "source_sha256": "bfb0e1bbdb33108424a7e1a784e64e22c023f89dabf4594074d66b8654f59e61",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "shop",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 114.06,
+      "y": 182.44,
+      "width": 81.476,
+      "height": 90.438
+    },
+    {
+      "id": "ent0002",
+      "name": "ledger",
+      "kind": "entity",
+      "shape": "path",
+      "x": 6.0,
+      "y": 364.87,
+      "width": 77.586,
+      "height": 99.43799999999999
+    },
+    {
+      "id": "ent0003",
+      "name": "bus",
+      "kind": "entity",
+      "shape": "path",
+      "x": 118.12,
+      "y": 374.37,
+      "width": 73.352,
+      "height": 80.43799999999999
+    },
+    {
+      "id": "ent0004",
+      "name": "bank",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 226.43,
+      "y": 369.37,
+      "width": 122.717,
+      "height": 90.438
+    },
+    {
+      "id": "ent0005",
+      "name": "registry",
+      "kind": "entity",
+      "shape": "path",
+      "x": 14.43,
+      "y": 6.0,
+      "width": 122.71699999999998,
+      "height": 99.438
+    },
+    {
+      "id": "ent0006",
+      "name": "feed",
+      "kind": "entity",
+      "shape": "path",
+      "x": 172.43,
+      "y": 15.5,
+      "width": 122.71699999999998,
+      "height": 80.438
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk7",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            126.84,
+            273.26
+          ],
+          "segments": [
+            [
+              120.83,
+              282.99,
+              114.56,
+              293.25,
+              108.79,
+              302.87
+            ],
+            [
+              96.76,
+              322.97,
+              87.77,
+              338.376,
+              76.66,
+              357.686
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0001",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            154.79,
+            272.95
+          ],
+          "segments": [
+            [
+              154.79,
+              303.73,
+              154.79,
+              336.38,
+              154.79,
+              366.06
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            186.65,
+            272.95
+          ],
+          "segments": [
+            [
+              207.55,
+              302.02,
+              230.118,
+              333.396,
+              251.068,
+              362.516
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk10",
+      "from": "ent0005",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            98.64,
+            105.87
+          ],
+          "segments": [
+            [
+              109.81,
+              129.89,
+              119.766,
+              151.316,
+              130.646,
+              174.706
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0006",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            215.47,
+            96.13
+          ],
+          "segments": [
+            [
+              203.53,
+              121.82,
+              191.294,
+              148.146,
+              178.894,
+              174.806
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "«system»",
+      "x": 129.122,
+      "y": 204.897,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Shop",
+      "x": 134.802,
+      "y": 224.143,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 152.853,
+      "y": 242.192,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Storefront",
+      "x": 124.06,
+      "y": 259.801,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "«system»",
+      "x": 19.117,
+      "y": 401.327,
+      "font_size": 12.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Ledger",
+      "x": 18.121,
+      "y": 420.573,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 42.848,
+      "y": 438.622,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Accounts",
+      "x": 16.0,
+      "y": 456.231,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "«system»",
+      "x": 124.12,
+      "y": 391.827,
+      "font_size": 12.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Bus",
+      "x": 134.683,
+      "y": 411.073,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "",
+      "x": 147.851,
+      "y": 429.122,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Events",
+      "x": 128.396,
+      "y": 446.731,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "«external_system»",
+      "x": 237.43,
+      "y": 391.827,
+      "font_size": 12.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Bank",
+      "x": 268.226,
+      "y": 411.073,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 285.844,
+      "y": 429.122,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Payments",
+      "x": 256.664,
+      "y": 446.731,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "«external_system»",
+      "x": 25.43,
+      "y": 42.457,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Registry",
+      "x": 43.777,
+      "y": 61.703,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 73.844,
+      "y": 79.752,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Records",
+      "x": 49.723,
+      "y": 97.361,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "«external_system»",
+      "x": 178.43,
+      "y": 32.957,
+      "font_size": 12.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Feed",
+      "x": 210.117,
+      "y": 52.203,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 226.844,
+      "y": 70.252,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Prices",
+      "x": 209.34,
+      "y": 87.861,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Books",
+      "x": 109.79,
+      "y": 323.827,
+      "font_size": 12.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "Emits",
+      "x": 155.79,
+      "y": 323.827,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "Charges",
+      "x": 236.606,
+      "y": 316.327,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "[ISO20022]",
+      "x": 230.26,
+      "y": 331.421,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "Lists",
+      "x": 121.02,
+      "y": 148.897,
+      "font_size": 12.0,
+      "owner": "lnk10"
+    },
+    {
+      "text": "Streams",
+      "x": 197.66,
+      "y": 148.897,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    }
+  ]
+}

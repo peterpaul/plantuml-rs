@@ -66,23 +66,25 @@ fn dot_backend_renders_state_diagrams() {
 
 #[cfg(feature = "dot-engine")]
 #[test]
-fn dot_backend_stub_diagnostic() {
-    // Families without a dot layout yet (c4 here) still report the
-    // not-yet-implemented stub diagnostic from layout.
+fn dot_backend_renders_c4() {
+    // C4 diagrams now have a dot-engine layout (the final family); a minimal
+    // context diagram renders in dot mode.
     let options = Options {
         layout: LayoutBackend::GraphvizDot,
         ..Options::default()
     };
-    let err = plantuml_rs::render_svg(
+    let artifacts = plantuml_rs::render_svg(
         "@startuml\n!include <C4/C4_Context>\ntitle Stub check\nPerson(user, \"User\")\n@enduml",
         &options,
     )
-    .unwrap_err();
-    assert_eq!(err.code, DiagnosticCode::UnsupportedFeature);
+    .unwrap();
+    let svg = String::from_utf8(artifacts[0].bytes.clone()).unwrap();
     assert!(
-        err.message
-            .contains("dot-engine layout is not yet implemented"),
-        "unexpected message: {}",
-        err.message
+        svg.contains("User"),
+        "c4 dot-mode SVG has no person label: {svg}"
+    );
+    assert!(
+        svg.contains("data-role=\"c4-element\""),
+        "c4 dot-mode SVG has no element rect: {svg}"
     );
 }

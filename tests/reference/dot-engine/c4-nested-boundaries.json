@@ -1,0 +1,341 @@
+{
+  "source": "c4-nested-boundaries.puml",
+  "source_sha256": "6c9604be8cc0bbb1e5de97d132e87dc3adf39beec96a89701cfcce5b0151a78b",
+  "nodes": [
+    {
+      "id": "ent0004",
+      "name": "corp.sales.crm",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 46.64,
+      "y": 332.91,
+      "width": 84.713,
+      "height": 70.313
+    },
+    {
+      "id": "ent0005",
+      "name": "corp.sales.orders",
+      "kind": "entity",
+      "shape": "path",
+      "x": 46.64,
+      "y": 527.73,
+      "width": 84.71300000000001,
+      "height": 79.31299999999999
+    },
+    {
+      "id": "ent0007",
+      "name": "corp.hr.payroll",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 191.64,
+      "y": 332.91,
+      "width": 84.713,
+      "height": 70.313
+    },
+    {
+      "id": "ent0009",
+      "name": "corp.lab.proto",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 186.66,
+      "y": 532.23,
+      "width": 94.672,
+      "height": 70.313
+    },
+    {
+      "id": "ent0001",
+      "name": "user",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 52.98,
+      "y": 7.0,
+      "width": 72.039,
+      "height": 106.911
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0002",
+      "name": "corp",
+      "x": 7.0,
+      "y": 176.91,
+      "width": 314.0,
+      "height": 470.13
+    },
+    {
+      "id": "ent0003",
+      "name": "corp.sales",
+      "x": 31.0,
+      "y": 258.91,
+      "width": 116.0,
+      "height": 364.13
+    },
+    {
+      "id": "ent0006",
+      "name": "corp.hr",
+      "x": 176.0,
+      "y": 258.91,
+      "width": 116.0,
+      "height": 160.32
+    },
+    {
+      "id": "ent0008",
+      "name": "corp.lab",
+      "x": 171.0,
+      "y": 468.23,
+      "width": 126.0,
+      "height": 150.31
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk10",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            89.0,
+            114.34
+          ],
+          "segments": [
+            [
+              89.0,
+              177.04,
+              89.0,
+              271.71,
+              89.0,
+              324.83
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0004",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            89.0,
+            403.44
+          ],
+          "segments": [
+            [
+              89.0,
+              438.0,
+              89.0,
+              483.2,
+              89.0,
+              519.33
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk12",
+      "from": "ent0007",
+      "to": "ent0009",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            234.0,
+            403.44
+          ],
+          "segments": [
+            [
+              234.0,
+              439.43,
+              234.0,
+              487.65,
+              234.0,
+              523.75
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Corporation",
+      "x": 118.227,
+      "y": 215.519,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "[enterprise]",
+      "x": 130.991,
+      "y": 231.492,
+      "font_size": 12.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Sales",
+      "x": 68.094,
+      "y": 297.519,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "[system]",
+      "x": 64.323,
+      "y": 313.492,
+      "font_size": 12.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "People",
+      "x": 207.77,
+      "y": 297.519,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "[system]",
+      "x": 209.323,
+      "y": 313.492,
+      "font_size": 12.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Lab",
+      "x": 219.777,
+      "y": 496.839,
+      "font_size": 16.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "[team]",
+      "x": 215.997,
+      "y": 512.812,
+      "font_size": 12.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "«container»",
+      "x": 57.64,
+      "y": 355.367,
+      "font_size": 12.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "CRM",
+      "x": 70.778,
+      "y": 374.613,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "[Java]",
+      "x": 72.989,
+      "y": 390.586,
+      "font_size": 12.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "«container»",
+      "x": 57.64,
+      "y": 564.187,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Orders",
+      "x": 62.762,
+      "y": 583.433,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "[MySQL]",
+      "x": 65.659,
+      "y": 599.406,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "«container»",
+      "x": 202.64,
+      "y": 355.367,
+      "font_size": 12.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Payroll",
+      "x": 207.317,
+      "y": 374.613,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "[Go]",
+      "x": 222.659,
+      "y": 390.586,
+      "font_size": 12.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "«container»",
+      "x": 202.639,
+      "y": 554.687,
+      "font_size": 12.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "Prototype",
+      "x": 196.66,
+      "y": 573.933,
+      "font_size": 16.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "[Python]",
+      "x": 211.982,
+      "y": 589.906,
+      "font_size": 12.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "«person»",
+      "x": 63.98,
+      "y": 29.457,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "User",
+      "x": 71.21,
+      "y": 100.395,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Uses",
+      "x": 90.0,
+      "y": 157.367,
+      "font_size": 12.0,
+      "owner": "lnk10"
+    },
+    {
+      "text": "Stores",
+      "x": 90.0,
+      "y": 448.687,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "Feeds",
+      "x": 235.0,
+      "y": 448.687,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    }
+  ]
+}

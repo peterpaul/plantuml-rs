@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Component>
+Component(ctrl, "Controller", "axum", "Routes")
+ComponentDb(repo, "Repository", "sqlx", "Persists")
+ComponentQueue(outbox, "Outbox", "channel")
+Component_Ext(auth, "Authenticator", "OIDC")
+ComponentDb_Ext(cache, "Cache", "Redis")
+ComponentQueue_Ext(mq, "Broker", "AMQP")
+Rel(ctrl, repo, "Saves")
+Rel(ctrl, outbox, "Publishes")
+Rel(ctrl, auth, "Verifies", "JWT")
+Rel(repo, cache, "Warms")
+Rel(outbox, mq, "Relays")
+@enduml

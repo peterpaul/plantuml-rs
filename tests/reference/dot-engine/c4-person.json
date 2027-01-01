@@ -1,0 +1,125 @@
+{
+  "source": "c4-person.puml",
+  "source_sha256": "9fe8094d8f2ebac8f958906193f40851acc5216b728da8a1fb946907f8d6d873",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 20.36,
+      "y": 241.13,
+      "width": 94.68,
+      "height": 142.13
+    },
+    {
+      "id": "ent0002",
+      "name": "courier",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 121.404,
+      "height": 142.13
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0002",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            67.7,
+            149.34
+          ],
+          "segments": [
+            [
+              67.7,
+              178.3,
+              67.7,
+              203.78,
+              67.7,
+              232.76
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "«person»",
+      "x": 42.68,
+      "y": 263.587,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Customer",
+      "x": 30.36,
+      "y": 334.525,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 65.755,
+      "y": 352.574,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Shopper",
+      "x": 41.235,
+      "y": 370.184,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "«external_person»",
+      "x": 18.0,
+      "y": 29.457,
+      "font_size": 12.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Courier",
+      "x": 39.253,
+      "y": 100.395,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 65.757,
+      "y": 118.444,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Delivers",
+      "x": 42.419,
+      "y": 136.054,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Delivers",
+      "x": 68.7,
+      "y": 192.587,
+      "font_size": 12.0,
+      "owner": "lnk3"
+    },
+    {
+      "text": "[Van]",
+      "x": 78.04,
+      "y": 207.681,
+      "font_size": 12.0,
+      "owner": "lnk3"
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "source": "c4-back-birel.puml",
+  "source_sha256": "db66791ceb967b7dcc0b1e32cf384803183724e833dc16d12653e61e70ee853a",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "alpha",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 150.67,
+      "y": 7.0,
+      "width": 73.352,
+      "height": 55.219
+    },
+    {
+      "id": "ent0002",
+      "name": "beta",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 79.67,
+      "y": 154.22,
+      "width": 73.352,
+      "height": 55.219
+    },
+    {
+      "id": "ent0003",
+      "name": "gamma",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 78.695,
+      "height": 55.219
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            170.646,
+            69.777
+          ],
+          "segments": [
+            [
+              157.896,
+              95.857,
+              142.19,
+              127.97,
+              129.47,
+              154.0
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk5",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            99.317,
+            146.642
+          ],
+          "segments": [
+            [
+              94.677,
+              137.282,
+              93.03,
+              133.89,
+              88.35,
+              124.22
+            ],
+            [
+              78.33,
+              103.54,
+              70.607,
+              87.268,
+              62.317,
+              69.658
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0003",
+      "to": "ent0001",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            94.0,
+            34.61
+          ],
+          "segments": [
+            [
+              114.2,
+              34.61,
+              130.61,
+              34.61,
+              150.41,
+              34.61
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "«system»",
+      "x": 161.67,
+      "y": 29.457,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Alpha",
+      "x": 165.123,
+      "y": 48.703,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "«system»",
+      "x": 90.67,
+      "y": 176.677,
+      "font_size": 12.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Beta",
+      "x": 99.006,
+      "y": 195.923,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "«system»",
+      "x": 20.672,
+      "y": 29.457,
+      "font_size": 12.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Gamma",
+      "x": 17.0,
+      "y": 48.703,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Notifies",
+      "x": 165.89,
+      "y": 105.677,
+      "font_size": 12.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "[Webhook]",
+      "x": 159.21,
+      "y": 120.771,
+      "font_size": 12.0,
+      "owner": "lnk4"
+    },
+    {
+      "text": "Syncs",
+      "x": 91.011,
+      "y": 105.677,
+      "font_size": 12.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "[gRPC]",
+      "x": 89.35,
+      "y": 120.771,
+      "font_size": 12.0,
+      "owner": "lnk5"
+    },
+    {
+      "text": "Polls",
+      "x": 104.18,
+      "y": 28.067,
+      "font_size": 12.0,
+      "owner": "lnk6"
+    }
+  ]
+}

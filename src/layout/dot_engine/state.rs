@@ -585,6 +585,8 @@ pub(crate) fn layout<M: TextMeasurer>(
             cluster_frames: &cluster_frames,
             // State composite frames count as node-box ink (margin 7).
             cluster_node_ink: true,
+            rect_ink_inset: false,
+            node_rect_ink: &[],
             edge_order: &edge_order,
             edge_endpoints: &edge_endpoints,
         },

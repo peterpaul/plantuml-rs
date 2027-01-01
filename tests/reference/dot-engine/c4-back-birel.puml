@@ -1,0 +1,9 @@
+@startuml
+!include <C4/C4_Context>
+System(alpha, "Alpha")
+System(beta, "Beta")
+System(gamma, "Gamma")
+Rel_Back(alpha, beta, "Notifies", "Webhook")
+BiRel(beta, gamma, "Syncs", "gRPC")
+Rel_Back_Neighbor(gamma, alpha, "Polls")
+@enduml

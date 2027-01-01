@@ -102,3 +102,39 @@ fn widths_match_bundled_font_measurement() {
         );
     }
 }
+
+#[test]
+fn italic_metrics_match_jar_face() {
+    use super::font_metrics::measure_italic;
+    // «person»@12 italic measures 50.0390625 in the bundled face; the jar probe printed
+    // 50.039 (C4 element caption width, EVIDENCE.md "C4-diagram probes").
+    assert_eq!(measure_italic("«person»", 12.0).width, 50.0390625);
+    // The Italic face maps these ASCII letters to the same advances as Regular.
+    assert_eq!(
+        measure_italic("external_person", 12.0).width,
+        measure("external_person", 12.0).width
+    );
+    // «system»@12 italic = 51.3515625 (probe: 51.352).
+    assert_eq!(measure_italic("«system»", 12.0).width, 51.3515625);
+}
+
+#[test]
+fn bold_metrics_match_jar_face() {
+    use super::font_metrics::measure_bold;
+    // @16bold advances match the jar's embedded LiberationSansMetrics exactly; the
+    // fixture TABLE WIDTHs (truncated) and 3-decimal probe values derive from them:
+    // Corporation → 91 (c4-nested-boundaries boundary TABLE), Customer → 74.6796875
+    // (9559×16/2048; c4-person width 1.314996in).
+    assert_eq!(measure_bold("Corporation", 16.0).width, 91.546875);
+    assert_eq!(
+        measure_bold("Internet Banking System", 16.0).width,
+        187.6015625
+    );
+    assert_eq!(measure_bold("Customer", 16.0).width, 74.6796875);
+    // @12bold edge-label line width from c4-context: "Views balances and makes"
+    // → TABLE WIDTH 156 = trunc(154.083984375 + 2).
+    assert_eq!(
+        measure_bold("Views balances and makes", 12.0).width,
+        154.083984375
+    );
+}

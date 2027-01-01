@@ -1,0 +1,343 @@
+{
+  "source": "c4-legend.puml",
+  "source_sha256": "4d5883ab8f74b62fec461942e1748a2063adb5df8012eb09d31aa8aba403cef4",
+  "nodes": [
+    {
+      "id": "ent0004",
+      "name": "s.c",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 42.33,
+      "y": 215.81,
+      "width": 51.342,
+      "height": 55.219
+    },
+    {
+      "id": "ent0005",
+      "name": "s.d",
+      "kind": "entity",
+      "shape": "path",
+      "x": 26.32,
+      "y": 348.03,
+      "width": 63.354000000000006,
+      "height": 64.21900000000005
+    },
+    {
+      "id": "ent0001",
+      "name": "p",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 32.15,
+      "y": 7.0,
+      "width": 71.692,
+      "height": 91.817
+    },
+    {
+      "id": "ent0002",
+      "name": "x",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 135.99,
+      "y": 360.08,
+      "width": 76.023,
+      "height": 40.125
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0003",
+      "name": "s",
+      "x": 7.0,
+      "y": 161.81,
+      "width": 113.0,
+      "height": 266.44
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk6",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            68.0,
+            99.06
+          ],
+          "segments": [
+            [
+              68.0,
+              135.33,
+              68.0,
+              177.07,
+              68.0,
+              207.41
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk7",
+      "from": "ent0004",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            66.0,
+            271.36
+          ],
+          "segments": [
+            [
+              64.36,
+              293.47,
+              62.622,
+              316.832,
+              60.902,
+              340.022
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk8",
+      "from": "ent0004",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            92.73,
+            271.3
+          ],
+          "segments": [
+            [
+              100.98,
+              280.55,
+              110.07,
+              291.08,
+              118.0,
+              301.03
+            ],
+            [
+              133.49,
+              320.48,
+              145.389,
+              337.157,
+              156.419,
+              353.207
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Platform",
+      "x": 31.051,
+      "y": 180.419,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "[system]",
+      "x": 38.823,
+      "y": 196.392,
+      "font_size": 12.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Site",
+      "x": 53.329,
+      "y": 242.419,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "[Rust]",
+      "x": 52.33,
+      "y": 258.392,
+      "font_size": 12.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Data",
+      "x": 40.657,
+      "y": 388.639,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "[SQLite]",
+      "x": 36.32,
+      "y": 404.612,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Visitor",
+      "x": 43.102,
+      "y": 85.302,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Partner",
+      "x": 145.99,
+      "y": 386.689,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Browses",
+      "x": 69.0,
+      "y": 142.267,
+      "font_size": 12.0,
+      "owner": "lnk6"
+    },
+    {
+      "text": "Queries",
+      "x": 64.6,
+      "y": 314.487,
+      "font_size": 12.0,
+      "owner": "lnk7"
+    },
+    {
+      "text": "Calls",
+      "x": 131.86,
+      "y": 314.487,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "Legend",
+      "x": 61.959,
+      "y": 469.783,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 115.628,
+      "y": 469.783,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 65.848,
+      "y": 487.393,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 79.848,
+      "y": 487.393,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "person",
+      "x": 104.44,
+      "y": 487.393,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 151.137,
+      "y": 487.393,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 65.848,
+      "y": 505.002,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 79.848,
+      "y": 505.002,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "container",
+      "x": 87.628,
+      "y": 505.002,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 149.11,
+      "y": 505.002,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 65.848,
+      "y": 522.611,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 79.848,
+      "y": 522.611,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "external system",
+      "x": 87.628,
+      "y": 522.611,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 189.552,
+      "y": 522.611,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 65.848,
+      "y": 540.221,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 79.848,
+      "y": 540.221,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "system boundary",
+      "x": 87.628,
+      "y": 540.221,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 198.124,
+      "y": 540.221,
+      "font_size": 14.0,
+      "owner": null
+    }
+  ]
+}

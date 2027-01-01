@@ -671,6 +671,8 @@ pub(crate) fn layout<M: TextMeasurer>(
             cluster_frames: &cluster_frames,
             // Class package frames are other ink (margin 6).
             cluster_node_ink: false,
+            rect_ink_inset: false,
+            node_rect_ink: &[],
             edge_order: &edge_order,
             edge_endpoints: &edge_endpoints,
         },

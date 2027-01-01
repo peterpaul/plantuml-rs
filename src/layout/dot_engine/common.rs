@@ -34,9 +34,32 @@ pub(crate) fn line_height(size: f64) -> f64 {
     LINE_HEIGHT_UNITS / UPEM * size
 }
 
-/// `SvekUtils.pixelToInches`: fixed six decimals of `pixel / 72`.
+/// The jar's logical ascent/descent at `size` (2126/2048 and 450/2048 of the
+/// point size; their sum is [`line_height`]). C4 text stacks its baselines
+/// with these, not with the TTF face constants `draw_run` uses to position
+/// glyphs.
+pub(crate) fn jar_ascent(size: f64) -> f64 {
+    (LINE_HEIGHT_UNITS - 450.0) / UPEM * size
+}
+
+pub(crate) fn jar_descent(size: f64) -> f64 {
+    450.0 / UPEM * size
+}
+
+/// `SvekUtils.pixelToInches`: six fixed decimals of `pixel / 72`. Java's
+/// `String.format("%.6f")` rounds the exact decimal value half-up; Rust's `{:.6}` is
+/// half-even and differs on exact ties (the c4 fixtures contain 0.9765625, which the jar
+/// prints as `0.976563`). Scaling to integer millionths first reproduces the jar: tie
+/// quotients are exact dyadic products, so the comparison is exact.
 pub(crate) fn inches(pixel: f64) -> String {
-    format!("{:.6}", pixel / 72.0)
+    let scaled = pixel / 72.0 * 1_000_000.0;
+    let floor = scaled.floor();
+    let units = if scaled - floor >= 0.5 {
+        floor + 1.0
+    } else {
+        floor
+    } as i64;
+    format!("{}.{:06}", units / 1_000_000, units % 1_000_000)
 }
 
 /// Java `(int)` cast semantics: truncate toward zero.
@@ -283,7 +306,12 @@ enum Achiever {
     Other,
 }
 
-fn ink_margin(achiever: Achiever) -> f64 {
+fn ink_margin(achiever: Achiever, rect_ink_inset: bool) -> f64 {
+    // With the rect inset, rectangle ink is already measured 1 px beyond the
+    // box, so the base margin (6) pins a rect achiever at 7.0 as before.
+    if rect_ink_inset {
+        return OTHER_INK_MARGIN;
+    }
     match achiever {
         Achiever::Node => NODE_INK_MARGIN,
         Achiever::Other => OTHER_INK_MARGIN,
@@ -306,6 +334,13 @@ pub(crate) struct PlacedIdentity<'a> {
     pub node_glyphs: &'a [bool],
     pub cluster_frames: &'a [String],
     pub cluster_node_ink: bool,
+    /// C4 only: rectangle ink (Box nodes and boundary frames) extends 1 px
+    /// beyond the DOT box in the jar's `LimitFinder` (`URectangle` contributes
+    /// `x−1`, `y−1`), while Database/Queue silhouettes are paths and
+    /// contribute exact edges. When set, `node_rect_ink[i]` marks nodes
+    /// drawn as rects and their ink is noted inset by 1.
+    pub rect_ink_inset: bool,
+    pub node_rect_ink: &'a [bool],
     pub edge_order: &'a [usize],
     pub edge_endpoints: &'a [(usize, usize)],
 }
@@ -323,6 +358,8 @@ pub(crate) fn extract_placed(
         node_glyphs,
         cluster_frames,
         cluster_node_ink,
+        rect_ink_inset,
+        node_rect_ink,
         edge_order,
         edge_endpoints,
     } = identity;
@@ -332,9 +369,12 @@ pub(crate) fn extract_placed(
     let Some(objects) = value.get("objects").and_then(serde_json::Value::as_array) else {
         return Err(geometry_error());
     };
-    let Some(json_edges) = value.get("edges").and_then(serde_json::Value::as_array) else {
-        return Err(geometry_error());
-    };
+    // graphviz-pure omits the `edges` array entirely when the graph has
+    // no edges.
+    let json_edges: &[serde_json::Value] = value
+        .get("edges")
+        .and_then(serde_json::Value::as_array)
+        .map_or(&[], Vec::as_slice);
     // uid -> model node index; cluster frame name -> model cluster index.
     let mut node_by_uid: std::collections::BTreeMap<String, usize> =
         std::collections::BTreeMap::new();
@@ -414,12 +454,22 @@ pub(crate) fn extract_placed(
                 // Pseudostate glyphs are not node boxes: their ink counts toward the
                 // margin as "other" ink (probed: a titled state diagram pins its
                 // topmost ink at 44.609 = TITLE_BLOCK_HEIGHT + 6, not + 7).
+                let is_rect = node_rect_ink.get(index).copied().unwrap_or(false);
                 let achiever = if node_glyphs.get(index).copied().unwrap_or(false) {
                     Achiever::Other
                 } else {
                     Achiever::Node
                 };
-                note(&mut ink, cx - w / 2.0, bb_y2 - (cy + h / 2.0), achiever);
+                if rect_ink_inset && is_rect {
+                    note(
+                        &mut ink,
+                        cx - w / 2.0 - 1.0,
+                        bb_y2 - (cy + h / 2.0 + 1.0),
+                        achiever,
+                    );
+                } else {
+                    note(&mut ink, cx - w / 2.0, bb_y2 - (cy + h / 2.0), achiever);
+                }
                 raw_nodes[index] = Some(RawNode {
                     center_x: cx,
                     center_y: cy,
@@ -435,7 +485,11 @@ pub(crate) fn extract_placed(
                 } else {
                     Achiever::Other
                 };
-                note(&mut ink, x1, bb_y2 - y2, achiever);
+                if rect_ink_inset && cluster_node_ink {
+                    note(&mut ink, x1 - 1.0, bb_y2 - (y2 + 1.0), achiever);
+                } else {
+                    note(&mut ink, x1, bb_y2 - y2, achiever);
+                }
                 raw_clusters[index] = Some(RawCluster { x1, y1, x2, y2 });
             }
         }
@@ -509,7 +563,7 @@ pub(crate) fn extract_placed(
             edges: Vec::new(),
         });
     };
-    let ox = ink_margin(ink.x_achiever) - ink.min_x;
+    let ox = ink_margin(ink.x_achiever, rect_ink_inset) - ink.min_x;
     // See [`INK_TOP_ROUNDING_EPSILON`]: the five-significant-figure JSON can leave a
     // small nonzero top distance that is zero in exact arithmetic; clamp it away.
     let min_top = if ink.min_top.abs() < INK_TOP_ROUNDING_EPSILON {
@@ -517,7 +571,7 @@ pub(crate) fn extract_placed(
     } else {
         ink.min_top
     };
-    let oy = ink_margin(ink.top_achiever) - min_top
+    let oy = ink_margin(ink.top_achiever, rect_ink_inset) - min_top
         + if title.is_some() {
             TITLE_BLOCK_HEIGHT
         } else {

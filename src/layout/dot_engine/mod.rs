@@ -12,6 +12,7 @@
 // point is consumed by `layout::graph` under the `dot-engine` feature.
 #![allow(dead_code)]
 
+pub(crate) mod c4;
 pub(crate) mod class;
 pub(crate) mod common;
 pub(crate) mod component;

@@ -1,0 +1,1280 @@
+{
+  "source": "c4-component-example.puml",
+  "source_sha256": "ec2557257d5ab62c1db9f8089934a5c6eb81b7ade569e0416b462fd43c74c800",
+  "nodes": [
+    {
+      "id": "ent0005",
+      "name": "api.signin",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 59.45,
+      "y": 268.039,
+      "width": 155.102,
+      "height": 90.438
+    },
+    {
+      "id": "ent0006",
+      "name": "api.accounts",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 264.11,
+      "y": 268.039,
+      "width": 173.789,
+      "height": 90.438
+    },
+    {
+      "id": "ent0007",
+      "name": "api.security",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 22.77,
+      "y": 435.479,
+      "width": 176.461,
+      "height": 90.438
+    },
+    {
+      "id": "ent0008",
+      "name": "api.facade",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 234.69,
+      "y": 435.479,
+      "width": 196.627,
+      "height": 90.438
+    },
+    {
+      "id": "ent0009",
+      "name": "api.outbox",
+      "kind": "entity",
+      "shape": "path",
+      "x": 466.3,
+      "y": 458.089,
+      "width": 119.39299999999997,
+      "height": 45.218999999999994
+    },
+    {
+      "id": "ent0010",
+      "name": "api.cache",
+      "kind": "entity",
+      "shape": "path",
+      "x": 44.09,
+      "y": 623.479,
+      "width": 133.828,
+      "height": 64.21899999999994
+    },
+    {
+      "id": "ent0001",
+      "name": "spa",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 269.79,
+      "y": 45.609,
+      "width": 162.413,
+      "height": 90.438
+    },
+    {
+      "id": "ent0002",
+      "name": "db",
+      "kind": "entity",
+      "shape": "path",
+      "x": 617.98,
+      "y": 623.479,
+      "width": 92.03499999999997,
+      "height": 64.21899999999994
+    },
+    {
+      "id": "ent0003",
+      "name": "mainframe",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 745.36,
+      "y": 617.919,
+      "width": 103.275,
+      "height": 75.344
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0004",
+      "name": "api",
+      "x": 7.0,
+      "y": 214.039,
+      "width": 595.0,
+      "height": 489.66
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk11",
+      "from": "ent0001",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            293.27,
+            136.169
+          ],
+          "segments": [
+            [
+              281.9,
+              145.649,
+              270.31,
+              155.889,
+              260.0,
+              166.039
+            ],
+            [
+              227.5,
+              198.049,
+              199.384,
+              231.578,
+              175.734,
+              261.568
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk12",
+      "from": "ent0001",
+      "to": "ent0006",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            351.0,
+            136.429
+          ],
+          "segments": [
+            [
+              351.0,
+              174.679,
+              351.0,
+              221.489,
+              351.0,
+              259.719
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0005",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            130.03,
+            358.599
+          ],
+          "segments": [
+            [
+              126.3,
+              382.329,
+              122.961,
+              403.586,
+              119.231,
+              427.336
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk14",
+      "from": "ent0006",
+      "to": "ent0008",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            332.0,
+            358.709
+          ],
+          "segments": [
+            [
+              328.68,
+              368.349,
+              325.74,
+              378.619,
+              324.0,
+              388.479
+            ],
+            [
+              321.32,
+              403.679,
+              320.985,
+              412.519,
+              322.825,
+              427.499
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk15",
+      "from": "ent0007",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            199.68,
+            519.909
+          ],
+          "segments": [
+            [
+              205.5,
+              522.039,
+              211.31,
+              524.069,
+              217.0,
+              525.919
+            ],
+            [
+              384.28,
+              580.409,
+              438.91,
+              551.949,
+              602.0,
+              617.919
+            ],
+            [
+              607.22,
+              620.029,
+              605.417,
+              618.848,
+              610.607,
+              621.538
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk16",
+      "from": "ent0007",
+      "to": "ent0010",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            111.0,
+            526.219
+          ],
+          "segments": [
+            [
+              111.0,
+              556.539,
+              111.0,
+              587.929,
+              111.0,
+              615.039
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk17",
+      "from": "ent0008",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            431.81,
+            521.329
+          ],
+          "segments": [
+            [
+              437.58,
+              523.029,
+              443.34,
+              524.579,
+              449.0,
+              525.919
+            ],
+            [
+              513.99,
+              541.279,
+              693.07,
+              517.939,
+              748.0,
+              555.919
+            ],
+            [
+              768.77,
+              570.279,
+              778.65,
+              588.46,
+              785.76,
+              610.07
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk18",
+      "from": "ent0006",
+      "to": "ent0009",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            365.27,
+            358.539
+          ],
+          "segments": [
+            [
+              372.07,
+              374.689,
+              381.51,
+              392.229,
+              394.0,
+              405.479
+            ],
+            [
+              413.1,
+              425.739,
+              424.7,
+              421.879,
+              449.0,
+              435.479
+            ],
+            [
+              461.78,
+              442.629,
+              468.747,
+              446.578,
+              481.167,
+              453.728
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk20",
+      "from": "ent0001",
+      "to": "ent0009",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            421.268,
+            141.651
+          ],
+          "segments": [
+            [
+              431.178,
+              150.631,
+              434.63,
+              155.279,
+              442.0,
+              166.039
+            ],
+            [
+              506.98,
+              260.929,
+              521.74,
+              403.769,
+              525.05,
+              457.879
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Component view: API application",
+      "x": 318.619,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "API",
+      "x": 245.387,
+      "y": 232.649,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 272.059,
+      "y": 232.649,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Application",
+      "x": 276.504,
+      "y": 232.649,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "[container]",
+      "x": 273.498,
+      "y": 248.621,
+      "font_size": 12.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Sign-in",
+      "x": 69.45,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 123.661,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Controller",
+      "x": 128.106,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "[axum",
+      "x": 97.312,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 129.99,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "handler]",
+      "x": 133.324,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 135.056,
+      "y": 327.791,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Signs",
+      "x": 93.035,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 128.056,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "users",
+      "x": 131.946,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 166.18,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "in",
+      "x": 170.07,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Accounts",
+      "x": 274.11,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 347.008,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Controller",
+      "x": 351.454,
+      "y": 294.649,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "[axum",
+      "x": 311.316,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 343.994,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "handler]",
+      "x": 347.328,
+      "y": 310.621,
+      "font_size": 12.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 349.06,
+      "y": 327.791,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Account",
+      "x": 289.539,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 340.125,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "summaries",
+      "x": 344.015,
+      "y": 345.401,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Security",
+      "x": 32.77,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 95.911,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Component",
+      "x": 100.356,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "[Rust",
+      "x": 73.984,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 101.992,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "module]",
+      "x": 105.326,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 109.056,
+      "y": 495.231,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Passwords",
+      "x": 47.583,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 116.052,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "&",
+      "x": 119.942,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 129.28,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "tokens",
+      "x": 133.169,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Mainframe",
+      "x": 263.199,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 343.222,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "Facade",
+      "x": 347.668,
+      "y": 462.089,
+      "font_size": 16.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "[Rust",
+      "x": 295.987,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 323.995,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "module]",
+      "x": 327.329,
+      "y": 478.061,
+      "font_size": 12.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 331.059,
+      "y": 495.231,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "Wraps",
+      "x": 244.69,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 285.138,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "the",
+      "x": 289.028,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 308.49,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "<mainframe>",
+      "x": 312.379,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "",
+      "x": 394.862,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "API",
+      "x": 398.752,
+      "y": 512.841,
+      "font_size": 14.0,
+      "owner": "ent0008"
+    },
+    {
+      "text": "Outbox",
+      "x": 493.0,
+      "y": 479.699,
+      "font_size": 16.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "[In-process",
+      "x": 471.3,
+      "y": 495.671,
+      "font_size": 12.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "",
+      "x": 530.655,
+      "y": 495.671,
+      "font_size": 12.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "queue]",
+      "x": 533.989,
+      "y": 495.671,
+      "font_size": 12.0,
+      "owner": "ent0009"
+    },
+    {
+      "text": "Session",
+      "x": 54.09,
+      "y": 664.089,
+      "font_size": 16.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "",
+      "x": 115.449,
+      "y": 664.089,
+      "font_size": 16.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "Cache",
+      "x": 119.895,
+      "y": 664.089,
+      "font_size": 16.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "[Redis]",
+      "x": 92.33,
+      "y": 680.061,
+      "font_size": 12.0,
+      "owner": "ent0010"
+    },
+    {
+      "text": "Single-Page",
+      "x": 287.434,
+      "y": 72.219,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 379.012,
+      "y": 72.219,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "App",
+      "x": 383.457,
+      "y": 72.219,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "[TypeScript,",
+      "x": 299.979,
+      "y": 88.191,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 363.998,
+      "y": 88.191,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "React]",
+      "x": 367.332,
+      "y": 88.191,
+      "font_size": 12.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 349.052,
+      "y": 105.361,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Banking",
+      "x": 279.79,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 330.383,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "in",
+      "x": 334.272,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 345.169,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "the",
+      "x": 349.059,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 368.52,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "browser",
+      "x": 372.41,
+      "y": 122.971,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Database",
+      "x": 628.423,
+      "y": 664.089,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "[PostgreSQL]",
+      "x": 627.98,
+      "y": 680.061,
+      "font_size": 12.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Mainframe",
+      "x": 756.986,
+      "y": 644.529,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "",
+      "x": 795.053,
+      "y": 662.578,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Core",
+      "x": 755.36,
+      "y": 680.187,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "",
+      "x": 785.705,
+      "y": 680.187,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "banking",
+      "x": 789.594,
+      "y": 680.187,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Signs",
+      "x": 278.335,
+      "y": 179.496,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "",
+      "x": 311.007,
+      "y": 179.496,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "in",
+      "x": 314.341,
+      "y": 179.496,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "[JSON/HTTPS]",
+      "x": 261.0,
+      "y": 194.59,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "Reads",
+      "x": 374.661,
+      "y": 179.496,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "[JSON/HTTPS]",
+      "x": 352.0,
+      "y": 194.59,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "Uses",
+      "x": 125.78,
+      "y": 401.936,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "Uses",
+      "x": 325.0,
+      "y": 401.936,
+      "font_size": 12.0,
+      "owner": "lnk14"
+    },
+    {
+      "text": "Reads/writes",
+      "x": 508.75,
+      "y": 569.376,
+      "font_size": 12.0,
+      "owner": "lnk15"
+    },
+    {
+      "text": "[SQL]",
+      "x": 530.427,
+      "y": 584.47,
+      "font_size": 12.0,
+      "owner": "lnk15"
+    },
+    {
+      "text": "Stores",
+      "x": 112.0,
+      "y": 576.876,
+      "font_size": 12.0,
+      "owner": "lnk16"
+    },
+    {
+      "text": "",
+      "x": 149.348,
+      "y": 576.876,
+      "font_size": 12.0,
+      "owner": "lnk16"
+    },
+    {
+      "text": "sessions",
+      "x": 152.682,
+      "y": 576.876,
+      "font_size": 12.0,
+      "owner": "lnk16"
+    },
+    {
+      "text": "Calls",
+      "x": 798.574,
+      "y": 569.376,
+      "font_size": 12.0,
+      "owner": "lnk17"
+    },
+    {
+      "text": "[XML/HTTPS]",
+      "x": 775.91,
+      "y": 584.47,
+      "font_size": 12.0,
+      "owner": "lnk17"
+    },
+    {
+      "text": "Queues",
+      "x": 395.0,
+      "y": 401.936,
+      "font_size": 12.0,
+      "owner": "lnk18"
+    },
+    {
+      "text": "",
+      "x": 439.016,
+      "y": 401.936,
+      "font_size": 12.0,
+      "owner": "lnk18"
+    },
+    {
+      "text": "statements",
+      "x": 442.35,
+      "y": 401.936,
+      "font_size": 12.0,
+      "owner": "lnk18"
+    },
+    {
+      "text": "Pushes",
+      "x": 513.28,
+      "y": 310.716,
+      "font_size": 12.0,
+      "owner": "lnk20"
+    },
+    {
+      "text": "",
+      "x": 555.966,
+      "y": 310.716,
+      "font_size": 12.0,
+      "owner": "lnk20"
+    },
+    {
+      "text": "updates",
+      "x": 559.3,
+      "y": 310.716,
+      "font_size": 12.0,
+      "owner": "lnk20"
+    },
+    {
+      "text": "[WebSocket]",
+      "x": 525.28,
+      "y": 325.81,
+      "font_size": 12.0,
+      "owner": "lnk20"
+    },
+    {
+      "text": "Legend",
+      "x": 685.507,
+      "y": 745.233,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 739.176,
+      "y": 745.233,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 689.396,
+      "y": 762.842,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 703.396,
+      "y": 762.842,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "container",
+      "x": 711.176,
+      "y": 762.842,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 772.658,
+      "y": 762.842,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 689.396,
+      "y": 780.451,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 703.396,
+      "y": 780.451,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "component",
+      "x": 711.176,
+      "y": 780.451,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 784.334,
+      "y": 780.451,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 689.396,
+      "y": 798.061,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 703.396,
+      "y": 798.061,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "external system",
+      "x": 711.176,
+      "y": 798.061,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 813.099,
+      "y": 798.061,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 689.396,
+      "y": 815.67,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 703.396,
+      "y": 815.67,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "external component",
+      "x": 711.176,
+      "y": 815.67,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 838.03,
+      "y": 815.67,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 689.396,
+      "y": 833.279,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 703.396,
+      "y": 833.279,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "container boundary",
+      "x": 711.176,
+      "y": 833.279,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 834.927,
+      "y": 833.279,
+      "font_size": 14.0,
+      "owner": null
+    }
+  ]
+}

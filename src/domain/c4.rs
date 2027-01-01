@@ -17,6 +17,11 @@ pub struct C4Diagram {
     pub relations: Vec<C4Relation>,
     /// Whether `SHOW_LEGEND()` or `LAYOUT_WITH_LEGEND()` requested a legend.
     pub legend: bool,
+    /// Whether the «…» element stereotype captions are hidden: `HIDE_STEREOTYPE()`
+    /// or a legend macro (`SHOW_LEGEND`/`LAYOUT_WITH_LEGEND`), which the jar renders
+    /// as `hide stereotype`. The orthogonal backend ignores it; the dot engine gates
+    /// the caption lines on it.
+    pub hide_stereotype: bool,
 }
 
 /// The abstraction level of an element; it selects the C4 palette entry.
@@ -76,6 +81,10 @@ pub struct C4Boundary {
     pub label: String,
     /// Enclosing boundary; always an index lower than this boundary's own index.
     pub parent: Option<usize>,
+    /// svek entity id: this boundary's position (1-based) in the source declaration
+    /// order across elements and boundaries. The dot engine names a boundary's edge
+    /// attachment point node `za{entity_id}`.
+    pub entity_id: usize,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,
 }
@@ -103,6 +112,11 @@ pub struct C4Relation {
     pub from: C4Endpoint,
     /// Normalized: `Rel_Back` and `Rel_Back_Neighbor` swap their endpoints.
     pub to: C4Endpoint,
+    /// Whether the relation was written `Rel_Back`/`Rel_Back_Neighbor`: the endpoints
+    /// above are swapped (the arrowhead sits at the written left-hand name). The dot
+    /// engine reverses the DOT edge direction for these; the orthogonal backend ignores
+    /// it (it already attaches the head to `to`).
+    pub back: bool,
     /// `BiRel`: arrowheads at both ends.
     pub bidirectional: bool,
     pub label: String,
@@ -111,7 +125,8 @@ pub struct C4Relation {
     /// Positional `descr`, the fifth argument of `Rel_*` and `BiRel_*`; `None` when absent or
     /// empty. Drawn as a line below the technology.
     pub description: Option<String>,
-    /// Accepted direction hint, kept for diagnostics and future layout; not used now.
+    /// Accepted direction hint. The dot engine reads it for edge direction and
+    /// `minlen`; the orthogonal backend keeps it for diagnostics only.
     pub hint: Option<C4Direction>,
     pub span: SourceSpan,
     pub context: Vec<DiagnosticContext>,

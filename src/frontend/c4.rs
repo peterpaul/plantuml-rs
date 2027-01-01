@@ -339,7 +339,9 @@ enum Macro {
         hint: Option<C4Direction>,
     },
     Legend,
-    /// Accepted with no effect: the default layout and hidden stereotypes.
+    /// `HIDE_STEREOTYPE()`: hides the «…» element stereotype captions.
+    HideStereotype,
+    /// Accepted with no effect: the default layout.
     Default,
 }
 /// The supported macro and the library level that defines it.
@@ -347,7 +349,8 @@ fn lookup(name: &str) -> Option<(Macro, u8)> {
     use C4ElementKind::*;
     match name {
         "SHOW_LEGEND" | "LAYOUT_WITH_LEGEND" => return Some((Macro::Legend, 1)),
-        "LAYOUT_TOP_DOWN" | "HIDE_STEREOTYPE" => return Some((Macro::Default, 1)),
+        "HIDE_STEREOTYPE" => return Some((Macro::HideStereotype, 1)),
+        "LAYOUT_TOP_DOWN" => return Some((Macro::Default, 1)),
         "Enterprise_Boundary" => {
             return Some((Macro::Boundary(Some(C4BoundaryKind::Enterprise)), 1));
         }
@@ -424,6 +427,7 @@ struct Builder {
     open: Vec<usize>,
     level: Option<u8>,
     legend: bool,
+    hide_stereotype: bool,
     budget: ModelBudget,
 }
 fn optional(value: String) -> Option<String> {
@@ -493,6 +497,11 @@ impl Builder {
             Macro::Legend => {
                 NONE.bind(call)?;
                 self.legend = true;
+                self.hide_stereotype = true;
+            }
+            Macro::HideStereotype => {
+                NONE.bind(call)?;
+                self.hide_stereotype = true;
             }
             Macro::Default => {
                 NONE.bind(call)?;
@@ -538,11 +547,13 @@ impl Builder {
                     .unwrap_or_else(|| C4BoundaryKind::Generic(values.next().unwrap_or_default()));
                 let index = self.boundaries.len();
                 self.declare(&alias, C4Endpoint::Boundary(index))?;
+                let entity_id = self.elements.len() + self.boundaries.len() + 1;
                 self.boundaries.push(C4Boundary {
                     alias,
                     kind,
                     label,
                     parent: self.open.last().copied(),
+                    entity_id,
                     span: line.span.clone(),
                     context: line.context.clone(),
                 });
@@ -632,6 +643,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         open: Vec::new(),
         level: None,
         legend: false,
+        hide_stereotype: false,
         budget: ModelBudget::new(remaining),
     };
     let mut title = None;
@@ -663,6 +675,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
         relations.push(C4Relation {
             from,
             to,
+            back: pending.back,
             bidirectional: pending.bidirectional,
             label: pending.label,
             technology: pending.technology,
@@ -681,6 +694,7 @@ pub(crate) fn parse(block: Block, remaining: usize) -> Result<CompiledDiagram, D
             boundaries: build.boundaries,
             relations,
             legend: build.legend,
+            hide_stereotype: build.hide_stereotype,
         }),
     })
 }
@@ -775,6 +789,7 @@ mod tests {
             kind: C4BoundaryKind::System,
             label: "B".into(),
             parent,
+            entity_id: 1,
             span: span(),
             context: context(),
         }
@@ -783,6 +798,7 @@ mod tests {
         C4Relation {
             from,
             to,
+            back: false,
             bidirectional: false,
             label: String::new(),
             technology: None,
@@ -802,6 +818,7 @@ mod tests {
             boundaries,
             relations,
             legend: false,
+            hide_stereotype: false,
         }
     }
     #[test]

@@ -1,0 +1,1278 @@
+{
+  "source": "c4-context.puml",
+  "source_sha256": "6e019f4132e40786fb915924e1c637efd6a6dca666b39e8a5b086a244cbb57bf",
+  "nodes": [
+    {
+      "id": "ent0004",
+      "name": "bank.staff",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 452.99,
+      "y": 358.379,
+      "width": 198.965,
+      "height": 127.036
+    },
+    {
+      "id": "ent0005",
+      "name": "bank.banking",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 210.67,
+      "y": 375.419,
+      "width": 207.602,
+      "height": 92.953
+    },
+    {
+      "id": "ent0006",
+      "name": "bank.mainframe",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 343.68,
+      "y": 577.409,
+      "width": 167.586,
+      "height": 113.078
+    },
+    {
+      "id": "ent0001",
+      "name": "customer",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 216.15,
+      "y": 45.609,
+      "width": 196.641,
+      "height": 164.77
+    },
+    {
+      "id": "ent0002",
+      "name": "auditor",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 601.22,
+      "y": 64.469,
+      "width": 172.503,
+      "height": 127.036
+    },
+    {
+      "id": "ent0007",
+      "name": "mail",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 596.279,
+      "width": 142.944,
+      "height": 75.344
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0003",
+      "name": "bank",
+      "x": 186.47,
+      "y": 296.379,
+      "width": 509.0,
+      "height": 418.11
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk8",
+      "from": "ent0001",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            314.47,
+            210.689
+          ],
+          "segments": [
+            [
+              314.47,
+              263.819,
+              314.47,
+              323.139,
+              314.47,
+              367.079
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk9",
+      "from": "ent0001",
+      "to": "ent0004",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            413.27,
+            182.449
+          ],
+          "segments": [
+            [
+              436.91,
+              198.679,
+              460.47,
+              218.189,
+              478.47,
+              240.379
+            ],
+            [
+              506.32,
+              274.699,
+              522.618,
+              313.305,
+              534.238,
+              350.395
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk10",
+      "from": "ent0004",
+      "to": "ent0006",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            535.32,
+            485.639
+          ],
+          "segments": [
+            [
+              528.3,
+              506.149,
+              519.05,
+              528.489,
+              507.47,
+              547.409
+            ],
+            [
+              501.21,
+              557.639,
+              498.77,
+              561.611,
+              490.74,
+              571.031
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk11",
+      "from": "ent0005",
+      "to": "ent0006",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            310.8,
+            468.739
+          ],
+          "segments": [
+            [
+              310.76,
+              493.349,
+              313.94,
+              523.449,
+              326.47,
+              547.409
+            ],
+            [
+              332.07,
+              558.099,
+              334.124,
+              562.177,
+              342.594,
+              571.167
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk12",
+      "from": "ent0001",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            208.732,
+            176.49
+          ],
+          "segments": [
+            [
+              164.612,
+              201.38,
+              123.72,
+              233.209,
+              97.47,
+              280.379
+            ],
+            [
+              40.62,
+              382.549,
+              57.94,
+              528.209,
+              70.47,
+              595.829
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk13",
+      "from": "ent0005",
+      "to": "ent0007",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            253.02,
+            468.849
+          ],
+          "segments": [
+            [
+              234.48,
+              483.309,
+              214.31,
+              499.629,
+              196.47,
+              515.409
+            ],
+            [
+              167.45,
+              541.079,
+              142.04,
+              566.328,
+              119.11,
+              590.048
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk14",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            687.47,
+            191.969
+          ],
+          "segments": [
+            [
+              687.47,
+              213.087,
+              687.47,
+              237.675,
+              687.47,
+              262.747
+            ],
+            [
+              687.47,
+              269.014,
+              687.47,
+              275.313,
+              687.47,
+              281.594
+            ],
+            [
+              687.47,
+              284.735,
+              687.47,
+              287.872,
+              687.47,
+              290.998
+            ],
+            [
+              687.47,
+              292.562,
+              687.47,
+              286.123,
+              687.47,
+              287.68
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "System context: Internet banking",
+      "x": 279.896,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "Big",
+      "x": 392.517,
+      "y": 314.989,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "",
+      "x": 418.29,
+      "y": 314.989,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Bank",
+      "x": 422.736,
+      "y": 314.989,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "",
+      "x": 461.861,
+      "y": 314.989,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "plc",
+      "x": 466.306,
+      "y": 314.989,
+      "font_size": 16.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "[enterprise]",
+      "x": 407.961,
+      "y": 330.961,
+      "font_size": 12.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "Customer",
+      "x": 464.441,
+      "y": 436.681,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 539.121,
+      "y": 436.681,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Service",
+      "x": 543.566,
+      "y": 436.681,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 600.504,
+      "y": 436.681,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Staff",
+      "x": 604.949,
+      "y": 436.681,
+      "font_size": 16.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 550.528,
+      "y": 454.73,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Answers",
+      "x": 462.99,
+      "y": 472.339,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 516.673,
+      "y": 472.339,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "customer",
+      "x": 520.562,
+      "y": 472.339,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "",
+      "x": 578.135,
+      "y": 472.339,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "questions",
+      "x": 582.024,
+      "y": 472.339,
+      "font_size": 14.0,
+      "owner": "ent0004"
+    },
+    {
+      "text": "Internet",
+      "x": 220.67,
+      "y": 402.029,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 279.342,
+      "y": 402.029,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Banking",
+      "x": 283.787,
+      "y": 402.029,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 346.904,
+      "y": 402.029,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "System",
+      "x": 351.35,
+      "y": 402.029,
+      "font_size": 16.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 312.526,
+      "y": 420.078,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Lets",
+      "x": 221.095,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 247.557,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "customers",
+      "x": 251.447,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 316.019,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "view",
+      "x": 319.909,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 347.916,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "balances",
+      "x": 351.805,
+      "y": 437.687,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "and",
+      "x": 251.437,
+      "y": 455.296,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 274.795,
+      "y": 455.296,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "make",
+      "x": 278.685,
+      "y": 455.296,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "",
+      "x": 312.919,
+      "y": 455.296,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "payments",
+      "x": 316.809,
+      "y": 455.296,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    },
+    {
+      "text": "Mainframe",
+      "x": 353.68,
+      "y": 604.019,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 433.703,
+      "y": 604.019,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Banking",
+      "x": 438.149,
+      "y": 604.019,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "System",
+      "x": 399.012,
+      "y": 624.144,
+      "font_size": 16.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 425.528,
+      "y": 642.193,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Stores",
+      "x": 363.656,
+      "y": 659.802,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 404.118,
+      "y": 659.802,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "accounts",
+      "x": 408.008,
+      "y": 659.802,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "",
+      "x": 464.042,
+      "y": 659.802,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "and",
+      "x": 467.931,
+      "y": 659.802,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "transactions",
+      "x": 389.732,
+      "y": 677.411,
+      "font_size": 14.0,
+      "owner": "ent0006"
+    },
+    {
+      "text": "Personal",
+      "x": 246.896,
+      "y": 123.911,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 314.482,
+      "y": 123.911,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Banking",
+      "x": 318.927,
+      "y": 123.911,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Customer",
+      "x": 277.13,
+      "y": 144.036,
+      "font_size": 16.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 312.525,
+      "y": 162.085,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "A",
+      "x": 226.15,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 235.488,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "customer",
+      "x": 239.378,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 296.95,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "of",
+      "x": 300.839,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 312.515,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "the",
+      "x": 316.405,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 335.867,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "bank,",
+      "x": 339.756,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 374.004,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "with",
+      "x": 377.894,
+      "y": 179.694,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "personal",
+      "x": 240.533,
+      "y": 197.304,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 294.236,
+      "y": 197.304,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "bank",
+      "x": 298.126,
+      "y": 197.304,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "",
+      "x": 328.484,
+      "y": 197.304,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "accounts",
+      "x": 332.374,
+      "y": 197.304,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "External",
+      "x": 625.241,
+      "y": 142.771,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 688.382,
+      "y": 142.771,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Auditor",
+      "x": 692.827,
+      "y": 142.771,
+      "font_size": 16.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 685.527,
+      "y": 160.82,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "Reviews",
+      "x": 611.22,
+      "y": 178.429,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 664.123,
+      "y": 178.429,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "account",
+      "x": 668.013,
+      "y": 178.429,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "",
+      "x": 717.047,
+      "y": 178.429,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "activity",
+      "x": 720.937,
+      "y": 178.429,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "E-mail",
+      "x": 23.781,
+      "y": 622.889,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 71.796,
+      "y": 622.889,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "System",
+      "x": 76.242,
+      "y": 622.889,
+      "font_size": 16.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 76.527,
+      "y": 640.938,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Microsoft",
+      "x": 17.0,
+      "y": 658.547,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "",
+      "x": 73.786,
+      "y": 658.547,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Exchange",
+      "x": 77.676,
+      "y": 658.547,
+      "font_size": 14.0,
+      "owner": "ent0007"
+    },
+    {
+      "text": "Views",
+      "x": 315.47,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "",
+      "x": 349.49,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "balances",
+      "x": 352.824,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "",
+      "x": 404.187,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "and",
+      "x": 407.521,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "",
+      "x": 428.855,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "makes",
+      "x": 432.189,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "payments",
+      "x": 364.501,
+      "y": 268.93,
+      "font_size": 12.0,
+      "owner": "lnk8"
+    },
+    {
+      "text": "Asks",
+      "x": 500.39,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "",
+      "x": 529.078,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "questions",
+      "x": 532.411,
+      "y": 253.836,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "[Telephone]",
+      "x": 513.046,
+      "y": 268.93,
+      "font_size": 12.0,
+      "owner": "lnk9"
+    },
+    {
+      "text": "Uses",
+      "x": 523.48,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk10"
+    },
+    {
+      "text": "Gets",
+      "x": 327.47,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "",
+      "x": 354.148,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "account",
+      "x": 357.482,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "",
+      "x": 403.49,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "information",
+      "x": 406.824,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "",
+      "x": 472.818,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "from",
+      "x": 476.152,
+      "y": 536.366,
+      "font_size": 12.0,
+      "owner": "lnk11"
+    },
+    {
+      "text": "Sends",
+      "x": 98.47,
+      "y": 426.846,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "",
+      "x": 134.482,
+      "y": 426.846,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "e-mails",
+      "x": 137.816,
+      "y": 426.846,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "",
+      "x": 179.171,
+      "y": 426.846,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "to",
+      "x": 182.505,
+      "y": 426.846,
+      "font_size": 12.0,
+      "owner": "lnk12"
+    },
+    {
+      "text": "Sends",
+      "x": 197.47,
+      "y": 528.866,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "",
+      "x": 233.482,
+      "y": 528.866,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "e-mail",
+      "x": 236.816,
+      "y": 528.866,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "",
+      "x": 271.497,
+      "y": 528.866,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "using",
+      "x": 274.831,
+      "y": 528.866,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "[SMTP]",
+      "x": 232.149,
+      "y": 543.96,
+      "font_size": 12.0,
+      "owner": "lnk13"
+    },
+    {
+      "text": "Audits",
+      "x": 688.47,
+      "y": 261.336,
+      "font_size": 12.0,
+      "owner": "lnk14"
+    },
+    {
+      "text": "Legend",
+      "x": 605.751,
+      "y": 756.023,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 659.42,
+      "y": 756.023,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 609.641,
+      "y": 773.632,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 623.641,
+      "y": 773.632,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "person",
+      "x": 648.233,
+      "y": 773.632,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 694.929,
+      "y": 773.632,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 609.641,
+      "y": 791.241,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 623.641,
+      "y": 791.241,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "system",
+      "x": 631.42,
+      "y": 791.241,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 679.648,
+      "y": 791.241,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 609.641,
+      "y": 808.851,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 623.641,
+      "y": 808.851,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "external person",
+      "x": 648.233,
+      "y": 808.851,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 748.625,
+      "y": 808.851,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 609.641,
+      "y": 826.46,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 623.641,
+      "y": 826.46,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "external system",
+      "x": 631.42,
+      "y": 826.46,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 733.344,
+      "y": 826.46,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "▯",
+      "x": 609.641,
+      "y": 844.069,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 623.641,
+      "y": 844.069,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "enterprise boundary",
+      "x": 631.42,
+      "y": 844.069,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "",
+      "x": 759.833,
+      "y": 844.069,
+      "font_size": 14.0,
+      "owner": null
+    }
+  ]
+}

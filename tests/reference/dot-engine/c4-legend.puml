@@ -1,0 +1,15 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+Person(p, "Visitor")
+System_Ext(x, "Partner")
+System_Boundary(s, "Platform") {
+  Container(c, "Site", "Rust")
+  ContainerDb(d, "Data", "SQLite")
+}
+Rel(p, c, "Browses")
+Rel(c, d, "Queries")
+Rel(c, x, "Calls")
+SHOW_LEGEND()
+@enduml

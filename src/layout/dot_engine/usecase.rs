@@ -598,6 +598,8 @@ pub(crate) fn layout<M: TextMeasurer>(
             // Boundary frames are node-box ink (margin 7): usecase-boundary pins its
             // frame at x = 7.0.
             cluster_node_ink: true,
+            rect_ink_inset: false,
+            node_rect_ink: &[],
             edge_order: &edge_order,
             edge_endpoints: &edge_endpoints,
         },
