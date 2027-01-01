@@ -1078,6 +1078,34 @@ moves the chain and all four notes), not presentation: DOT equality and the
 side/owner placement tests pin the supported behavior. This tier does not
 claim pixel parity for note-bearing diagrams.
 
+## Task 8 — documentation and gate record (2027-01-01)
+
+Documentation-only task at source revision `a0e8d9d` (HEAD at the time):
+`docs/compatibility.md` now lists all six graph families as dot-backed with
+per-family `UnsupportedFeature` gates verified against the emitters, the C4
+spline/arrowhead exemption for `c4-container-example` and `c4-context`, and
+the narrowed note-parity assertions (single-note fixtures exact except
+`object-note-bottom`'s uniform x translation; four-note chains match only on
+rank rows, sizes and label y positions); `docs/graph-families.md` gained the
+dot-engine timings for the five remaining families (40 non-note acceptance
+fixtures, warm library 5 warmups + 30 samples and cold CLI 11 fresh
+processes per backend/fixture, Apple M5 Pro / Rust 1.100.1 / thin LTO,
+raw samples inline there); `README.md` lists all six families. No behavior
+changed.
+
+Full gate (all commands run from the repository root):
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check` | pass |
+| `cargo test --all-features` | 675 passed, 1 failed — only the known environmental `tests/cli.rs::non_utf8_paths_work` (APFS `Illegal byte sequence`, code 92), not a product failure |
+| `cargo test --no-default-features` | 590 passed |
+| `CARGO_TARGET_DIR=target/consumer cargo check --manifest-path tests/consumer/Cargo.toml` | pass |
+| `cargo clippy --all-targets --all-features -- -D warnings` | pass |
+| `cargo build --release --features cli` | pass |
+| `git diff --check` | pass |
+| Snapshot gate (`tools/svg_snapshot.sh`, default mode) | IDENTICAL — manifest SHA-256 `ca45d704388e4369fd8f8c38ac2940a3e55c88c84ba3fd18e84eed570bf79ce0`, 67 SVGs, all inputs exit 0 |
+
 ## Generation records
 
 (Appended by `tools/dot_engine_reference.py`; newest last.)
