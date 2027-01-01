@@ -1,0 +1,126 @@
+{
+  "source": "state-composite-exit.puml",
+  "source_sha256": "e98c8bf7a38f5f29b45743865c51cb1f9bcee91e58806208d104b6dc504394b7",
+  "nodes": [
+    {
+      "id": "ent0002",
+      "name": "L.A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 23.0,
+      "y": 43.0,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0003",
+      "name": "L.B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 23.0,
+      "y": 153.0,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0005",
+      "name": "C",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 23.0,
+      "y": 263.0,
+      "width": 50.0,
+      "height": 50.0
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ent0001",
+      "name": "L",
+      "x": 7.0,
+      "y": 7.0,
+      "width": 82.0,
+      "height": 212.0
+    }
+  ],
+  "edges": [
+    {
+      "id": "lnk4",
+      "from": "ent0002",
+      "to": "ent0003",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            48.0,
+            93.24
+          ],
+          "segments": [
+            [
+              48.0,
+              111.02,
+              48.0,
+              130.08,
+              48.0,
+              147.84
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lnk6",
+      "from": "ent0003",
+      "to": "ent0005",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            48.0,
+            203.24
+          ],
+          "segments": [
+            [
+              48.0,
+              221.02,
+              48.0,
+              240.08,
+              48.0,
+              257.84
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "L",
+      "x": 44.107,
+      "y": 25.533,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "A",
+      "x": 43.331,
+      "y": 62.533,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "B",
+      "x": 43.331,
+      "y": 172.533,
+      "font_size": 14.0,
+      "owner": "ent0003"
+    },
+    {
+      "text": "C",
+      "x": 42.945,
+      "y": 282.533,
+      "font_size": 14.0,
+      "owner": "ent0005"
+    }
+  ]
+}

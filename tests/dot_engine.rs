@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 55] = [
+const FIXTURES: [&str; 56] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -15,6 +15,7 @@ const FIXTURES: [&str; 55] = [
     "state-labels",
     "state-pseudostates",
     "state-composites",
+    "state-composite-exit",
     "state-declaration-order",
     "component-basic",
     "component-packages",
@@ -1418,25 +1419,53 @@ fn note_side_placement_and_owners() {
     }
 }
 
-/// A composite whose first child is a transition collapses in the reference
-/// jar (single node, no cluster/children/edges — probed), so dot mode
-/// rejects it with `UnsupportedFeature` instead of diverging silently;
-/// orthogonal mode still renders it.
+/// A composite whose transitions are all internal collapses in the reference
+/// jar (single frame node, no cluster/children/edges in the DOT — probed
+/// 2026-12-31, EVIDENCE.md), so dot mode rejects it with `UnsupportedFeature`
+/// instead of diverging silently; orthogonal mode still renders it. The
+/// discriminator is boundary-crossing, not statement order or first-mention:
+/// an exit-only transition clusters in the jar and renders in dot mode.
+/// (The entry shape `state A / state L { A --> B }` also clusters in the
+/// jar, but our frontend's `adopt()` pulls A inside the composite, making
+/// it model-identical to case B; dot mode rejects it safe-side, as before.)
 #[test]
-fn dot_mode_rejects_transition_first_composite() {
-    let source = "@startuml\nstate L {\n  [*] --> A\n  state A\n  state B\n  A --> B\n}\n@enduml\n";
-    let dot = render_dot(
-        source,
-        &Options {
-            layout: LayoutBackend::GraphvizDot,
-            ..Options::default()
-        },
-    );
-    let error = dot.expect_err("transition-first composite must be rejected in dot mode");
-    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature, "{error}");
+fn dot_mode_rejects_self_contained_composite() {
+    for source in [
+        // Transition first, first-mentioning A.
+        "@startuml\nstate L {\n  [*] --> A\n  state A\n  state B\n  A --> B\n}\n@enduml\n",
+        // Declared first, internal transition only (case B shape).
+        "@startuml\nstate L {\n  state A\n  A --> B\n}\n@enduml\n",
+        // All states declared, internal transition only.
+        "@startuml\nstate L {\n  state A\n  state B\n  A --> B\n}\n@enduml\n",
+    ] {
+        let error = render_dot(
+            source,
+            &Options {
+                layout: LayoutBackend::GraphvizDot,
+                ..Options::default()
+            },
+        )
+        .expect_err("self-contained composite must be rejected in dot mode");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature, "{error}");
+        assert!(
+            render_dot(source, &Options::default()).is_ok(),
+            "orthogonal mode must still render the self-contained composite"
+        );
+    }
+
+    // Exit-only crossing (B inside, C outside): clusters in the jar, so
+    // dot mode renders it.
+    let source = "@startuml\nstate L {\n  state A\n  state B\n  A --> B\n}\nB --> C\n@enduml\n";
     assert!(
-        render_dot(source, &Options::default()).is_ok(),
-        "orthogonal mode must still render the transition-first composite"
+        render_dot(
+            source,
+            &Options {
+                layout: LayoutBackend::GraphvizDot,
+                ..Options::default()
+            },
+        )
+        .is_ok(),
+        "crossing composite must render in dot mode"
     );
 }
 

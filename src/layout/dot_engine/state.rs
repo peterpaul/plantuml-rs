@@ -128,34 +128,70 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             "non-default diagram font sizes are not supported in dot-engine state output",
         ));
     }
-    // A composite whose first child is a transition collapses in the
-    // reference jar: probed (`state L { [*] --> A / state A / state B /
-    // A --> B }`) the jar emits a single node for the whole composite — no
-    // cluster, children or edges — while this emitter would lay out a real
-    // cluster. Detect it model-side as a transition between direct children
-    // that first-mentions a Simple child (its span is the transition's line),
-    // and reject rather than diverge silently.
+    // The jar emits a dot cluster for a composite only when a transition
+    // crosses its boundary — exactly one endpoint inside the composite
+    // (descendant) and the other outside. A composite whose transitions are
+    // all internal (or which has none) collapses in the reference DOT to a
+    // single frame node with no cluster, children or edges, while this
+    // emitter would lay out a real cluster. Probes (2026-12-31, EVIDENCE.md):
+    // `state L { state A / state B / A --> B }` collapses, as do the
+    // transition-first `[*] --> A` and case-B `state A / A --> B` shapes,
+    // whereas entry/exit transitions cluster. First-mention is not the
+    // discriminator (case B collapses; crossing shapes first-mention too),
+    // so gate on boundary-crossing and reject rather than diverge silently.
+    // One pass over transitions: the composites crossed by a transition are
+    // the symmetric difference of its endpoints' composite-ancestor chains.
+    let mut crossed = vec![false; model.composites.len()];
     for transition in &model.transitions {
-        let (Some(from), Some(to)) = (
-            model.nodes.get(transition.from).and_then(|n| n.composite),
-            model.nodes.get(transition.to).and_then(|n| n.composite),
-        ) else {
-            continue;
+        let chain = |index: usize| -> Vec<usize> {
+            let mut chain = Vec::new();
+            let mut current = model.nodes[index].composite;
+            while let Some(composite) = current {
+                chain.push(composite);
+                current = model.composites[composite].parent;
+            }
+            chain
         };
-        if from != to {
-            continue;
+        let from_chain = chain(transition.from);
+        let to_chain = chain(transition.to);
+        // Chains are descending (a parent always has a smaller index than
+        // its child), so the symmetric difference is a two-pointer merge.
+        let (mut i, mut j) = (0, 0);
+        while i < from_chain.len() || j < to_chain.len() {
+            let composite = match (from_chain.get(i), to_chain.get(j)) {
+                (Some(&a), Some(&b)) if a == b => {
+                    i += 1;
+                    j += 1;
+                    continue;
+                }
+                (Some(&a), Some(&b)) => {
+                    if a > b {
+                        i += 1;
+                    } else {
+                        j += 1;
+                    }
+                    Some(a.max(b))
+                }
+                (Some(&a), None) => {
+                    i += 1;
+                    Some(a)
+                }
+                (None, Some(&b)) => {
+                    j += 1;
+                    Some(b)
+                }
+                (None, None) => unreachable!("loop guard"),
+            };
+            if let Some(composite) = composite {
+                crossed[composite] = true;
+            }
         }
-        let first_mentions = |index: usize| {
-            matches!(model.nodes[index].kind, StateNodeKind::Simple { .. })
-                && model.nodes[index].span.start == transition.span.start
-                && model.nodes[index].span.end == transition.span.end
-        };
-        if first_mentions(transition.from) || first_mentions(transition.to) {
-            return Err(Diagnostic::new(
-                DiagnosticCode::UnsupportedFeature,
-                "a transition as the first child of a composite state is not supported in dot-engine state output",
-            ));
-        }
+    }
+    if crossed.iter().any(|&crosses| !crosses) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::UnsupportedFeature,
+            "a composite state with no transition crossing its boundary is not supported in dot-engine state output",
+        ));
     }
 
     let line_h = line_height(font_size);
@@ -1092,8 +1128,15 @@ mod tests {
     #[test]
     fn emit_cluster_colors_precede_block_nodes() {
         let model = StateDiagram {
-            nodes: vec![pseudo(StateNodeKind::Choice), simple("Inner", &[], Some(0))],
-            transitions: Vec::new(),
+            // Crossing transition (Inner -> Outer) so the composite clusters
+            // in the jar; a self-contained composite is rejected (see
+            // emit_rejects_self_contained_composite).
+            nodes: vec![
+                pseudo(StateNodeKind::Choice),
+                simple("Inner", &[], Some(0)),
+                simple("Outer", &[], None),
+            ],
+            transitions: vec![transition(1, 2, StateArrow::Standard, "")],
             direction: GraphDirection::TopToBottom,
             notes: Vec::new(),
             composites: vec![composite("L1", None)],
@@ -1155,18 +1198,31 @@ mod tests {
         }
     }
 
-    /// The jar collapses a composite whose first child is a transition
-    /// (probe `state-transition-first`: a single node, no cluster), so dot
-    /// emission rejects the model-side signature — a transition between
-    /// direct children that first-mentions a Simple child. A transition
-    /// between already-mentioned children (the `state-composites` shape)
-    /// still emits.
+    /// The jar emits a dot cluster for a composite only when a transition
+    /// crosses its boundary (probed 2026-12-31, EVIDENCE.md): composites
+    /// whose transitions are all internal collapse to a single frame node
+    /// in the reference DOT, so dot emission rejects them regardless of
+    /// statement order or first-mention. A transition crossing the boundary
+    /// clusters — even as the first child and even when it first-mentions a
+    /// child (the `state A / state L { A --> B }` shape).
     #[test]
-    fn emit_rejects_transition_first_mention_inside_composite() {
+    fn emit_rejects_self_contained_composite() {
+        // Declared first, internal transition only: collapses in the jar.
+        let model = StateDiagram {
+            nodes: vec![simple("A", &[], Some(0)), simple("B", &[], Some(0))],
+            transitions: vec![transition(0, 1, StateArrow::Standard, "")],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L", None)],
+        };
+        let error = emit(&model, FONT_SIZE).expect_err("self-contained composite must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+
+        // Transition first, first-mentioning A: also collapses.
         let mut a = simple("A", &[], Some(0));
-        a.span = span_at(10, 20); // first mentioned by the transition below
+        a.span = span_at(10, 20);
         let mut b = simple("B", &[], Some(0));
-        b.span = span_at(30, 40); // declared on a later line
+        b.span = span_at(30, 40);
         let mut tr = transition(0, 1, StateArrow::Standard, "");
         tr.span = span_at(10, 20);
         let model = StateDiagram {
@@ -1176,18 +1232,57 @@ mod tests {
             notes: Vec::new(),
             composites: vec![composite("L", None)],
         };
-        let error =
-            emit(&model, FONT_SIZE).expect_err("transition-first composite must be rejected");
-        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+        assert_eq!(
+            emit(&model, FONT_SIZE)
+                .expect_err("internal transition must be rejected")
+                .code,
+            DiagnosticCode::UnsupportedFeature
+        );
 
-        // Same shape, but A was mentioned before the transition: allowed.
-        let mut a = simple("A", &[], Some(0));
-        a.span = span_at(0, 10);
-        let mut b = simple("B", &[], Some(0));
-        b.span = span_at(30, 40);
+        // No transitions at all: collapses too.
         let model = StateDiagram {
-            nodes: vec![a, b],
-            transitions: vec![transition(0, 1, StateArrow::Standard, "")],
+            nodes: vec![simple("A", &[], Some(0))],
+            transitions: Vec::new(),
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L", None)],
+        };
+        assert_eq!(
+            emit(&model, FONT_SIZE)
+                .expect_err("transitionless composite must be rejected")
+                .code,
+            DiagnosticCode::UnsupportedFeature
+        );
+    }
+
+    #[test]
+    fn emit_allows_composite_with_crossing_transition() {
+        // First-child transition from an outside state, first-mentioning B:
+        // the jar clusters this shape.
+        let mut b = simple("B", &[], Some(0));
+        b.span = span_at(10, 20);
+        let mut tr = transition(0, 1, StateArrow::Standard, "");
+        tr.span = span_at(10, 20);
+        let model = StateDiagram {
+            nodes: vec![simple("A", &[], None), b],
+            transitions: vec![tr],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L", None)],
+        };
+        assert!(emit(&model, FONT_SIZE).is_ok());
+
+        // Exit-only crossing (B inside, C outside) also clusters.
+        let model = StateDiagram {
+            nodes: vec![
+                simple("A", &[], Some(0)),
+                simple("B", &[], Some(0)),
+                simple("C", &[], None),
+            ],
+            transitions: vec![
+                transition(0, 1, StateArrow::Standard, ""),
+                transition(1, 2, StateArrow::Standard, ""),
+            ],
             direction: GraphDirection::TopToBottom,
             notes: Vec::new(),
             composites: vec![composite("L", None)],
@@ -1228,6 +1323,7 @@ mod tests {
             "state-labels",
             "state-pseudostates",
             "state-composites",
+            "state-composite-exit",
             "state-declaration-order",
             "state-notes",
             "state-note-left",
@@ -1264,14 +1360,21 @@ mod tests {
             .stack_size(256 * 1024)
             .spawn(|| {
                 let depth: usize = 10_000;
+                // A crossing transition per composite (each C{k} -> Outside)
+                // so every composite clusters; a self-contained composite is
+                // rejected by the boundary gate.
+                let mut nodes: Vec<StateNode> = (0..depth)
+                    .map(|k| simple(&format!("C{k}"), &[], Some(k)))
+                    .collect();
+                nodes.push(simple("Outside", &[], None));
                 let model = StateDiagram {
-                    nodes: (0..depth)
-                        .map(|k| simple(&format!("C{k}"), &[], Some(k)))
-                        .collect(),
+                    nodes,
                     composites: (0..depth)
                         .map(|k| composite(&format!("L{k}"), k.checked_sub(1)))
                         .collect(),
-                    transitions: Vec::new(),
+                    transitions: (0..depth)
+                        .map(|k| transition(k, depth, StateArrow::Standard, ""))
+                        .collect(),
                     direction: GraphDirection::TopToBottom,
                     notes: Vec::new(),
                 };
