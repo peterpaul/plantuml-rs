@@ -1,0 +1,93 @@
+{
+  "source": "state-note-left.puml",
+  "source_sha256": "b935d661bfa48c9820a66c2c45c246828723de08113f24c4a04e04cfc42c8d4b",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 124.58,
+      "y": 45.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 124.58,
+      "y": 155.609,
+      "width": 50.0,
+      "height": 50.0
+    },
+    {
+      "id": "ent0005",
+      "name": "GMN4",
+      "kind": "entity",
+      "shape": "path",
+      "x": 6.0,
+      "y": 167.429,
+      "width": 118.2,
+      "height": 26.352000000000004
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            149.58,
+            95.849
+          ],
+          "segments": [
+            [
+              149.58,
+              113.629,
+              149.58,
+              132.689,
+              149.58,
+              150.449
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "State single note",
+      "x": 35.28,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 144.911,
+      "y": 65.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 144.911,
+      "y": 175.143,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "probe note",
+      "x": 12.0,
+      "y": 185.924,
+      "font_size": 13.0,
+      "owner": "ent0005"
+    }
+  ]
+}

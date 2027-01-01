@@ -707,6 +707,7 @@ fn render_placed<M: TextMeasurer>(
             // Every state transition carries the reference's filled head (probed:
             // all seven state-basic links end in one filled triangle).
             end_marker: Some(Marker::FilledHead),
+            note_index: None,
         })
         .collect();
     // Note connectors follow the transitions in placed order: dashed splines
@@ -723,6 +724,7 @@ fn render_placed<M: TextMeasurer>(
             dashed: true,
             start_marker: None,
             end_marker: None,
+            note_index: Some(index),
         }
     }));
     common::render_placed_common(
@@ -1149,6 +1151,7 @@ mod tests {
             "state-composites",
             "state-declaration-order",
             "state-notes",
+            "state-note-left",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

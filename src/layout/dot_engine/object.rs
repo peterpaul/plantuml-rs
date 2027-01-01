@@ -503,6 +503,7 @@ fn render_placed<M: TextMeasurer>(
             ),
             start_marker: marker_at_start(link),
             end_marker: marker_at_end(link),
+            note_index: None,
         })
         .collect();
     // Note connectors follow the family links in placed order: dashed
@@ -519,6 +520,7 @@ fn render_placed<M: TextMeasurer>(
             dashed: true,
             start_marker: None,
             end_marker: None,
+            note_index: Some(index),
         }
     }));
     common::render_placed_common(
@@ -907,6 +909,7 @@ mod tests {
             "object-aliases",
             "object-escapes",
             "object-notes",
+            "object-note-bottom",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

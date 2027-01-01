@@ -13,7 +13,7 @@
 //! a spike folded into the note's own path (or, when the note sits far from
 //! its target, one solid spline); dot mode draws a dashed spline instead —
 //! the geometry tier exempts note connector splines for that reason, and pins
-//! the note box itself through the label anchors.
+//! the note box itself through its dimensions and text baselines.
 //!
 //! The scene half keeps the orthogonal note path's owner mapping
 //! ([`Owner::Note`] per note, in note order) and draws the box with the

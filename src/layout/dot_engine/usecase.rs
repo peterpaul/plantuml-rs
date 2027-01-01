@@ -705,10 +705,11 @@ pub(crate) fn layout<M: TextMeasurer>(
 }
 
 /// Applies [`SVEK_ENTITY_LIFT`]: raises every use-case ellipse entity, boundary
-/// frame and routed-edge geometry (splines, markers, edge labels) half a pixel so
-/// the scene matches the jar, whose svek output sits half a pen width above the
-/// dot engine's node centres. Actor nodes keep their engine placement — the jar
-/// draws stickmen exactly on the node centre — so only `UseCase` nodes are lifted.
+/// frame, note box and routed-edge geometry (splines, markers, edge labels)
+/// half a pixel so the scene matches the jar, whose svek output sits half a
+/// pen width above the dot engine's node centres. Actor nodes keep their
+/// engine placement — the jar draws stickmen exactly on the node centre — so
+/// only `UseCase` nodes are lifted.
 fn lift_svek_entities(placed: &mut PlacedGraph, model: &UseCaseDiagram) {
     for (index, node) in model.nodes.iter().enumerate() {
         if matches!(node.kind, UseCaseNodeKind::UseCase)
@@ -716,6 +717,11 @@ fn lift_svek_entities(placed: &mut PlacedGraph, model: &UseCaseDiagram) {
         {
             bounds.y -= SVEK_ENTITY_LIFT;
         }
+    }
+    // Note boxes are svek entities too (probed: usecase-notes note text
+    // baselines sit 0.5 px above the unlifted engine placement).
+    for bounds in placed.nodes.iter_mut().skip(model.nodes.len()) {
+        bounds.y -= SVEK_ENTITY_LIFT;
     }
     for cluster in &mut placed.clusters {
         cluster.bounds.y -= SVEK_ENTITY_LIFT;
@@ -782,6 +788,7 @@ fn render_placed<M: TextMeasurer>(
             ),
             start_marker: marker_at_start(link),
             end_marker: marker_at_end(link),
+            note_index: None,
         })
         .collect();
     // Note connectors follow the family links in placed order: dashed
@@ -798,6 +805,7 @@ fn render_placed<M: TextMeasurer>(
             dashed: true,
             start_marker: None,
             end_marker: None,
+            note_index: Some(index),
         }
     }));
     common::render_placed_common(
@@ -1219,6 +1227,7 @@ mod tests {
             "usecase-self-parallel",
             "usecase-topology",
             "usecase-notes",
+            "usecase-note-right",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

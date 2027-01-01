@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 50] = [
+const FIXTURES: [&str; 55] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -54,6 +54,11 @@ const FIXTURES: [&str; 50] = [
     "component-notes",
     "object-notes",
     "usecase-notes",
+    "class-note-right",
+    "state-note-left",
+    "component-note-top",
+    "object-note-bottom",
+    "usecase-note-right",
 ];
 
 /// State fixtures use the state draw conventions (rounded-rect node boxes with a
@@ -706,17 +711,139 @@ fn assert_rects_equal(ours: &[Rect], theirs: &[Rect], what: &str) {
     }
 }
 
-fn assert_geometry(name: &str) {
-    // The `-notes` fixtures are exempt from reference geometry comparison:
-    // their DOT is byte-identical (per-family `fixture_dot_equality`), but
-    // graphviz-pure orders multi-node note ranks differently from the jar's
-    // bundled dot (the chain's C/D sit one column right of the reference),
-    // and the jar folds note connectors into note paths. Note placement is
-    // pinned instead by `note_side_placement_and_owners` (side + rank band
-    // against the target box, within 0.02) and the note text anchors there.
-    if name.ends_with("-notes") {
-        return;
+/// Node-rect multiset match ignoring x: for the `-notes` chains the rank rows
+/// (y), widths and heights all match the reference, but graphviz-pure places
+/// C and D one column right of the jar's bundled dot, so only x diverges.
+fn assert_rects_close_ignoring_x(ours: &[Rect], theirs: &[Rect], what: &str) {
+    assert_eq!(
+        ours.len(),
+        theirs.len(),
+        "{what}: count differs: ours {ours:?} theirs {theirs:?}"
+    );
+    let mut used = vec![false; theirs.len()];
+    for o in ours {
+        assert!(
+            theirs.iter().enumerate().any(|(i, t)| {
+                !used[i]
+                    && close(o.y, t.y, 0.02)
+                    && close(o.w, t.w, 0.02)
+                    && close(o.h, t.h, 0.02)
+                    && {
+                        used[i] = true;
+                        true
+                    }
+            }),
+            "{what}: no reference rect with matching y/w/h for ours {o:?} in {theirs:?}"
+        );
     }
+}
+
+/// Ellipse multiset match ignoring cx: use-case ellipses match the reference
+/// in cy, rx and ry, but C and D carry the same one-column x shift as rects.
+fn assert_ellipses_close_ignoring_cx(ours: &[Ellipse], theirs: &[Ellipse], what: &str) {
+    assert_eq!(
+        ours.len(),
+        theirs.len(),
+        "{what}: count differs: ours {ours:?} theirs {theirs:?}"
+    );
+    let mut used = vec![false; theirs.len()];
+    for o in ours {
+        assert!(
+            theirs.iter().enumerate().any(|(i, t)| {
+                !used[i]
+                    && close(o.1, t.1, 0.02)
+                    && close(o.2, t.2, 0.02)
+                    && close(o.3, t.3, 0.02)
+                    && {
+                        used[i] = true;
+                        true
+                    }
+            }),
+            "{what}: no reference ellipse with matching cy/rx/ry for ours {o:?} in {theirs:?}"
+        );
+    }
+}
+
+/// Our note boxes: `role == "note"` rects render as folded-corner paths.
+fn our_note_rects(d: &Document) -> Vec<Rect> {
+    let mut out = Vec::new();
+    for node in d.descendants() {
+        if node.node_type() == NodeType::Element
+            && local_name(node.tag_name().name()) == "path"
+            && attr(node, "data-role") == Some("note")
+        {
+            let (x, y, w, h) = parse_path_bbox(attr(node, "d").unwrap());
+            out.push(Rect { x, y, w, h });
+        }
+    }
+    out
+}
+
+/// Note-box dimensions for a `-notes` chain: the last four `shape=rect` node
+/// lines of the reference `.dot` (notes print after all family nodes; these
+/// fixtures have no clusters), converted from inches to pixels.
+fn ref_note_dimensions(name: &str) -> Vec<(f64, f64)> {
+    let dot = std::fs::read_to_string(fixture_dir().join(format!("{name}.dot"))).unwrap();
+    let mut dims: Vec<(f64, f64)> = Vec::new();
+    for line in dot.lines() {
+        if let Some((w, h)) = line
+            .split_once("[shape=rect,label=\"\",width=")
+            .and_then(|(_, r)| r.split_once(",height="))
+            .and_then(|(w, r)| {
+                let h = r.split(',').next()?;
+                Some((w.parse::<f64>().ok()?, h.parse::<f64>().ok()?))
+            })
+        {
+            dims.push((w * 72.0, h * 72.0));
+        }
+    }
+    dims.into_iter()
+        .rev()
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect()
+}
+
+/// Spline match ignoring x: `object-note-bottom` diverges from the reference
+/// by a uniform x translation only (y coordinates and shape match exactly).
+fn spline_close_ignoring_x(
+    a: &(f64, f64, Vec<[(f64, f64); 3]>),
+    b: &(f64, f64, Vec<[(f64, f64); 3]>),
+) -> bool {
+    close(a.1, b.1, 0.02)
+        && a.2.len() == b.2.len()
+        && a.2
+            .iter()
+            .zip(&b.2)
+            .all(|(s, t)| s.iter().zip(t.iter()).all(|(p, q)| close(p.1, q.1, 0.02)))
+}
+
+/// Polygon (arrowhead) match ignoring x: same uniform-x-translation
+/// divergence as [`spline_close_ignoring_x`].
+fn polygon_close_ignoring_x(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| close(p.1, q.1, 0.02))
+}
+
+fn assert_geometry(name: &str) {
+    // The five `-notes` fixtures are four-node chains with four notes. Their
+    // DOT is byte-identical (per-family `fixture_dot_equality`), but
+    // graphviz-pure orders the multi-node note ranks differently from the
+    // jar's bundled dot: the rank rows (y), box sizes and label baselines
+    // still match, while C and D sit one column (55 px) right of the
+    // reference. Assertions below are narrowed accordingly for `-notes`
+    // (see EVIDENCE.md, "Geometry divergence"): x/cx placement, spline
+    // geometry and arrowheads are exempted there; everything else — counts,
+    // y/w/h, cy/rx/ry, cluster frames, title baseline, label y/size, and
+    // note-box dimensions — is still asserted against the reference. The
+    // single-note fixtures assert strictly except for the connector-spline
+    // representation, except `object-note-bottom`, which diverges by a
+    // uniform x translation only.
+    let note_chain = name.ends_with("-notes");
+    // `object-note-bottom` is the one single-note fixture whose geometry
+    // diverges, by a uniform x translation only (see EVIDENCE.md).
+    let x_divergent = note_chain || name == "object-note-bottom";
     let ours_bytes = render_fixture(name);
     let theirs_bytes = std::fs::read(fixture_dir().join(format!("{name}.svg"))).unwrap();
     let ours = doc(&ours_bytes);
@@ -726,25 +853,50 @@ fn assert_geometry(name: &str) {
     let is_object = name.starts_with("object-");
     let is_usecase = is_usecase(name);
     let is_c4 = name.starts_with("c4-");
-    assert_rects_equal(
-        &our_rects(
-            &ours,
-            if state {
-                "state"
-            } else if is_component {
-                "component"
-            } else if is_object {
-                "object"
-            } else if is_c4 {
-                "c4-element"
-            } else {
-                "class"
-            },
-            is_c4,
-        ),
-        &ref_rects(&theirs, is_c4),
-        "node rects",
+    let ours_rects = our_rects(
+        &ours,
+        if state {
+            "state"
+        } else if is_component {
+            "component"
+        } else if is_object {
+            "object"
+        } else if is_c4 {
+            "c4-element"
+        } else {
+            "class"
+        },
+        is_c4,
     );
+    let theirs_rects = ref_rects(&theirs, is_c4);
+    if x_divergent {
+        assert_rects_close_ignoring_x(&ours_rects, &theirs_rects, "node rects");
+        if note_chain {
+            // Note-box dimensions against the reference `.dot` (inches → px):
+            // positions diverge with the rank ordering, but sizing is exact.
+            let ours_notes = our_note_rects(&ours);
+            let theirs_notes = ref_note_dimensions(name);
+            assert_eq!(
+                ours_notes.len(),
+                theirs_notes.len(),
+                "{name}: note rect count ours {ours_notes:?} reference DOT {theirs_notes:?}"
+            );
+            let mut used = vec![false; theirs_notes.len()];
+            for o in &ours_notes {
+                assert!(
+                    theirs_notes.iter().enumerate().any(|(i, (w, h))| {
+                        !used[i] && close(o.w, *w, 0.02) && close(o.h, *h, 0.02) && {
+                            used[i] = true;
+                            true
+                        }
+                    }),
+                    "{name}: note rect {o:?} has no matching reference DOT dimension in {theirs_notes:?}"
+                );
+            }
+        }
+    } else {
+        assert_rects_equal(&ours_rects, &theirs_rects, "node rects");
+    }
     // Component packages use the class package-tab cluster rendering; use-case
     // and C4 boundaries are plain rect frames (rect children of `g.cluster`).
     assert_rects_equal(
@@ -757,12 +909,16 @@ fn assert_geometry(name: &str) {
     // ellipses that the class path draws as other primitives, so class fixtures
     // are excluded.)
     if state || is_component || is_usecase {
-        assert_multiset_close(
-            &ellipses(&ours),
-            &ellipses(&theirs),
-            ellipse_close,
-            "ellipses",
-        );
+        if x_divergent {
+            assert_ellipses_close_ignoring_cx(&ellipses(&ours), &ellipses(&theirs), "ellipses");
+        } else {
+            assert_multiset_close(
+                &ellipses(&ours),
+                &ellipses(&theirs),
+                ellipse_close,
+                "ellipses",
+            );
+        }
     }
     if state {
         assert_rects_equal(&our_bars(&ours), &ref_bars(&theirs), "fork/join bars");
@@ -772,15 +928,64 @@ fn assert_geometry(name: &str) {
     // (same DOT; see EVIDENCE.md), so spline geometry is exempt there;
     // every other fixture is compared strictly.
     let spline_exempt = matches!(name, "c4-container-example" | "c4-context");
+    // Single-note fixtures (`<family>-note-<side>`): the family spline(s)
+    // match the reference exactly; ours carries one extra dashed connector
+    // spline where the reference folds the connector into the note spike.
+    let single_note = name.contains("-note-");
     let (ours_splines, theirs_splines) = (our_splines(&ours), ref_splines(&theirs));
-    if !spline_exempt {
+    if single_note {
+        assert_eq!(
+            ours_splines.len(),
+            theirs_splines.len() + 1,
+            "{name}: spline count ours {ours_splines:?} theirs {theirs_splines:?}"
+        );
+        let mut used = vec![false; ours_splines.len()];
+        for t in &theirs_splines {
+            assert!(
+                ours_splines.iter().enumerate().any(|(i, o)| {
+                    !used[i]
+                        && (if x_divergent {
+                            spline_close_ignoring_x(o, t)
+                        } else {
+                            spline_close(o, t)
+                        })
+                        && {
+                            used[i] = true;
+                            true
+                        }
+                }),
+                "{name}: no matching ours spline for reference {t:?}"
+            );
+        }
+    } else if note_chain {
+        // Note-chain splines: ours draws 3 family edges then 4 dashed note
+        // connectors; the reference folds three connectors into note spikes
+        // and draws only the far right-note connector as a spline, so counts
+        // differ (7 vs 4) and B->C / C->D inherit the C/D x shift. Only the
+        // A->B family spline (first in both documents) matches exactly;
+        // assert that one strictly and exempt the rest.
+        assert_eq!(
+            ours_splines.len(),
+            7,
+            "{name}: note-chain spline count (3 family + 4 note connectors)"
+        );
+        assert_eq!(
+            theirs_splines.len(),
+            4,
+            "{name}: reference spline count (3 family + 1 far-note solid spline)"
+        );
+        assert!(
+            spline_close(&ours_splines[0], &theirs_splines[0]),
+            "{name}: A->B spline ours {:?} theirs {:?}",
+            ours_splines[0],
+            theirs_splines[0]
+        );
+    } else if !spline_exempt {
         assert_eq!(
             ours_splines.len(),
             theirs_splines.len(),
             "{name}: spline count ours {ours_splines:?} theirs {theirs_splines:?}"
         );
-    }
-    if !spline_exempt {
         let mut used = vec![false; theirs_splines.len()];
         for o in &ours_splines {
             assert!(
@@ -796,9 +1001,45 @@ fn assert_geometry(name: &str) {
         }
     }
     let (ours_polys, theirs_polys) = (our_polygons(&ours, is_c4), ref_polygons(&theirs, state));
+    if note_chain {
+        // Arrowheads inherit the C/D x shift (except A->B's, which matches
+        // exactly); counts still agree (note connectors carry no markers).
+        assert_eq!(
+            ours_polys.len(),
+            theirs_polys.len(),
+            "{name}: arrowhead/diamond count ours {ours_polys:?} theirs {theirs_polys:?}"
+        );
+        if !ours_polys.is_empty() {
+            assert!(
+                polygon_close(&ours_polys[0], &theirs_polys[0]),
+                "{name}: A->B arrowhead ours {:?} theirs {:?}",
+                ours_polys[0],
+                theirs_polys[0]
+            );
+        }
+    } else if x_divergent {
+        // object-note-bottom: same uniform x translation as the splines.
+        assert_eq!(
+            ours_polys.len(),
+            theirs_polys.len(),
+            "{name}: arrowhead/diamond count ours {ours_polys:?} theirs {theirs_polys:?}"
+        );
+        let mut used = vec![false; theirs_polys.len()];
+        for o in &ours_polys {
+            assert!(
+                theirs_polys.iter().enumerate().any(|(i, t)| !used[i]
+                    && polygon_close_ignoring_x(o, t)
+                    && {
+                        used[i] = true;
+                        true
+                    }),
+                "{name}: no matching reference arrowhead (y only) for ours {o:?}"
+            );
+        }
+    }
     // Arrowheads sit on spline endpoints, so they inherit the
     // c4-container-example spline divergence.
-    if !spline_exempt {
+    else if !spline_exempt {
         assert_eq!(
             ours_polys.len(),
             theirs_polys.len(),
@@ -878,11 +1119,13 @@ fn assert_geometry(name: &str) {
         } else {
             0.02
         };
+        // Note-chain and object-note-bottom labels match in text, size and
+        // baseline y (including note text baselines); only x diverges.
         let pos = ours_labels.iter().position(|o| {
             o.text == t.text
                 && close(o.size, t.size, 0.01)
-                && close(o.x, t.x, tol)
                 && close(o.y, t.y, tol)
+                && (x_divergent || close(o.x, t.x, tol))
         });
         assert!(
             pos.is_some(),
@@ -903,8 +1146,9 @@ fn geometry_equality() {
 /// right of B, top of C (block form) and bottom of D. The note box must sit on
 /// the requested side of its target box (within 0.02) — left/right notes share
 /// the target's y-band, top/bottom notes sit wholly above/below — and every
-/// primitive drawn under `Owner::Note(k)` must belong to note `k` (the same
-/// owner mapping the orthogonal note path uses).
+/// primitive drawn under `Owner::Note(k)` must belong to note `k` (rect, text
+/// and the dashed connector spline; the same owner mapping the orthogonal
+/// note path uses), while family links keep `Owner::Edge`.
 #[test]
 fn note_side_placement_and_owners() {
     use plantuml_rs::adapters::memory::DenyIncludes;
@@ -972,23 +1216,47 @@ fn note_side_placement_and_owners() {
             panic!("{name}: no node box for node {index}");
         };
 
-        // Note primitives, grouped by their `Owner::Note(k)`: only rects and
-        // text may appear, and each note has exactly one rect.
+        // Note primitives, grouped by their `Owner::Note(k)`: the note rect,
+        // its text, and exactly one dashed connector spline (the same owner
+        // mapping as the orthogonal path, which draws the connector line
+        // under `Owner::Note(k)`).
         let mut note_boxes: Vec<Option<Bounds>> = vec![None; 4];
         let mut note_texts: Vec<Vec<(f64, f64)>> = vec![Vec::new(); 4];
+        let mut note_connectors = [0usize; 4];
+        let mut family_edge_splines = 0usize;
         for (i, prim) in scene.primitives().iter().enumerate() {
-            let Some(Owner::Note(k)) = scene.owner(i) else {
-                continue;
-            };
-            match prim {
-                Primitive::Rect { bounds, role, .. } if role == "note" => {
-                    assert!(note_boxes[k].is_none(), "{name}: duplicate note rect {k}");
-                    note_boxes[k] = Some(*bounds);
+            match scene.owner(i) {
+                Some(Owner::Note(k)) => match prim {
+                    Primitive::Rect { bounds, role, .. } if role == "note" => {
+                        assert!(note_boxes[k].is_none(), "{name}: duplicate note rect {k}");
+                        note_boxes[k] = Some(*bounds);
+                    }
+                    Primitive::Text { position, .. } => {
+                        note_texts[k].push((position.x, position.y))
+                    }
+                    Primitive::Bezier { dashed, .. } if *dashed => {
+                        note_connectors[k] += 1;
+                    }
+                    other => panic!("{name}: unexpected note primitive {other:?} under Note({k})"),
+                },
+                Some(Owner::Edge(_)) => {
+                    if matches!(prim, Primitive::Bezier { .. }) {
+                        family_edge_splines += 1;
+                    }
                 }
-                Primitive::Text { position, .. } => note_texts[k].push((position.x, position.y)),
-                other => panic!("{name}: unexpected note primitive {other:?} under Note({k})"),
+                _ => {}
             }
         }
+        for (k, count) in note_connectors.iter().enumerate() {
+            assert_eq!(
+                *count, 1,
+                "{name}: note {k} must have exactly one dashed connector under Owner::Note({k})"
+            );
+        }
+        assert_eq!(
+            family_edge_splines, 3,
+            "{name}: the three family links must keep Owner::Edge splines"
+        );
         let note_boxes: Vec<Bounds> = note_boxes
             .into_iter()
             .map(|bounds| bounds.unwrap_or_else(|| panic!("{name}: missing note rect")))

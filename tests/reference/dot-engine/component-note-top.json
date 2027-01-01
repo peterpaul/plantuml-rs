@@ -1,0 +1,93 @@
+{
+  "source": "component-note-top.puml",
+  "source_sha256": "0540f49266b8a40130963f333a91a7c71791ce645c82f30f614f1e90027f2877",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 7.0,
+      "y": 45.609,
+      "width": 49.338,
+      "height": 47.609
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "rect",
+      "x": 57.0,
+      "y": 153.219,
+      "width": 49.338,
+      "height": 47.609
+    },
+    {
+      "id": "ent0005",
+      "name": "GMN4",
+      "kind": "entity",
+      "shape": "path",
+      "x": 91.09,
+      "y": 56.239,
+      "width": 83.16299999999998,
+      "height": 96.49000000000001
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            42.64,
+            93.589
+          ],
+          "segments": [
+            [
+              50.98,
+              111.199,
+              60.25,
+              130.79,
+              68.58,
+              148.38
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Component single note",
+      "x": 13.35,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 22.0,
+      "y": 80.143,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "B",
+      "x": 72.0,
+      "y": 187.753,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "probe note",
+      "x": 97.09,
+      "y": 74.734,
+      "font_size": 13.0,
+      "owner": "ent0005"
+    }
+  ]
+}

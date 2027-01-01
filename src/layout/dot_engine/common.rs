@@ -905,6 +905,9 @@ pub(crate) enum FamilyStyle {
 /// A placed edge's family-supplied inputs: the shared renderer draws the spline, the
 /// markers, the main label and the cardinality labels at the jar's fixed offsets. The
 /// family decides the marker selection, the dash flag and the endpoint owner mapping.
+/// A graph-note connector carries `Some(note_index)` so its spline is drawn under
+/// `Owner::Note(k)` — the same owner mapping as the orthogonal note path
+/// (`layout::graph_notes::draw`) — instead of `Owner::Edge(edge_index)`.
 pub(crate) struct CommonEdge<'a> {
     /// Main edge label text (empty → no label drawn).
     pub label: &'a str,
@@ -924,6 +927,8 @@ pub(crate) struct CommonEdge<'a> {
     pub start_marker: Option<Marker>,
     /// Marker drawn at the spline end.
     pub end_marker: Option<Marker>,
+    /// Note index for a graph-note connector; `None` for family edges.
+    pub note_index: Option<usize>,
 }
 
 /// Renders the family-agnostic part of a placed dot-engine graph onto `scene`: the diagram
@@ -1053,7 +1058,11 @@ pub(crate) fn render_placed_common<M: crate::TextMeasurer>(
             info.start_marker,
             info.end_marker,
         );
-        scene.with_owner(Owner::Edge(edge_index), |scene| {
+        let owner = match info.note_index {
+            Some(note_index) => Owner::Note(note_index),
+            None => Owner::Edge(edge_index),
+        };
+        scene.with_owner(owner, |scene| {
             scene.push(Primitive::Bezier {
                 start,
                 segments,

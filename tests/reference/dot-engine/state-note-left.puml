@@ -1,0 +1,7 @@
+@startuml
+title State single note
+state A
+state B
+A --> B
+note left of B : probe note
+@enduml

@@ -1,0 +1,7 @@
+@startuml
+title Component single note
+[A]
+[B]
+A --> B
+note top of B : probe note
+@enduml

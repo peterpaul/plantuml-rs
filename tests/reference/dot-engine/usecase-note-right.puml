@@ -1,0 +1,7 @@
+@startuml
+title Use case single note
+actor A
+usecase "Start" as B
+A --> B
+note right of B : probe note
+@enduml

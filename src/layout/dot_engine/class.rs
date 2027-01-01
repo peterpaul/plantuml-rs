@@ -804,6 +804,7 @@ fn render_placed<M: TextMeasurer>(
             ),
             start_marker: marker_at_start(relation),
             end_marker: marker_at_end(relation),
+            note_index: None,
         })
         .collect();
     // Note connectors follow the family edges in placed order: dashed
@@ -820,6 +821,7 @@ fn render_placed<M: TextMeasurer>(
             dashed: true,
             start_marker: None,
             end_marker: None,
+            note_index: Some(index),
         }
     }));
     common::render_placed_common(
@@ -1296,6 +1298,7 @@ mod tests {
             "class-cyclic-classes",
             "class-accents",
             "class-notes",
+            "class-note-right",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

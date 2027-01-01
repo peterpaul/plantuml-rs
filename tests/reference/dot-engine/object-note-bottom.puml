@@ -1,0 +1,7 @@
+@startuml
+title Object single note
+object A
+object B
+A --> B
+note bottom of B : probe note
+@enduml

@@ -1,0 +1,93 @@
+{
+  "source": "usecase-note-right.puml",
+  "source_sha256": "a040235df198d0fe4c8eb8d7b4a6843c38ffb94f382cb7004d44a86e5588a634",
+  "nodes": [
+    {
+      "id": "ent0001",
+      "name": "A",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 21.91,
+      "y": 44.609,
+      "width": 16.0,
+      "height": 16.0
+    },
+    {
+      "id": "ent0002",
+      "name": "B",
+      "kind": "entity",
+      "shape": "ellipse",
+      "x": 6.0,
+      "y": 181.719,
+      "width": 47.812,
+      "height": 30.904
+    },
+    {
+      "id": "ent0005",
+      "name": "GMN4",
+      "kind": "entity",
+      "shape": "path",
+      "x": 54.12,
+      "y": 183.989,
+      "width": 117.363,
+      "height": 26.352000000000004
+    }
+  ],
+  "clusters": [],
+  "edges": [
+    {
+      "id": "lnk3",
+      "from": "ent0001",
+      "to": "ent0002",
+      "type": "dependency",
+      "splines": [
+        {
+          "start": [
+            29.91,
+            121.919
+          ],
+          "segments": [
+            [
+              29.91,
+              142.269,
+              29.91,
+              161.189,
+              29.91,
+              176.259
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "labels": [
+    {
+      "text": "Use case single note",
+      "x": 20.49,
+      "y": 24.533,
+      "font_size": 14.0,
+      "owner": null
+    },
+    {
+      "text": "A",
+      "x": 25.241,
+      "y": 118.643,
+      "font_size": 14.0,
+      "owner": "ent0001"
+    },
+    {
+      "text": "Start",
+      "x": 15.123,
+      "y": 202.476,
+      "font_size": 14.0,
+      "owner": "ent0002"
+    },
+    {
+      "text": "probe note",
+      "x": 94.32,
+      "y": 202.484,
+      "font_size": 13.0,
+      "owner": "ent0005"
+    }
+  ]
+}
