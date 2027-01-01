@@ -35,8 +35,8 @@ const CLUSTER_RESERVED_COLORS: usize = 2;
 
 /// Pixel-wrap width for element/boundary labels and edge labels (`$DEFAULT_WRAP_WIDTH`).
 const WRAP_WIDTH: f64 = 200.0;
-/// Character-wrap widths for edge technology/description lines (`$breakText` widths).
-const EDGE_TECHN_CHARS: usize = 35;
+/// Character-wrap width for edge description lines (`$breakText` width; probed
+/// on c4-edge-wrap: descriptions wrap at 32 chars, drawn @12 regular).
 const EDGE_DESCR_CHARS: usize = 32;
 
 /// Person sprite band: the reserved height between the caption line and the label line
@@ -139,15 +139,19 @@ fn wrap_pixels(
 }
 
 /// Greedy character-count wrap (the jar's `$breakText` width mode: scan back from the
-/// width for a space, else break at the first space). Unprobed against fixtures — no
-/// fixture carries an edge technology/description line longer than the limit.
+/// width for a space, else keep accumulating). Used only for edge descriptions
+/// (probed: c4-edge-wrap — a 19-char wide description stays on one line and a
+/// 40-char no-space description is not hard-broken; breaks happen only at spaces).
 fn wrap_chars(text: &str, limit: usize) -> Vec<String> {
     let mut lines = Vec::new();
     for segment in text.split('\n') {
         let mut line = String::new();
         for ch in segment.chars() {
             line.push(ch);
-            if line.chars().count() >= limit
+            // Strictly greater: a line of exactly `limit` chars is kept
+            // whole (probed: c4-edge-wrap first description line is exactly
+            // 32 chars, "A description that is definitely").
+            if line.chars().count() > limit
                 && let Some(space) = line.rfind(' ')
             {
                 let (head, tail) = line.split_at(space);
@@ -393,10 +397,10 @@ fn relation_minlen(relation: &crate::domain::c4::C4Relation) -> u8 {
 }
 
 /// The edge label TABLE dimensions, or `None` when the relation carries no label text at
-/// all. Lines: pixel-wrapped label @12 bold, technology @12 italic (char-wrapped), and —
-/// when a description is present — an empty separator line plus the char-wrapped
-/// description. HEIGHT = trunc(15.09375·lines + 2), WIDTH = trunc(max line width + 2)
-/// (probed: 1 line → 17, 2 lines → 32; the description path is unprobed, see EVIDENCE.md).
+/// all. Lines: pixel-wrapped label @12 bold, pixel-wrapped technology @12 italic
+/// (wrapWidth 200), and — when a description is present — an empty separator line plus
+/// the char-wrapped (32) description @12 regular. HEIGHT = trunc(15.09375·lines + 2),
+/// WIDTH = trunc(max line width + 2) (probed: c4-edge-wrap).
 fn edge_table(relation: &crate::domain::c4::C4Relation) -> Option<(i64, i64)> {
     if relation.label.is_empty() && relation.technology.is_none() && relation.description.is_none()
     {
@@ -413,7 +417,12 @@ fn edge_table(relation: &crate::domain::c4::C4Relation) -> Option<(i64, i64)> {
         lines.push((line, width));
     }
     if let Some(techn) = &relation.technology {
-        for line in wrap_chars(&format!("[{techn}]"), EDGE_TECHN_CHARS) {
+        for line in wrap_pixels(
+            &format!("[{techn}]"),
+            WRAP_WIDTH,
+            |s| font_metrics::measure_italic(s, 12.0).width,
+            font_metrics::measure_italic("\u{a0}", 12.0).width,
+        ) {
             let width = font_metrics::measure_italic(&line, 12.0).width;
             lines.push((line, width));
         }
@@ -421,7 +430,7 @@ fn edge_table(relation: &crate::domain::c4::C4Relation) -> Option<(i64, i64)> {
     if let Some(descr) = &relation.description {
         lines.push((String::new(), 0.0));
         for line in wrap_chars(descr, EDGE_DESCR_CHARS) {
-            let width = font_metrics::measure(&line, 14.0).width;
+            let width = font_metrics::measure(&line, 12.0).width;
             lines.push((line, width));
         }
     }
@@ -1229,10 +1238,21 @@ fn draw_element<M: TextMeasurer>(
             )?;
         }
     }
-    if element.kind == C4ElementKind::Person && !model.hide_stereotype {
+    if element.kind == C4ElementKind::Person {
         let center_x = bounds.x + bounds.width / 2.0;
         let sprite_x = center_x - SPRITE_SIZE / 2.0 + SPRITE_X_OFFSET;
-        let sprite_y = bounds.y + ELEMENT_INSET_BOX + line_height(12.0);
+        // The sprite sits directly below the inset when the «person»
+        // caption is hidden (hide_stereotype), and one caption line lower
+        // when the caption is shown (probed: c4-context staff sprite at
+        // box_top + 10; captioned c4-person sprite at box_top + 10 +
+        // line_height(12)).
+        let sprite_y = bounds.y
+            + ELEMENT_INSET_BOX
+            + if model.hide_stereotype {
+                0.0
+            } else {
+                line_height(12.0)
+            };
         draw_person_glyph(scene, sprite_x, sprite_y, SPRITE_SIZE)?;
     }
     draw_element_text(scene, m, model, element, bounds)
@@ -1442,14 +1462,21 @@ fn edge_label_lines<M: TextMeasurer>(
             style: FontStyle::Italic,
             color: "#666666",
         };
-        for line in wrap_chars(&format!("[{techn}]"), EDGE_TECHN_CHARS) {
+        for line in wrap_pixels(
+            &format!("[{techn}]"),
+            WRAP_WIDTH,
+            |s| font_metrics::measure_italic(s, 12.0).width,
+            font_metrics::measure_italic("\u{a0}", 12.0).width,
+        ) {
             let width = measure_with(m, techn_spec, &line)?.width;
             lines.push(EdgeLabelLine {
                 text: line,
                 size: 12.0,
                 weight: FontWeight::Regular,
                 style: FontStyle::Italic,
-                split_words: false,
+                // Word-split atoms (probed: c4-edge-wrap reference draws
+                // each word as its own <text>).
+                split_words: true,
                 separator: false,
                 width,
             });
@@ -1466,7 +1493,7 @@ fn edge_label_lines<M: TextMeasurer>(
             width: 0.0,
         });
         let descr_spec = TextSpec {
-            size: 14.0,
+            size: 12.0,
             weight: FontWeight::Regular,
             style: FontStyle::Normal,
             color: "#666666",
@@ -1475,10 +1502,12 @@ fn edge_label_lines<M: TextMeasurer>(
             let width = measure_with(m, descr_spec, &line)?.width;
             lines.push(EdgeLabelLine {
                 text: line,
-                size: 14.0,
+                size: 12.0,
                 weight: FontWeight::Regular,
                 style: FontStyle::Normal,
-                split_words: false,
+                // Word-split atoms (probed: c4-edge-wrap reference draws
+                // each word as its own <text>).
+                split_words: true,
                 separator: false,
                 width,
             });
@@ -1894,6 +1923,7 @@ mod tests {
             "c4-component",
             "c4-system",
             "c4-legend",
+            "c4-edge-wrap",
         ] {
             let source = std::fs::read_to_string(format!("{dir}/{name}.puml")).unwrap();
             let validated =

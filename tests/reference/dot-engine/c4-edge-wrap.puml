@@ -1,0 +1,9 @@
+@startuml
+!include <C4/C4_Context>
+Person(customer, "Customer")
+System(system, "System")
+System(db, "Database")
+Rel(customer, system, "Uses", "Multi Word Technology Name That Exceeds")
+Rel(system, db, "Stores", "SQL", "A description that is definitely longer than thirty-two characters")
+Rel(customer, db, "Reads", "SuperLongTechnologyIdentifierNoSpacesHere")
+@enduml

@@ -3,7 +3,7 @@
 use plantuml_rs::{DiagnosticCode, LayoutBackend, Limits, Options};
 use roxmltree::{Document, NodeType};
 
-const FIXTURES: [&str; 44] = [
+const FIXTURES: [&str; 45] = [
     "class-classes",
     "class-class-packages",
     "class-class-routing",
@@ -44,6 +44,7 @@ const FIXTURES: [&str; 44] = [
     "c4-container",
     "c4-container-example",
     "c4-context",
+    "c4-edge-wrap",
     "c4-legend",
     "c4-nested-boundaries",
     "c4-person",
@@ -880,6 +881,53 @@ fn assert_geometry(name: &str) {
 fn geometry_equality() {
     for name in FIXTURES {
         assert_geometry(name);
+    }
+}
+
+/// Person sprites are drawn for every Person, caption or not. The
+/// shoulders rect (`c4-glyph`) sits at box_top + 38 (inset 10 + shoulder
+/// offset 28) when stereotypes are hidden, and one caption line lower
+/// (box_top + 38 + 15.09375) when the «person» caption is shown.
+#[test]
+fn c4_person_sprites_present_and_positioned() {
+    for (name, persons, caption_shown) in [
+        ("c4-context", 3usize, false),
+        ("c4-container-example", 1, false),
+        ("c4-person", 2, true),
+        ("c4-system", 0, true),
+    ] {
+        let ours_bytes = render_fixture(name);
+        let ours = doc(&ours_bytes);
+        // Element sprites are 52 px; the legend's 13 px person sprites
+        // (shoulders 10.25 px wide) are filtered out.
+        let glyphs: Vec<Rect> = our_rects(&ours, "c4-glyph", false)
+            .into_iter()
+            .filter(|g| g.w > 20.0)
+            .collect();
+        assert_eq!(
+            glyphs.len(),
+            persons,
+            "{name}: expected {persons} person glyphs, got {glyphs:?}"
+        );
+        let boxes = our_rects(&ours, "c4-element", true);
+        let expected = 38.0 + if caption_shown { 15.09375 } else { 0.0 };
+        for glyph in &glyphs {
+            let owner = boxes
+                .iter()
+                .find(|b| {
+                    close(b.x + b.w / 2.0, glyph.x + 20.846, 0.02)
+                        && close(glyph.y - b.y, expected, 0.02)
+                })
+                .unwrap_or_else(|| {
+                    panic!(
+                        "{name}: no element box owns glyph {glyph:?} at offset {expected} (boxes {boxes:?})"
+                    )
+                });
+            assert!(
+                close(glyph.y - owner.y, expected, 0.02),
+                "{name}: glyph {glyph:?} offset from box top should be {expected}, box {owner:?}"
+            );
+        }
     }
 }
 
