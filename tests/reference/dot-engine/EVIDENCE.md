@@ -533,6 +533,17 @@ state D / B : a description / D --> B / A --> C` → C, D, B, initial, A) and th
 `emit_two_pass_declaration_order` unit test. Direct nodes inside composites use
 the same two-pass sort within their cluster.
 
+### Transition-first composite (final fix wave, probed 2026-12-31)
+
+`state L { [*] --> A / state A / state B / A --> B }` (first child a
+transition) collapses in the jar: the reference `.dot` contains a single
+`sh0006` node (243.609 px tall, the composite frame) — no cluster, child
+nodes or edges. Dot emission therefore rejects the model-side signature (a
+transition between direct children that first-mentions a Simple child) with
+`UnsupportedFeature` rather than diverging silently; orthogonal mode is
+unaffected. Pinned by `emit_rejects_transition_first_mention_inside_composite`
+and `dot_mode_rejects_transition_first_composite`.
+
 ### Known gaps
 
 - Graph notes and non-default diagram font sizes return `UnsupportedFeature`

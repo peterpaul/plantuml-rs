@@ -128,6 +128,35 @@ pub(crate) fn emit(model: &StateDiagram, font_size: f64) -> Result<String, Diagn
             "non-default diagram font sizes are not supported in dot-engine state output",
         ));
     }
+    // A composite whose first child is a transition collapses in the
+    // reference jar: probed (`state L { [*] --> A / state A / state B /
+    // A --> B }`) the jar emits a single node for the whole composite — no
+    // cluster, children or edges — while this emitter would lay out a real
+    // cluster. Detect it model-side as a transition between direct children
+    // that first-mentions a Simple child (its span is the transition's line),
+    // and reject rather than diverge silently.
+    for transition in &model.transitions {
+        let (Some(from), Some(to)) = (
+            model.nodes.get(transition.from).and_then(|n| n.composite),
+            model.nodes.get(transition.to).and_then(|n| n.composite),
+        ) else {
+            continue;
+        };
+        if from != to {
+            continue;
+        }
+        let first_mentions = |index: usize| {
+            matches!(model.nodes[index].kind, StateNodeKind::Simple { .. })
+                && model.nodes[index].span.start == transition.span.start
+                && model.nodes[index].span.end == transition.span.end
+        };
+        if first_mentions(transition.from) || first_mentions(transition.to) {
+            return Err(Diagnostic::new(
+                DiagnosticCode::UnsupportedFeature,
+                "a transition as the first child of a composite state is not supported in dot-engine state output",
+            ));
+        }
+    }
 
     let line_h = line_height(font_size);
     let sizes: Vec<Dimensions> = model
@@ -1114,6 +1143,55 @@ mod tests {
             dot.contains("sh0007 [shape=rect,label=\"\""),
             "note node line missing: {dot}"
         );
+    }
+
+    fn span_at(start: usize, end: usize) -> SourceSpan {
+        SourceSpan {
+            source: String::new(),
+            start,
+            end,
+            line: 1,
+            column: 1,
+        }
+    }
+
+    /// The jar collapses a composite whose first child is a transition
+    /// (probe `state-transition-first`: a single node, no cluster), so dot
+    /// emission rejects the model-side signature — a transition between
+    /// direct children that first-mentions a Simple child. A transition
+    /// between already-mentioned children (the `state-composites` shape)
+    /// still emits.
+    #[test]
+    fn emit_rejects_transition_first_mention_inside_composite() {
+        let mut a = simple("A", &[], Some(0));
+        a.span = span_at(10, 20); // first mentioned by the transition below
+        let mut b = simple("B", &[], Some(0));
+        b.span = span_at(30, 40); // declared on a later line
+        let mut tr = transition(0, 1, StateArrow::Standard, "");
+        tr.span = span_at(10, 20);
+        let model = StateDiagram {
+            nodes: vec![a, b],
+            transitions: vec![tr],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L", None)],
+        };
+        let error = emit(&model, FONT_SIZE).expect_err("transition-first composite must be rejected");
+        assert_eq!(error.code, DiagnosticCode::UnsupportedFeature);
+
+        // Same shape, but A was mentioned before the transition: allowed.
+        let mut a = simple("A", &[], Some(0));
+        a.span = span_at(0, 10);
+        let mut b = simple("B", &[], Some(0));
+        b.span = span_at(30, 40);
+        let model = StateDiagram {
+            nodes: vec![a, b],
+            transitions: vec![transition(0, 1, StateArrow::Standard, "")],
+            direction: GraphDirection::TopToBottom,
+            notes: Vec::new(),
+            composites: vec![composite("L", None)],
+        };
+        assert!(emit(&model, FONT_SIZE).is_ok());
     }
 
     #[test]

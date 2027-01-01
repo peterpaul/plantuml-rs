@@ -1311,6 +1311,28 @@ fn note_side_placement_and_owners() {
     }
 }
 
+/// A composite whose first child is a transition collapses in the reference
+/// jar (single node, no cluster/children/edges — probed), so dot mode
+/// rejects it with `UnsupportedFeature` instead of diverging silently;
+/// orthogonal mode still renders it.
+#[test]
+fn dot_mode_rejects_transition_first_composite() {
+    let source = "@startuml\nstate L {\n  [*] --> A\n  state A\n  state B\n  A --> B\n}\n@enduml\n";
+    let dot = render_dot(
+        source,
+        &Options {
+            layout: LayoutBackend::GraphvizDot,
+            ..Options::default()
+        },
+    );
+    let error = dot.expect_err("transition-first composite must be rejected in dot mode");
+    assert_eq!(error.code, DiagnosticCode::UnsupportedFeature, "{error}");
+    assert!(
+        render_dot(source, &Options::default()).is_ok(),
+        "orthogonal mode must still render the transition-first composite"
+    );
+}
+
 /// Person sprites are drawn for every Person, caption or not. The
 /// shoulders rect (`c4-glyph`) sits at box_top + 38 (inset 10 + shoulder
 /// offset 28) when stereotypes are hidden, and one caption line lower
